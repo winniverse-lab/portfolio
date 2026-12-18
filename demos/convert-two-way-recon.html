@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exchange Convert Two-Way Reconciliation — Demo</title>
+<style>
+  :root {
+    --bg:#f5f6f4; --surface:#ffffff; --surface2:#f0f2ef; --text:#1b231f; --muted:#5c6862; --border:#e0e3de;
+    --accent:#1f6f5c; --accent-soft:#e3f1ed;
+    --ok:#1a7f37; --ok-bg:#e4f4e8; --bad:#b42318; --bad-bg:#fde8e6; --warn:#8a5a00; --warn-bg:#fdf1d6; --info:#1f4f8a; --info-bg:#eaf0f8;
+    --p1:#1f6f5c; --p2:#2a78d6; --p3:#8a5a00; --p4:#8a3ea8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#101513; --surface:#171e1b; --surface2:#1d2622; --text:#e8efec; --muted:#9aa8a0; --border:#27312c;
+      --accent:#5cc8ad; --accent-soft:#1b2f29; --ok:#7bd18f; --ok-bg:#183223; --bad:#ff9b90; --bad-bg:#3b1f1d; --warn:#f0c860; --warn-bg:#352c12; --info:#8db8f0; --info-bg:#1b2634;
+      --p1:#5cc8ad; --p2:#6ea8f0; --p3:#f0c860; --p4:#cf9ae6; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .demo-bar { background:var(--warn-bg); color:var(--warn); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--border); }
+  .demo-bar a { color:inherit; font-weight:600; margin-left:10px; }
+  .wrap { max-width:1280px; margin:0 auto; padding:0 16px 50px; }
+  h1 { margin:20px 0 2px; font-size:22px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .hint { background:var(--info-bg); color:var(--text); border-radius:10px; padding:9px 14px; margin:12px 0; font-size:13.5px; }
+  .hint b { color:var(--info); }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .menubar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:10px 10px 0 0; padding:8px 12px; }
+  .menubar .lbl { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .btn { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:6px 14px; font-weight:600; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .btn.ghost { background:transparent; color:var(--accent); }
+  .menubar input[type=number], .menubar input[type=search] { font:inherit; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); }
+  .menubar input[type=number] { width:80px; }
+  .menubar .sp { flex:1; }
+  .tabrow { display:flex; align-items:stretch; gap:2px; background:var(--surface2); border:1px solid var(--border); border-top:0; padding:6px 8px 0; overflow-x:auto; }
+  .tabgrp { display:flex; align-items:flex-end; gap:2px; }
+  .tabgrp + .tabgrp { margin-left:14px; padding-left:14px; border-left:1px dashed var(--border); }
+  .grplbl { font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); align-self:center; margin-right:6px; white-space:nowrap; }
+  .tab { border:1px solid var(--border); border-bottom:0; background:var(--bg); color:var(--muted); padding:6px 12px; border-radius:7px 7px 0 0; font-size:13px; font-weight:600; white-space:nowrap; }
+  .tab.in { border-top:3px solid #8a948e; }
+  .tab.out { border-top:3px solid var(--accent); }
+  .tab[aria-selected="true"] { background:var(--surface); color:var(--text); }
+  .tab .n { font-size:11px; border-radius:20px; padding:0 7px; margin-left:6px; background:var(--accent-soft); color:var(--accent); }
+  .tab .n.red { background:var(--bad-bg); color:var(--bad); }
+  .sheet { background:var(--surface); border:1px solid var(--border); border-top:0; max-height:58vh; overflow:auto; }
+  .sheetinfo { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:12px; color:var(--muted); padding:6px 12px; border:1px solid var(--border); border-top:0; background:var(--surface); }
+  table { border-collapse:collapse; font-size:12.5px; width:max-content; min-width:100%; }
+  th, td { padding:5px 10px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:var(--surface2); font-size:11.5px; z-index:1; }
+  th.added { background:var(--accent-soft); color:var(--accent); }
+  th.rn, td.rn { position:sticky; left:0; background:var(--surface2); color:var(--muted); text-align:right; font-size:11px; z-index:2; width:1%; }
+  th.rn { z-index:3; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.wrapc { white-space:normal; min-width:240px; }
+  .mono { font-family:ui-monospace,Menlo,monospace; }
+  .pill { display:inline-block; padding:0 9px; border-radius:20px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .pill.p1 { background:var(--ok-bg); color:var(--p1); } .pill.p2 { background:var(--info-bg); color:var(--p2); }
+  .pill.p3 { background:var(--warn-bg); color:var(--p3); } .pill.p4 { background:var(--surface2); color:var(--p4); box-shadow:inset 0 0 0 1px var(--p4); }
+  .pill.bad { background:var(--bad-bg); color:var(--bad); } .pill.mute { background:var(--surface2); color:var(--muted); }
+  .pill.warn { background:var(--warn-bg); color:var(--warn); } .pill.ok { background:var(--ok-bg); color:var(--ok); }
+  .empty { padding:36px 16px; text-align:center; color:var(--muted); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding:12px; }
+  .card { border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface); }
+  .card .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .card .v { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .card.bad .v { color:var(--bad); } .card.ok .v { color:var(--ok); }
+  .pathbar { margin:0 12px 6px; display:flex; height:14px; border-radius:7px; overflow:hidden; background:var(--surface2); }
+  .pathbar span { display:block; height:100%; }
+  .legend { margin:0 12px 10px; font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 14px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .kv td { white-space:pre-wrap; }
+  .kv td:first-child { min-width:340px; }
+  .kv tr.sec td { font-weight:700; background:var(--surface2); }
+  .logwrap { margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+  .logwrap h2 { margin:0; font-size:13px; padding:8px 12px; border-bottom:1px solid var(--border); color:var(--muted); text-transform:uppercase; letter-spacing:.4px; display:flex; justify-content:space-between; }
+  #log { margin:0; padding:10px 12px; font:12.5px/1.55 ui-monospace,Menlo,monospace; max-height:230px; overflow:auto; white-space:pre-wrap; min-height:60px; }
+  #log .warn { color:var(--warn); } #log .done { color:var(--ok); font-weight:700; }
+  .note { font-size:12.5px; color:var(--muted); margin:10px 2px; }
+  @media (max-width:600px){ h1{font-size:19px} .menubar .sp{display:none} }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<div class="wrap">
+  <h1>Exchange Convert Two-Way Reconciliation</h1>
+  <div class="sub">Order management (OM) ⇄ position movement (MV), reconciled by a four-path cascading matcher. Presented as a spreadsheet with a menu.</div>
+  <div class="hint"><b>What this demo shows:</b> click <em>Run reconciliation</em> to match sample OM orders to MV ledger legs through four cascading paths (exact ref, truncated ref, off-chain transfer ID, pickup fallback), and see which path matched each row and what is left over.</div>
+
+  <div class="menubar" role="toolbar" aria-label="Recon menu">
+    <span class="lbl">Recon menu</span>
+    <button class="btn" id="runBtn" type="button">▶ Run reconciliation</button>
+    <button class="btn ghost" id="newBtn" type="button">New sample data</button>
+    <label class="lbl" for="seed">Seed</label><input type="number" id="seed" min="1" max="99999" value="7" aria-label="Random seed">
+    <span class="sp"></span>
+    <label class="lbl" for="filter">Filter</label><input type="search" id="filter" placeholder="Filter rows…" aria-label="Filter rows in the current tab">
+  </div>
+  <div class="tabrow" id="tabs" role="tablist" aria-label="Sheet tabs"></div>
+  <div class="sheet" id="sheet" role="tabpanel" tabindex="0" aria-label="Sheet contents"></div>
+  <div class="sheetinfo"><span id="info"></span><span>Input tabs hold the sample "exports". Output tabs are overwritten on every run.</span></div>
+
+  <div class="logwrap">
+    <h2><span>Step log</span><span id="elapsed"></span></h2>
+    <pre id="log" aria-live="polite">Not run yet. Click "Run reconciliation".</pre>
+  </div>
+  <p class="note">Matching is a JavaScript port of the production Apps Script. Rows are consumed once, one OM order can claim several MV legs, and the amount tolerance is currency-aware (tight for BTC/ETH/stablecoins, loose for low-value tokens).</p>
+</div>
+
+<script>
+'use strict';
+// ===================== CONFIG (mirrors the script's CONFIG block) =====================
+const CONFIG = {
+  reconDate: '2026-12-17',
+  expectedOmStatuses: ['success'],
+  expectedOmStatusesWithRefund: ['fail', 'refunded'],
+  otcTypes: ['Large OTC transfer'],
+  pathThreeTypes: ['Pickup success'],
+  partialTrimDigits: 2,
+  amountToleranceTight: 1e-6,
+  amountToleranceLoose: 1e-3,
+  tightToleranceTokens: ['BTC','ETH','BNB','SOL','USDC','USDT','DAI','USD','EUR','GBP'],
+};
+const OM_HEADER = ['Order ID','Order Type','Order Status','Crypto Currency','Crypto Amount','onChainTransactionHash','Create Time','Update Time','User ID','Merchant Name','Fiat Currency','Fiat Amount','refundAsset','refundAmt'];
+const MV_HEADER = ['Transfer ID','User ID','Email','Currency','Type','Amount','Description','Time'];
+const T_BUY = 'Merchant Buy – funds transfer & fee', T_SELL = 'Merchant Sell – unfreeze', T_BATCH = 'Merchant Sell – batch settlement',
+      T_OTC = 'Large OTC transfer', T_PICK = 'Pickup success', T_PICK0 = 'Pickup initiated', T_DEP = 'Deposit credit';
+
+// ===================== SAMPLE DATA GENERATOR (seeded) =====================
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function genData(seed) {
+  const rng = mulberry32(seed >>> 0);
+  const ri = (a,b) => a + Math.floor(rng()*(b-a+1));
+  const rf = (a,b) => a + rng()*(b-a);
+  const pick = a => a[Math.floor(rng()*a.length)];
+  const digits = n => { let s=''; for (let i=0;i<n;i++) s += ri(0,9); return s; };
+  const DAY0 = Date.UTC(2026,11,17);
+  const ts = t => new Date(t).toISOString().slice(0,19).replace('T',' ');
+  const CUR = {
+    BTC:{lo:0.002,hi:0.06,dp:6,px:97000}, ETH:{lo:0.05,hi:2,dp:5,px:3400}, USDC:{lo:50,hi:4000,dp:2,px:1},
+    USDT:{lo:50,hi:4000,dp:2,px:1}, SOL:{lo:0.5,hi:40,dp:3,px:190}, LUNC:{lo:2000,hi:90000,dp:2,px:0.00006},
+    HOT:{lo:5000,hi:400000,dp:2,px:0.0012}
+  };
+  const amt = c => +rf(CUR[c].lo, CUR[c].hi).toFixed(CUR[c].dp);
+  const usedSec = new Set(), usedTid = new Set();
+  const uniqSec = () => { let s; do { s = ri(60, 86000); } while (usedSec.has(s)); usedSec.add(s); return s; };
+  const tid = lead => { let s; do { s = lead + digits(15); } while (usedTid.has(s)); usedTid.add(s); return s; };
+  const merchants = ['Merchant 1','Merchant 2','Merchant 3','Merchant 4'];
+  const users = Array.from({length:14}, (_,i) => String(100200 + i*37 + ri(0,9)));
+  const hash = () => '0x' + Array.from({length:24}, () => '0123456789abcdef'[ri(0,15)]).join('');
+
+  const plan = [];
+  const add = (n, o) => { for (let i=0;i<n;i++) plan.push(Object.assign({}, o)); };
+  add(16, {kind:'BUY'}); add(4, {kind:'BUY', trunc:true});
+  add(9, {kind:'SELL'}); add(2, {kind:'SELL', trunc:true});
+  add(6, {kind:'PICK', p:3}); add(2, {kind:'PICK', p:4});
+  add(2, {kind:'BUY', fail:true}); add(1, {kind:'SELL', fail:true});
+  add(1, {kind:'SELL', refunded:true});
+  add(1, {kind:'BUY', processing:true, withMv:true}); add(1, {kind:'SELL', processing:true});
+  add(1, {kind:'BUY', noMv:true}); add(1, {kind:'SELL', noMv:true}); add(1, {kind:'PICK', noMv:true});
+  // deliberate amount mismatches on exact-path BUY orders (and one on a SELL settlement leg)
+  const exactBuys = plan.filter(p => p.kind==='BUY' && !p.trunc && !p.fail && !p.processing && !p.noMv);
+  exactBuys[1].cur='ETH';  exactBuys[1].mism=0.0005;   // flagged (tight)
+  exactBuys[3].cur='USDC'; exactBuys[3].mism=0.5;      // flagged (tight)
+  exactBuys[5].cur='BTC';  exactBuys[5].mism=5e-6;     // flagged (tight)
+  exactBuys[7].cur='LUNC'; exactBuys[7].mism=0.0004;   // within loose tolerance: matched, not flagged
+  plan.filter(p => p.kind==='SELL' && !p.trunc && !p.fail && !p.processing && !p.noMv && !p.refunded)[0].settleMism = 12.5;
+
+  const groups = [];
+  plan.forEach(p => {
+    const sec = uniqSec(), create = DAY0 + sec*1000 - 86400000*ri(0,1);
+    const stamp = ts(create).replace(/[-: ]/g,'');
+    const pre = p.kind==='PICK' ? 'PKP' : p.kind;
+    const oid = pre + stamp + digits(5);
+    const cur = p.cur || (p.kind==='SELL' ? pick(['BTC','ETH','SOL','LUNC','HOT','USDT']) :
+                          p.kind==='PICK' ? pick(['USDT','USDC','ETH','BTC']) :
+                          pick(['BTC','ETH','USDC','USDT','SOL','LUNC','HOT','USDT','USDC']));
+    const a = amt(cur);
+    const uid = pick(users), mer = pick(merchants);
+    const upd = create + (rng()<0.12 ? 86400000 : rng()<0.04 ? 172800000 : 0) + ri(5,300)*1000;
+    const fiatC = pick(['USD','EUR','USD']);
+    const fiatA = +(a*CUR[cur].px*(fiatC==='EUR'?0.94:1)).toFixed(2);
+    let status = p.fail ? 'fail' : p.refunded ? 'refunded' : p.processing ? 'processing' : 'success';
+    const om = { id:oid, type:p.kind==='PICK'?'PICKUP':p.kind, status, cur, amt:a, hash:'', create:ts(create), upd:ts(upd), uid, mer, fiatC, fiatA, rAsset:'', rAmt:'' };
+    const mv = [];
+    const mvT = create + ri(2,40)*1000;
+    const leg = (tidv, c, ty, v, d) => ({tid:tidv, uid, email:'user'+uid+'@example.com', cur:c, type:ty, amt:v, desc:d, time:ts(mvT)});
+    if (p.kind==='PICK') {
+      const x = tid('7');
+      om.hash = 'Off-chain transfer ' + x;
+      if (!p.noMv) {
+        const shown = p.p===4 ? Number(x).toExponential(11).replace('e+','E+') : x;   // path 4: precision lost in the CSV
+        mv.push(leg(shown, cur, T_PICK0, 0, 'Pickup request'));
+        mv.push(leg(shown, cur, T_PICK, -a, 'Auto-confirmed pickup success'));
+      }
+    } else {
+      om.hash = hash();
+      const ref = p.trunc ? oid.slice(0,-2) : oid;
+      if (p.kind==='BUY') {
+        if (p.fail) { mv.push(leg(tid('5'), cur, T_BUY, -a, ref)); mv.push(leg(tid('5'), cur, T_BUY, a, ref)); }
+        else if (p.withMv) { mv.push(leg(tid('5'), cur, T_BUY, -a, ref)); }
+        else if (!p.noMv && !p.processing) mv.push(leg(tid('5'), cur, T_BUY, p.mism ? -(+(a - p.mism).toFixed(8)) : -a, ref));
+      } else {
+        const settle = +Math.max(1, a*CUR[cur].px).toFixed(2);
+        if (p.refunded) { om.rAsset = cur; om.rAmt = a; mv.push(leg(tid('5'), cur, T_SELL, a, ref)); }
+        else if (p.fail) { mv.push(leg(tid('5'), cur, T_SELL, -a, ref)); mv.push(leg(tid('5'), cur, T_SELL, a, ref)); }
+        else if (!p.processing && !p.noMv) {
+          om.rAsset = 'USDC'; om.rAmt = settle;
+          mv.push(leg(tid('5'), cur, T_SELL, -a, ref));
+          mv.push(leg(tid('5'), 'USDC', T_BATCH, -(p.settleMism ? +(settle - p.settleMism).toFixed(2) : settle), 'Batch transfer SELL,' + ref));
+        } else if (p.noMv) { om.rAsset = 'USDC'; om.rAmt = settle; }
+      }
+    }
+    groups.push({ t:create, om, mv });
+  });
+  // stray MV groups (no OM counterpart) + informational rows
+  const strayT = () => DAY0 + uniqSec()*1000;
+  const strayBuyT = strayT(), straySellT = strayT();
+  const mkRef = (pre, t) => pre + ts(t).replace(/[-: ]/g,'') + digits(5);
+  const stray = (t, c, ty, v, d, id) => ({tid:id||tid('5'), uid:pick(users), email:'', cur:c, type:ty, amt:v, desc:d, time:ts(t)});
+  groups.push({ t:strayBuyT, om:null, mv:[stray(strayBuyT, 'ETH', T_BUY, -amt('ETH')+0, mkRef('BUY', strayBuyT))] });
+  const sc = pick(['BTC','SOL','ETH']), sa = amt(sc), sref = mkRef('SELL', straySellT);
+  groups.push({ t:straySellT, om:null, mv:[stray(straySellT, sc, T_SELL, -sa, sref), stray(straySellT, 'USDC', T_BATCH, -Math.max(1,+(sa*CUR[sc].px).toFixed(2)), 'Batch transfer SELL,' + sref)] });
+  const pt = strayT();
+  groups.push({ t:pt, om:null, mv:[stray(pt, 'USDT', T_PICK, -amt('USDT'), 'Auto-confirmed pickup success', tid('7'))] });
+  for (let i=0;i<3;i++) { const t = strayT(); groups.push({ t, om:null, mv:[stray(t, 'USDC', T_OTC, -ri(20000,90000), '{"source":"INTERNAL_'+'ABC'[i]+'","info":"Freeze"}')] }); }
+  for (let i=0;i<2;i++) { const t = strayT(); groups.push({ t, om:null, mv:[stray(t, pick(['USDT','USDC']), T_DEP, ri(100,900), 'Credit to account')] }); }
+
+  groups.sort((x,y) => x.t - y.t);
+  const omRows = [], mvRows = [];
+  groups.forEach(g => {
+    if (g.om) { const o = g.om; omRows.push([o.id,o.type,o.status,o.cur,o.amt,o.hash,o.create,o.upd,o.uid,o.mer,o.fiatC,o.fiatA,o.rAsset,o.rAmt]); }
+    g.mv.forEach(m => mvRows.push([m.tid,m.uid,m.email,m.cur,m.type,m.amt,m.desc,m.time]));
+  });
+  return { omRows, mvRows };
+}
+
+// ===================== PORT OF THE MATCH ENGINE =====================
+function colIndex_(header, names) { const idx = {}; names.forEach(n => { const i = header.indexOf(n); if (i < 0) throw new Error('Column not found: "' + n + '"'); idx[n] = i; }); return idx; }
+function normalizeNumeric_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'number') { if (!isFinite(v)) return ''; if (Number.isInteger(v)) return String(v); return v.toLocaleString('en-US', { useGrouping:false, maximumFractionDigits:20 }); }
+  let s = String(v).trim(); if (!s) return '';
+  if (/^-?\d+(\.\d+)?[eE][+-]?\d+$/.test(s)) { const n = Number(s); if (isFinite(n)) { if (Number.isInteger(n)) return String(n); return n.toLocaleString('en-US', { useGrouping:false, maximumFractionDigits:20 }); } }
+  if (/^-?\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
+  return s;
+}
+function toNumberOrNull_(v) { if (v === null || v === undefined || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null; const n = Number(v); return isFinite(n) ? n : null; }
+function extractRef_(desc) { if (!desc) return ''; const m = String(desc).match(/(SELL|BUY)\d+/); return m ? m[0] : ''; }
+function amountToleranceFor_(c) { if (!c) return CONFIG.amountToleranceLoose; return new Set(CONFIG.tightToleranceTokens).has(c) ? CONFIG.amountToleranceTight : CONFIG.amountToleranceLoose; }
+function roundClose_(x) { return Math.abs(x) < 1e-10 ? 0 : x; }
+function pathLabel_(p) {
+  if (p === 'exact') return 'Path 1 — Exact OrderID';
+  if (p === 'truncated') return 'Path 2 — Truncated OrderID (-' + CONFIG.partialTrimDigits + ')';
+  if (p === 'transfer') return 'Path 3 — Off-chain Transfer ID';
+  if (p === 'pickup') return 'Path 4 — Pickup by currency + amount';
+  return p;
+}
+function daysDelta_(a, b) {
+  if (!a || !b) return '';
+  const s1 = String(a).trim().slice(0,10), s2 = String(b).trim().slice(0,10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s1) || !/^\d{4}-\d{2}-\d{2}$/.test(s2)) return '';
+  return Math.round((Date.UTC(+s2.slice(0,4), +s2.slice(5,7)-1, +s2.slice(8,10)) - Date.UTC(+s1.slice(0,4), +s1.slice(5,7)-1, +s1.slice(8,10))) / 86400000);
+}
+
+function matchOmToMv_(omRows, omIdx, mvRows, mvIdx) {
+  const trim = CONFIG.partialTrimDigits;
+  const expectedSuccess = new Set(CONFIG.expectedOmStatuses);
+  const expectedWithRefund = new Set(CONFIG.expectedOmStatusesWithRefund);
+  const path3TypeSet = new Set(CONFIG.pathThreeTypes);
+  const mvRef = new Array(mvRows.length), mvTransferId = new Array(mvRows.length);
+  const mvByRef = new Map(), mvByXferId = new Map(), mvByPickup = new Map();
+  for (let i = 0; i < mvRows.length; i++) {
+    const r = mvRows[i];
+    const ref = extractRef_(r[mvIdx['Description']]);
+    const xferId = normalizeNumeric_(r[mvIdx['Transfer ID']]);
+    mvRef[i] = ref; mvTransferId[i] = xferId;
+    if (ref)    { if (!mvByRef.has(ref)) mvByRef.set(ref, []); mvByRef.get(ref).push(i); }
+    if (xferId) { if (!mvByXferId.has(xferId)) mvByXferId.set(xferId, []); mvByXferId.get(xferId).push(i); }
+    const type = r[mvIdx['Type']];
+    if (path3TypeSet.has(type)) {
+      const cur = r[mvIdx['Currency']], amt = toNumberOrNull_(r[mvIdx['Amount']]);
+      if (cur && amt !== null && amt !== 0) {
+        const key = cur + '|' + Math.abs(amt).toFixed(8);
+        if (!mvByPickup.has(key)) mvByPickup.set(key, []);
+        mvByPickup.get(key).push(i);
+      }
+    }
+  }
+  const matched = [], omUnmatched = [], amountIssues = [], consumedMv = new Set();
+  const omPathByRow = {};
+  let omExpectedCount = 0, matchedOmCount = 0;
+  for (let i = 0; i < omRows.length; i++) {
+    const r = omRows[i];
+    const status = r[omIdx['Order Status']];
+    const refundAmt = toNumberOrNull_(r[omIdx['refundAmt']]);
+    const isExpected = expectedSuccess.has(status) || (expectedWithRefund.has(status) && refundAmt !== null && refundAmt !== 0);
+    if (!isExpected) continue;
+    omExpectedCount++;
+    const oid = String(r[omIdx['Order ID']] || '').trim();
+    const oidTrunc = oid.length > trim ? oid.slice(0, -trim) : '';
+    const bk = String(r[omIdx['onChainTransactionHash']] || '');
+    const xi = bk.indexOf('transfer ');
+    const xferAfter = xi >= 0 ? bk.slice(xi + 'transfer '.length).trim() : '';
+    let mvHits = [], path = null;
+    if (mvByRef.has(oid)) { mvHits = mvByRef.get(oid).filter(x => !consumedMv.has(x)); if (mvHits.length) path = 'exact'; }
+    if (!mvHits.length && oidTrunc && mvByRef.has(oidTrunc)) { mvHits = mvByRef.get(oidTrunc).filter(x => !consumedMv.has(x)); if (mvHits.length) path = 'truncated'; }
+    if (!mvHits.length && xferAfter && mvByXferId.has(xferAfter)) {
+      // Path 3 consumes only "completion" rows, not the zero-amount placeholders sharing the same transfer ID
+      mvHits = mvByXferId.get(xferAfter).filter(x => !consumedMv.has(x) && path3TypeSet.has(mvRows[x][mvIdx['Type']]));
+      if (mvHits.length) path = 'transfer';
+    }
+    if (!mvHits.length && xferAfter) {   // Path 4 — transfer ID lost precision (scientific notation) in the MV file
+      const c4 = r[omIdx['Crypto Currency']], a4 = toNumberOrNull_(r[omIdx['Crypto Amount']]);
+      if (c4 && a4 !== null) {
+        const pk = c4 + '|' + Math.abs(a4).toFixed(8);
+        if (mvByPickup.has(pk)) { mvHits = mvByPickup.get(pk).filter(x => !consumedMv.has(x)); if (mvHits.length) { mvHits = [mvHits[0]]; path = 'pickup'; } }
+      }
+    }
+    if (mvHits.length) {
+      matchedOmCount++;
+      omPathByRow[i] = path;
+      const omCryptoCur = r[omIdx['Crypto Currency']], omCryptoAmt = toNumberOrNull_(r[omIdx['Crypto Amount']]), omRefundAsset = r[omIdx['refundAsset']];
+      mvHits.forEach(j => {
+        consumedMv.add(j);
+        const mvRow = mvRows[j], mvCur = mvRow[mvIdx['Currency']], mvAmt = toNumberOrNull_(mvRow[mvIdx['Amount']]);
+        let omAmtToCompare = null, omColUsed = '';
+        if (omCryptoCur && mvCur === omCryptoCur) { omAmtToCompare = omCryptoAmt; omColUsed = 'CryptoAmount'; }
+        else if (omRefundAsset && mvCur === omRefundAsset) { omAmtToCompare = refundAmt; omColUsed = 'refundAmt'; }
+        matched.push({ omRowIdx:i, mvRowIdx:j, path, amountCheckedAgainst:omColUsed });
+        if (omAmtToCompare !== null && mvAmt !== null) {
+          const diff = omAmtToCompare - Math.abs(mvAmt), tol = amountToleranceFor_(mvCur);
+          if (Math.abs(diff) > tol) amountIssues.push({ omRowIdx:i, mvRowIdx:j, path, omAmt:omAmtToCompare, mvAmt, diff, omColUsed, tolerance:tol });
+        }
+      });
+    } else omUnmatched.push({ omRowIdx:i });
+  }
+  const otcTypeSet = new Set(CONFIG.otcTypes), mvUnmatched = [], mvOtc = [];
+  let mvReconcilable = 0;
+  for (let j = 0; j < mvRows.length; j++) {
+    if (consumedMv.has(j)) continue;
+    const type = mvRows[j][mvIdx['Type']];
+    if (otcTypeSet.has(type)) mvOtc.push({ mvRowIdx:j });
+    else if (!!mvRef[j] || path3TypeSet.has(type)) { mvReconcilable++; mvUnmatched.push({ mvRowIdx:j }); }
+  }
+  mvReconcilable += matched.length;
+  return { matched, omUnmatched, mvUnmatched, mvOtc, amountIssues, omExpectedCount, matchedOmCount, mvReconcilableCount:mvReconcilable, omPathByRow, consumedMv };
+}
+
+function enrichMvUnmatchedWithDiagnostics_(mvUnmatched, omRows, omIdx, mvRows, mvIdx) {
+  if (!mvUnmatched.length) return;
+  const trim = CONFIG.partialTrimDigits;
+  const omByOid = new Map(), omByOidTrunc = new Map(), omByXferAfter = new Map();
+  for (let i = 0; i < omRows.length; i++) {
+    const oid = String(omRows[i][omIdx['Order ID']] || '').trim(), status = omRows[i][omIdx['Order Status']];
+    if (oid && !omByOid.has(oid)) omByOid.set(oid, status);
+    if (oid.length > trim) { const t = oid.slice(0, -trim); if (!omByOidTrunc.has(t)) omByOidTrunc.set(t, status); }
+    const bk = String(omRows[i][omIdx['onChainTransactionHash']] || ''), xi = bk.indexOf('transfer ');
+    if (xi >= 0) { const after = bk.slice(xi + 9).trim(); if (after && !omByXferAfter.has(after)) omByXferAfter.set(after, status); }
+  }
+  function diagnose(ref, transferId) {
+    if (ref) {
+      if (omByOid.has(ref)) return 'OM status = ' + omByOid.get(ref);
+      if (omByOidTrunc.has(ref)) return 'OM status (truncated -' + trim + ') = ' + omByOidTrunc.get(ref);
+    }
+    if (transferId && omByXferAfter.has(transferId)) return 'OM status (off-chain transfer) = ' + omByXferAfter.get(transferId);
+    return 'Not in OM at all';
+  }
+  for (const u of mvUnmatched) {
+    const r = mvRows[u.mvRowIdx];
+    u.ref = extractRef_(r[mvIdx['Description']]); u.transferId = normalizeNumeric_(r[mvIdx['Transfer ID']]);
+    u.amt = toNumberOrNull_(r[mvIdx['Amount']]); u.currency = r[mvIdx['Currency']]; u.diagnostic = diagnose(u.ref, u.transferId);
+  }
+  for (let k = 0; k + 1 < mvUnmatched.length; k++) {   // refund pairs: adjacent opposite-sign legs on a failed order
+    const a = mvUnmatched[k], b = mvUnmatched[k+1];
+    if (!/^OM status = fail\b/.test(a.diagnostic) || !/^OM status = fail\b/.test(b.diagnostic)) continue;
+    if (!a.ref || a.ref !== b.ref || a.currency !== b.currency) continue;
+    if (a.amt === null || b.amt === null || Math.sign(a.amt) === Math.sign(b.amt)) continue;
+    if (Math.abs(a.amt + b.amt) > amountToleranceFor_(a.currency)) continue;
+    a.diagnostic += ' (refund pair)'; b.diagnostic += ' (refund pair)';
+  }
+}
+function buildMvUnmatchedBreakdown_(mvUnmatched, mvRows, mvIdx) {
+  const map = new Map();
+  for (const u of mvUnmatched) {
+    const cur = mvRows[u.mvRowIdx][mvIdx['Currency']] || '', key = (u.diagnostic || '') + '|' + cur;
+    if (!map.has(key)) map.set(key, { diagnostic:u.diagnostic || '', currency:cur, count:0, sumAbs:0 });
+    const b = map.get(key); b.count++; if (u.amt !== null && isFinite(u.amt)) b.sumAbs += Math.abs(u.amt);
+  }
+  return Array.from(map.values()).sort((x, y) => y.count - x.count);
+}
+function formatMvUnmatchedBreakdown_(breakdown) {
+  if (!breakdown || !breakdown.length) return [];
+  const byDiag = new Map();
+  for (const b of breakdown) { if (!byDiag.has(b.diagnostic)) byDiag.set(b.diagnostic, { totalCount:0, items:[] }); const d = byDiag.get(b.diagnostic); d.totalCount += b.count; d.items.push(b); }
+  const sorted = Array.from(byDiag.entries()).sort((a, b) => b[1].totalCount - a[1].totalCount);
+  const rows = [['    by diagnostic + currency:', '']];
+  for (const [diag, info] of sorted) {
+    rows.push(['    ' + (diag || '(none)'), info.totalCount + ' rows']);
+    for (const it of info.items.sort((x, y) => y.count - x.count)) {
+      const sumStr = it.sumAbs ? it.sumAbs.toFixed(6).replace(/\.?0+$/, '') : '0';
+      rows.push(['      ' + (it.currency || '(none)'), it.count + ' rows, sum |amount| = ' + sumStr]);
+    }
+  }
+  return rows;
+}
+function buildOmUpdateDeltaHistogram_(omRows, omIdx, isExpectedFn) {
+  const hist = new Map();
+  for (let i = 0; i < omRows.length; i++) {
+    if (!isExpectedFn(omRows[i])) continue;
+    const d = daysDelta_(omRows[i][omIdx['Create Time']], omRows[i][omIdx['Update Time']]);
+    const key = d === '' ? 'unknown' : d < 0 ? 'negative (update before create)' : d === 0 ? 'same day' : d === 1 ? '+1 day' : '+' + d + ' days';
+    hist.set(key, (hist.get(key) || 0) + 1);
+  }
+  return hist;
+}
+function formatOmUpdateDeltaHistogram_(hist) {
+  if (!hist || hist.size === 0) return [['  (no data)','']];
+  const rank = k => { if (k === 'same day') return 0; const m = k.match(/^\+(\d+) days?$/); if (m) return Number(m[1]); return k.indexOf('negative') === 0 ? 1e6 : 1e6 + 1; };
+  return Array.from(hist.entries()).sort((a, b) => rank(a[0]) - rank(b[0])).map(([k, v]) => ['  ' + k, v]);
+}
+const uniqueOmByPath_ = (matched, p) => new Set(matched.filter(m => m.path === p).map(m => m.omRowIdx)).size;
+
+// ===================== RUN (orchestrates, like runRecon) =====================
+function runRecon(omRows, mvRows) {
+  const t0 = performance.now(), log = [];
+  const L = (m, cls) => log.push({ m, cls });
+  L('▶ Recon date: 20261217');
+  L('▶ Folder: Sample Drive/202612/20261217');
+  L('  OM files: 1   MV files: 1   Asset Logs files: 0');
+  L('▶ Loading OM: OrderManagement_sample_20261217.csv');
+  L('  OM rows: ' + omRows.length);
+  L('▶ Loading MV (legacy CSV): PositionMovement_sample_20261217.csv');
+  L('  MV rows (combined): ' + mvRows.length);
+  const omIdx = colIndex_(OM_HEADER, OM_HEADER), mvIdx = colIndex_(MV_HEADER, MV_HEADER);
+  L('▶ Matching…');
+  const result = matchOmToMv_(omRows, omIdx, mvRows, mvIdx);
+  L('  OM orders matched:    ' + result.matchedOmCount + ' (of ' + result.omExpectedCount + ' expected)');
+  L('  MV legs matched:      ' + result.matched.length);
+  L('  OM unmatched:         ' + result.omUnmatched.length, result.omUnmatched.length ? 'warn' : '');
+  L('  MV unmatched:         ' + result.mvUnmatched.length, result.mvUnmatched.length ? 'warn' : '');
+  L('  MV OTC (informational): ' + result.mvOtc.length);
+  L('  Amount mismatches:    ' + result.amountIssues.length, result.amountIssues.length ? 'warn' : '');
+  enrichMvUnmatchedWithDiagnostics_(result.mvUnmatched, omRows, omIdx, mvRows, mvIdx);
+  const breakdown = buildMvUnmatchedBreakdown_(result.mvUnmatched, mvRows, mvIdx);
+  const isExpected = r => { const s = r[omIdx['Order Status']]; if (CONFIG.expectedOmStatuses.includes(s)) return true; if (CONFIG.expectedOmStatusesWithRefund.includes(s)) { const ra = toNumberOrNull_(r[omIdx['refundAmt']]); return ra !== null && ra !== 0; } return false; };
+  const hist = buildOmUpdateDeltaHistogram_(omRows, omIdx, isExpected);
+  L('▶ Writing tabs…');
+  ['Matched','OM Unmatched','MV Unmatched','MV OTC','Amount Mismatches','Recon Summary'].forEach(t => L('  wrote tab: ' + t));
+  L('▶ Exporting xlsx snapshot → Recon User Funds Reconciliation 20261217.xlsx');
+  L('  (skipped in demo: nothing is saved)');
+  const ms = performance.now() - t0;
+  L('✔ Done in ' + (ms/1000).toFixed(2) + 's', 'done');
+  const omRes = {}, mvRes = {};
+  result.matched.forEach(m => { mvRes[m.mvRowIdx] = { t:'p' + ({exact:1,truncated:2,transfer:3,pickup:4})[m.path], l:'Path ' + ({exact:1,truncated:2,transfer:3,pickup:4})[m.path] }; });
+  Object.keys(result.omPathByRow).forEach(i => { const n = ({exact:1,truncated:2,transfer:3,pickup:4})[result.omPathByRow[i]]; omRes[i] = { t:'p' + n, l:'Path ' + n }; });
+  result.omUnmatched.forEach(u => omRes[u.omRowIdx] = { t:'bad', l:'Unmatched' });
+  result.mvUnmatched.forEach(u => mvRes[u.mvRowIdx] = { t:'bad', l:'Unmatched' });
+  result.mvOtc.forEach(u => mvRes[u.mvRowIdx] = { t:'mute', l:'OTC (info)' });
+  omRows.forEach((r, i) => { if (!omRes[i]) omRes[i] = { t:'mute', l:'Not expected (' + r[omIdx['Order Status']] + ')' }; });
+  mvRows.forEach((r, j) => { if (!mvRes[j]) mvRes[j] = { t:'mute', l:'Ignored' }; });
+  const otherUnm = result.omUnmatched.filter(u => !['BUY','SELL'].includes(omRows[u.omRowIdx][omIdx['Order Type']])).length;
+  const summary = [
+    ['2-Way Reconciliation — OrderManagement ⇄ User Position Movement',''],
+    ['Recon date', CONFIG.reconDate],
+    ['Source folder', 'Sample Drive/202612/20261217'],
+    ['Generated at', new Date().toISOString().slice(0,19).replace('T',' ') + ' UTC'],
+    ['Elapsed (s)', (ms/1000).toFixed(2)],
+    ['',''],['Source files',''],['  OM','OrderManagement_sample_20261217.csv'],['  MV','PositionMovement_sample_20261217.csv'],
+    ['',''],['Volumes',''],
+    ['OM rows (all)', omRows.length],
+    ['OM rows expected to recon', result.omExpectedCount + '   (status in [' + CONFIG.expectedOmStatuses.join(',') + '] OR [' + CONFIG.expectedOmStatusesWithRefund.join(',') + '] with refundAmt populated)'],
+    ['MV rows (all)', mvRows.length],
+    ['MV rows with reconcilable Ref', result.mvReconcilableCount],
+    ['',''],['Match breakdown',''],
+    ['  Matched (OM orders)', result.matchedOmCount],
+    ['  Matched (MV legs)', result.matched.length],
+    ['    Path 1 — Exact OrderID (OM orders)', uniqueOmByPath_(result.matched,'exact')],
+    ['    Path 2 — Truncated -' + CONFIG.partialTrimDigits + ' (OM orders)', uniqueOmByPath_(result.matched,'truncated')],
+    ['    Path 3 — Off-chain Transfer ID (OM orders)', uniqueOmByPath_(result.matched,'transfer')],
+    ['    Path 4 — Pickup by currency+amount (OM orders)', uniqueOmByPath_(result.matched,'pickup')],
+    ['  OM Unmatched', result.omUnmatched.length],
+    ['    of which SELL', result.omUnmatched.filter(u => omRows[u.omRowIdx][omIdx['Order Type']] === 'SELL').length],
+    ['    of which BUY', result.omUnmatched.filter(u => omRows[u.omRowIdx][omIdx['Order Type']] === 'BUY').length],
+    ['    of which other', otherUnm],
+    ['  MV Unmatched', result.mvUnmatched.length],
+    ...formatMvUnmatchedBreakdown_(breakdown),
+    ['  MV OTC (informational)', result.mvOtc.length],
+    ['  Amount Mismatches', result.amountIssues.length],
+    ['',''],['Match rules',''],
+    ['  Path 1','MV.Ref (extracted from Description) == OM.OrderID'],
+    ['  Path 2','MV.Ref == LEFT(OM.OrderID, LEN-' + CONFIG.partialTrimDigits + ')'],
+    ['  Path 3','TEXTAFTER(OM.onChainTransactionHash, "transfer ") == MV.Transfer ID'],
+    ['  Path 4','MV.Type = Pickup success AND MV.Currency = OM.CryptoCurrency AND |MV.Amount| = OM.CryptoAmount   (when Transfer ID precision was lost in the CSV)'],
+    ['',''],['Amount tolerance',''],
+    ['  Tight (' + CONFIG.amountToleranceTight + ')', 'Applied to: ' + CONFIG.tightToleranceTokens.join(', ')],
+    ['  Loose (' + CONFIG.amountToleranceLoose + ')', 'Applied to all other tokens'],
+    ['',''],['OM Update Time delta (vs Create Time, expected rows only)',''],
+    ...formatOmUpdateDeltaHistogram_(hist),
+    ['',''],['Where to look',''],
+    ['  Tab "Matched"','Every successful match. Sort by Amount Diff to find suspicious matches.'],
+    ['  Tab "OM Unmatched"','OM success rows with no MV counterpart by any path. Investigate.'],
+    ['  Tab "MV Unmatched"','MV rows expected to reconcile (BUY/SELL ref or pickup success) that did not match.'],
+    ['  Tab "MV OTC"','Large OTC transfer rows. Internal transfers, not expected to reconcile to OM.'],
+    ['  Tab "Amount Mismatches"','Pairs that linked but amounts do not agree.'],
+  ];
+  return { result, omIdx, mvIdx, omRes, mvRes, summary, log, hist, ms };
+}
+
+// ===================== OUTPUT TAB BUILDERS (cells: value | {p:class,t:text}) =====================
+const P = (cls, t) => ({ p:cls, t });
+function pathPill(path) { return P('p' + ({exact:1,truncated:2,transfer:3,pickup:4})[path], pathLabel_(path)); }
+function buildOutputs(S, omRows, mvRows) {
+  const { result:R, omIdx:oi, mvIdx:vi } = S;
+  const nz = v => v === null ? '' : v;
+  const matched = { cols:['Match Path','OM Order ID','OM Order Type','OM Status','OM Crypto Currency','OM Crypto Amount','OM refundAsset','OM refundAmt','MV Currency','MV Transfer ID','MV Amount (sign-flipped)','Amount Checked Against','Amount Diff','OM onChainTransactionHash','OM Create Time','OM Update Time','Update Delta (days)','MV Time','OM User ID','MV User ID','OM Merchant Name','MV Type','MV Description (Ref)'],
+    rows:R.matched.map(m => {
+      const o = omRows[m.omRowIdx], v = mvRows[m.mvRowIdx];
+      const oc = toNumberOrNull_(o[oi['Crypto Amount']]), orf = toNumberOrNull_(o[oi['refundAmt']]), va = toNumberOrNull_(v[vi['Amount']]), vf = va === null ? null : Math.abs(va);
+      let diff = '';
+      if (vf !== null) { if (m.amountCheckedAgainst === 'CryptoAmount' && oc !== null) diff = roundClose_(oc - vf); else if (m.amountCheckedAgainst === 'refundAmt' && orf !== null) diff = roundClose_(orf - vf); }
+      const bad = diff !== '' && Math.abs(diff) > amountToleranceFor_(v[vi['Currency']]);
+      return [pathPill(m.path), o[oi['Order ID']], o[oi['Order Type']], o[oi['Order Status']], o[oi['Crypto Currency']], nz(oc), o[oi['refundAsset']] || '', nz(orf),
+        v[vi['Currency']], normalizeNumeric_(v[vi['Transfer ID']]), nz(vf), m.amountCheckedAgainst || '(no check)', bad ? P('bad', String(+diff.toPrecision(10))) : diff,
+        o[oi['onChainTransactionHash']], o[oi['Create Time']], o[oi['Update Time']], daysDelta_(o[oi['Create Time']], o[oi['Update Time']]), v[vi['Time']],
+        o[oi['User ID']], v[vi['User ID']], o[oi['Merchant Name']], v[vi['Type']], extractRef_(v[vi['Description']])];
+    }) };
+  const omUn = { cols:['Order ID','Order Type','Order Status','Crypto Currency','Crypto Amount','onChainTransactionHash','Create Time','Update Time','Update Delta (days)','User ID','Merchant Name','Fiat Currency','Fiat Amount'],
+    rows:R.omUnmatched.map(u => { const r = omRows[u.omRowIdx]; return [r[oi['Order ID']], r[oi['Order Type']], P('warn', r[oi['Order Status']]), r[oi['Crypto Currency']], r[oi['Crypto Amount']], r[oi['onChainTransactionHash']], r[oi['Create Time']], r[oi['Update Time']], daysDelta_(r[oi['Create Time']], r[oi['Update Time']]), r[oi['User ID']], r[oi['Merchant Name']], r[oi['Fiat Currency']], r[oi['Fiat Amount']]]; }) };
+  const mvUn = { cols:['Ref (extracted)','Transfer ID','User ID','Email','Currency','Type','Amount','Time','Description','OM Status (Diagnostic)'],
+    rows:R.mvUnmatched.map(u => { const r = mvRows[u.mvRowIdx]; return [u.ref, normalizeNumeric_(r[vi['Transfer ID']]), r[vi['User ID']], r[vi['Email']], r[vi['Currency']], r[vi['Type']], r[vi['Amount']], r[vi['Time']], { w:r[vi['Description']] }, P(/Not in OM/.test(u.diagnostic) ? 'bad' : 'warn', u.diagnostic)]; }) };
+  const otc = { cols:['Transfer ID','User ID','Email','Currency','Type','Amount','Time','Description'],
+    rows:R.mvOtc.map(u => { const r = mvRows[u.mvRowIdx]; return [normalizeNumeric_(r[vi['Transfer ID']]), r[vi['User ID']], r[vi['Email']], r[vi['Currency']], r[vi['Type']], r[vi['Amount']], r[vi['Time']], r[vi['Description']]]; }) };
+  const amt = { cols:['Match Path','OM Order ID','MV Transfer ID','Amount Checked Against','OM Amount (column value)','MV Currency','MV Amount (sign-flipped)','Diff','Tolerance Applied','OM Create Time','MV Time','OM Merchant Name','MV Type'],
+    rows:R.amountIssues.map(a => { const o = omRows[a.omRowIdx], v = mvRows[a.mvRowIdx]; return [pathPill(a.path), o[oi['Order ID']], normalizeNumeric_(v[vi['Transfer ID']]), a.omColUsed, a.omAmt, v[vi['Currency']], Math.abs(a.mvAmt), P('bad', String(+roundClose_(a.diff).toPrecision(10))), a.tolerance, o[oi['Create Time']], v[vi['Time']], o[oi['Merchant Name']], v[vi['Type']]]; }) };
+  return { 'Recon Summary':null, 'Matched':matched, 'OM Unmatched':omUn, 'MV Unmatched':mvUn, 'MV OTC':otc, 'Amount Mismatches':amt };
+}
+
+// ===================== UI =====================
+const $ = id => document.getElementById(id);
+const state = { seed:7, data:null, out:null, tab:'OM Export', running:false, tables:null };
+const INPUT_TABS = ['OM Export','MV Export'];
+const OUTPUT_TABS = ['Recon Summary','Matched','OM Unmatched','MV Unmatched','MV OTC','Amount Mismatches'];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const fmt = v => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(8))) : (v === null || v === undefined ? '' : String(v));
+
+function tabCount(t) {
+  if (t === 'OM Export') return state.data.omRows.length;
+  if (t === 'MV Export') return state.data.mvRows.length;
+  if (!state.out) return null;
+  if (t === 'Recon Summary') return null;
+  return state.tables[t].rows.length;
+}
+function renderTabs() {
+  const mk = (t, cls) => {
+    const n = state.data ? tabCount(t) : null;
+    const red = state.out && ['OM Unmatched','MV Unmatched','Amount Mismatches'].includes(t) && n;
+    return '<button class="tab ' + cls + '" role="tab" id="tab-' + t.replace(/\W/g,'') + '" data-tab="' + esc(t) + '" aria-selected="' + (state.tab === t) + '">' + esc(t) + (n !== null ? '<span class="n' + (red ? ' red' : '') + '">' + n + '</span>' : '') + '</button>';
+  };
+  $('tabs').innerHTML = '<div class="tabgrp"><span class="grplbl">Inputs</span>' + INPUT_TABS.map(t => mk(t, 'in')).join('') + '</div>' +
+                        '<div class="tabgrp"><span class="grplbl">Outputs</span>' + OUTPUT_TABS.map(t => mk(t, 'out')).join('') + '</div>';
+}
+function cell(v) {
+  if (v && typeof v === 'object') {
+    if (v.p) return '<td><span class="pill ' + v.p + '">' + esc(v.t) + '</span></td>';
+    if (v.w !== undefined) return '<td class="wrapc">' + esc(fmt(v.w)) + '</td>';
+  }
+  return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + esc(fmt(v)) + '</td>';
+}
+function cellText(v) { return v && typeof v === 'object' ? (v.t !== undefined ? v.t : v.w) : fmt(v); }
+function tableHtml(cols, rows, extraCols) {
+  const q = $('filter').value.trim().toLowerCase();
+  let shown = 0;
+  const body = rows.map((r, i) => {
+    if (q && !r.some(c => String(cellText(c)).toLowerCase().includes(q))) return '';
+    shown++;
+    return '<tr><td class="rn">' + (i + 2) + '</td>' + r.map(cell).join('') + '</tr>';
+  }).join('');
+  $('info').textContent = (q ? shown + ' of ' : '') + rows.length + ' data row' + (rows.length === 1 ? '' : 's') + ' · ' + cols.length + ' columns';
+  const head = '<tr><th class="rn">1</th>' + cols.map((c, i) => '<th' + (extraCols && i >= cols.length - extraCols ? ' class="added" title="Column added by the demo to show the run result"' : '') + '>' + esc(c) + '</th>').join('') + '</tr>';
+  return '<table><thead>' + head + '</thead><tbody>' + body + '</tbody></table>' + (shown ? '' : '<div class="empty">No rows' + (q ? ' match the filter.' : '.') + '</div>');
+}
+function renderSheet() {
+  const t = state.tab, el = $('sheet'); $('info').textContent = '';
+  el.setAttribute('aria-label', t + ' sheet');
+  if (t === 'OM Export' || t === 'MV Export') {
+    const om = t === 'OM Export', hdr = om ? OM_HEADER : MV_HEADER, rows = om ? state.data.omRows : state.data.mvRows;
+    const res = state.out ? (om ? state.out.omRes : state.out.mvRes) : null;
+    const cols = res ? hdr.concat(['Recon result (added by run)']) : hdr;
+    const rr = rows.map((r, i) => r.concat(res ? [P(res[i].t, res[i].l)] : []));
+    el.innerHTML = tableHtml(cols, rr, res ? 1 : 0); return;
+  }
+  if (!state.out) { el.innerHTML = '<div class="empty">This tab is empty until you click <b>Run reconciliation</b>.</div>'; return; }
+  if (t === 'Recon Summary') { renderSummary(); return; }
+  const tb = state.tables[t];
+  el.innerHTML = tb.rows.length ? tableHtml(tb.cols, tb.rows) : '<div class="empty">Nothing here. That is the good outcome.</div>';
+  if (!tb.rows.length) $('info').textContent = '0 data rows';
+}
+function renderSummary() {
+  const S = state.out, R = S.result, q = $('filter').value.trim().toLowerCase();
+  const c = (k, v, cls) => '<div class="card ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  const pc = ['exact','truncated','transfer','pickup'].map(p => uniqueOmByPath_(R.matched, p));
+  const tot = pc.reduce((a, b) => a + b, 0) || 1, cols = ['var(--p1)','var(--p2)','var(--p3)','var(--p4)'], names = ['Path 1 exact ref','Path 2 truncated ref','Path 3 off-chain transfer ID','Path 4 pickup fallback'];
+  let h = '<div class="cards">' + c('OM orders matched', R.matchedOmCount + ' / ' + R.omExpectedCount, 'ok') + c('OM unmatched', R.omUnmatched.length, R.omUnmatched.length ? 'bad' : 'ok') +
+    c('MV unmatched', R.mvUnmatched.length, R.mvUnmatched.length ? 'bad' : 'ok') + c('Amount mismatches', R.amountIssues.length, R.amountIssues.length ? 'bad' : 'ok') + c('MV OTC (info)', R.mvOtc.length) + '</div>' +
+    '<div class="pathbar" role="img" aria-label="Matched OM orders by path">' + pc.map((n, i) => '<span style="width:' + (n / tot * 100) + '%;background:' + cols[i] + '" title="' + names[i] + ': ' + n + '"></span>').join('') + '</div>' +
+    '<div class="legend">' + pc.map((n, i) => '<span><i style="background:' + cols[i] + '"></i>' + names[i] + ': <b>' + n + '</b></span>').join('') + '</div>';
+  let n = 0;
+  const rows = S.summary.map(r => {
+    const txt = (r[0] + ' ' + r[1]).toLowerCase(); if (q && !txt.includes(q)) return '';
+    n++;
+    const sec = r[1] === '' && r[0] !== '' && !/^\s/.test(r[0]);
+    return '<tr' + (sec ? ' class="sec"' : '') + '><td>' + esc(r[0]) + '</td><td>' + esc(fmt(r[1])) + '</td></tr>';
+  }).join('');
+  $('sheet').innerHTML = h + '<table class="kv"><tbody>' + rows + '</tbody></table>';
+  $('info').textContent = n + ' summary lines';
+}
+function setTab(t) { state.tab = t; renderTabs(); renderSheet(); }
+
+function resetLog(msg) { $('log').textContent = msg; $('elapsed').textContent = ''; }
+function loadData(seed) {
+  state.seed = seed; state.data = genData(seed); state.out = null; state.tables = null;
+  resetLog('New sample data generated (seed ' + seed + '): ' + state.data.omRows.length + ' OM rows, ' + state.data.mvRows.length + ' MV rows.\nClick "Run reconciliation".');
+  renderTabs(); renderSheet();
+}
+async function onRun() {
+  if (state.running) return;
+  state.running = true; $('runBtn').disabled = true; $('runBtn').textContent = 'Running…';
+  const { omRows, mvRows } = state.data;
+  let S;
+  try { S = runRecon(omRows, mvRows); } catch (e) { $('log').textContent = '⚠ ' + e.message; state.running = false; $('runBtn').disabled = false; $('runBtn').textContent = '▶ Run reconciliation'; return; }
+  const logEl = $('log'); logEl.innerHTML = '';
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const l of S.log) {
+    const d = document.createElement('div'); d.textContent = l.m; if (l.cls) d.className = l.cls; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+    if (!reduce) await new Promise(r => setTimeout(r, 90));
+  }
+  $('elapsed').textContent = 'finished in ' + (S.ms / 1000).toFixed(2) + 's';
+  state.out = S; state.tables = buildOutputs(S, omRows, mvRows);
+  state.running = false; $('runBtn').disabled = false; $('runBtn').textContent = '▶ Run reconciliation';
+  if (INPUT_TABS.includes(state.tab)) state.tab = 'Recon Summary';
+  renderTabs(); renderSheet();
+}
+
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const all = [...INPUT_TABS, ...OUTPUT_TABS], i = all.indexOf(state.tab), n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+  setTab(n); const b = document.querySelector('[data-tab="' + n + '"]'); if (b) b.focus();
+});
+$('runBtn').addEventListener('click', onRun);
+$('newBtn').addEventListener('click', () => { const s = 1 + Math.floor(Math.random() * 9999); $('seed').value = s; loadData(s); });
+$('seed').addEventListener('change', () => { const s = Math.max(1, Math.min(99999, parseInt($('seed').value, 10) || 7)); $('seed').value = s; loadData(s); });
+$('filter').addEventListener('input', renderSheet);
+loadData(7);
+</script>
+</body>
+</html>

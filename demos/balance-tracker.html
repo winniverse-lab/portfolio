@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balance Tracker — Demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg:#f6f7f9; --surface:#fff; --text:#1d2025; --muted:#5c6370; --border:#dcdfe5; --head:#f0f2f5;
+    --primary:#2563c9; --primary-ink:#fff; --good:#18782a; --bad:#c0262d;
+    --warn-bg:#fff6e0; --warn-ink:#7a5200; --warn-bd:#f4dc9e; --code-bg:#f0f2f5;
+    --bad-bg:#fdeeee; --good-bg:#e8f5ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#14161a; --surface:#1d2025; --text:#e6e8ec; --muted:#9aa1ad; --border:#323741; --head:#262a31;
+      --primary:#7aa8f5; --primary-ink:#10141a; --good:#7fcf8f; --bad:#f28b82;
+      --warn-bg:#3a3217; --warn-ink:#fdd663; --warn-bd:#5a4c1f; --code-bg:#12141a;
+      --bad-bg:#3b1f1e; --good-bg:#1c3326;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .demo-bar { background:var(--warn-bg); color:var(--warn-ink); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--warn-bd); }
+  .demo-bar a { color:inherit; font-weight:600; margin-left:10px; white-space:nowrap; }
+  main { max-width:900px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  h2 { font-size:17px; margin:0 0 8px; }
+  .hint { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  .hint b { color:var(--text); }
+  section { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  th, td { padding:8px 10px; border:1px solid var(--border); text-align:left; }
+  th { background:var(--head); }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .discrepancy { color:var(--bad); }
+  .matched { color:var(--good); }
+  tr.discrepancy td { background:var(--bad-bg); }
+  button, .btn { font:inherit; font-size:13px; margin:4px 6px 4px 0; padding:7px 14px; cursor:pointer; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:7px; }
+  button:hover { border-color:var(--primary); }
+  button.primary { background:var(--primary); color:var(--primary-ink); border-color:var(--primary); font-weight:600; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  textarea { width:100%; height:110px; margin-top:4px; font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace; background:var(--code-bg); color:var(--text); border:1px solid var(--border); border-radius:7px; padding:8px; }
+  label { font-weight:600; font-size:13px; display:block; margin-top:10px; }
+  input[type=text], input[type=number] { font:inherit; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--code-bg); color:var(--text); }
+  .row { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:end; }
+  .row > div { display:flex; flex-direction:column; }
+  .row label { margin-top:0; }
+  #status { margin-top:12px; font-weight:600; min-height:20px; }
+  #status.err { color:var(--bad); }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:10px; background:var(--head); color:var(--muted); vertical-align:2px; margin-left:6px; }
+
+  details.console { background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+  details.console > summary { cursor:pointer; padding:12px 16px; font-weight:600; font-size:15px; }
+  .console .inner { padding:0 16px 16px; }
+  .contract { font-size:12.5px; margin:0 0 10px; }
+  .contract td, .contract th { padding:4px 8px; font-size:12.5px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; margin:8px 0; }
+  .ctl label { margin:0; font-weight:500; display:inline-flex; gap:6px; align-items:center; }
+  #consoleLog { display:flex; flex-direction:column; gap:6px; max-height:520px; overflow:auto; }
+  .entry { border:1px solid var(--border); border-radius:8px; background:var(--code-bg); }
+  .entry > summary { cursor:pointer; padding:7px 10px; font:12.5px ui-monospace,Menlo,Consolas,monospace; display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .m { font-weight:700; } .m.GET { color:var(--good); } .m.POST { color:var(--primary); }
+  .st-ok { color:var(--good); } .st-bad { color:var(--bad); }
+  .entry pre { margin:0; padding:6px 10px 10px; font:12px/1.45 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; word-break:break-word; }
+  .entry .lab { padding:6px 10px 0; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  @media (max-width:520px) { main { padding:16px 10px 36px; } section { padding:12px; } }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+
+<main>
+  <h1>API Balance Tracker</h1>
+  <p class="hint"><b>What this demo shows:</b> the real browser front end talking to a small Flask-style backend (record balances, reconcile expected vs actual). The backend is re-implemented in this page, and the API console at the bottom shows every request and response.</p>
+
+  <section id="balances-section">
+    <h2>Recorded Balances</h2>
+    <button class="primary" onclick="fetchBalances()">Refresh</button>
+    <div class="scroll">
+      <table id="balances-table">
+        <thead><tr><th>API</th><th>Balance</th><th>Timestamp</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3 style="font-size:14px;margin:16px 0 4px">Record a balance <span class="tag">demo addition</span></h3>
+    <p class="muted small" style="margin:0 0 6px">The original page only lists balances; this small form calls <code>POST /balances</code> so you can see it work.</p>
+    <form class="row" id="record-form" autocomplete="off">
+      <div><label for="rec-api">API name</label><input type="text" id="rec-api" value="provider_c" size="16" required></div>
+      <div><label for="rec-bal">Balance</label><input type="number" id="rec-bal" value="1520.25" step="0.01" required></div>
+      <button type="submit">Save balance</button>
+    </form>
+  </section>
+
+  <section id="reconcile-section">
+    <h2>Reconciliation</h2>
+    <p style="margin-top:0">Paste expected and actual balance arrays (JSON):</p>
+    <div>
+      <button type="button" id="load-mixed">Load sample (with breaks)</button>
+      <button type="button" id="load-clean">Load sample (all matched)</button>
+      <button type="button" id="load-ledger">Expected = latest recorded balances</button>
+      <button type="button" id="load-clear">Clear</button>
+    </div>
+    <label for="expected-input">Expected:</label>
+    <textarea id="expected-input" placeholder='[{"api": "provider_a", "balance": 1000}]' spellcheck="false"></textarea>
+    <label for="actual-input">Actual:</label>
+    <textarea id="actual-input" placeholder='[{"api": "provider_a", "balance": 950}]' spellcheck="false"></textarea>
+    <button class="primary" onclick="runReconciliation()">Run Reconciliation</button>
+    <div id="reconcile-result" aria-live="polite"></div>
+  </section>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <details class="console" id="console" open>
+    <summary>API console <span class="muted" id="consoleCount" style="font-weight:400">(0 requests)</span></summary>
+    <div class="inner">
+      <p class="muted small" style="margin-top:0">The page calls <code>fetch("http://localhost:5000/…")</code> exactly like the original front end. A mock server inside this page answers, using a JavaScript port of <code>reconciliation.py</code> and an in-memory list in place of <code>balances.json</code>.</p>
+      <div class="scroll"><table class="contract">
+        <thead><tr><th>Method</th><th>Path</th><th>Body</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td>/balances</td><td>none</td><td>200, list of saved entries</td></tr>
+          <tr><td>POST</td><td>/balances</td><td>any JSON object, appended as is</td><td>201, <code>{"status":"saved","data":…}</code></td></tr>
+          <tr><td>POST</td><td>/reconcile</td><td><code>{expected:[…], actual:[…]}</code>, items <code>{api, balance}</code></td><td>200, matched, discrepancies, total_apis, status</td></tr>
+        </tbody>
+      </table></div>
+      <div class="ctl">
+        <label><input type="checkbox" id="offline"> Simulate backend offline</label>
+        <button type="button" id="consoleClear">Clear console</button>
+      </div>
+      <div id="consoleLog"></div>
+    </div>
+  </details>
+</main>
+
+<script>
+/* =====================================================================
+   PART 1. IN-PAGE BACKEND  (replaces the Flask app at localhost:5000)
+   backend/storage.py, backend/reconciliation.py, backend/main.py
+   ===================================================================== */
+(function () {
+  'use strict';
+
+  // storage.py: an append-only list (the original keeps it in balances.json)
+  var balances = [
+    { api: 'provider_a', balance: 12500.00, timestamp: '2026-12-16T09:00:00Z' },
+    { api: 'provider_a', balance: 13250.50, timestamp: '2026-12-17T09:00:00Z' },
+    { api: 'provider_b', balance: 8400, timestamp: '2026-12-17T09:00:00Z' },
+    { api: 'bank_feed', balance: 56200.75, timestamp: '2026-12-17T09:05:00Z' },
+    { api: 'exchange_x', balance: 3100, timestamp: '2026-12-17T09:10:00Z' },
+    { api: 'wallet_api', balance: 987.65 }
+  ];
+  function load_balances() { return balances; }
+  function save_balance(entry) { balances.push(entry); }
+
+  // reconciliation.py, line for line
+  function pyIsNum(v) { return typeof v === 'number'; }
+  function reconcile(expected, actual) {
+    var expected_map = new Map(), actual_map = new Map();
+    expected.forEach(function (item) { if (!item || !('api' in item) || !('balance' in item)) throw new Error("KeyError: '" + (item && 'api' in item ? 'balance' : 'api') + "'"); expected_map.set(item.api, item.balance); });
+    actual.forEach(function (item) { if (!item || !('api' in item) || !('balance' in item)) throw new Error("KeyError: '" + (item && 'api' in item ? 'balance' : 'api') + "'"); actual_map.set(item.api, item.balance); });
+    var all_apis = new Set(Array.from(expected_map.keys()).concat(Array.from(actual_map.keys())));
+    var discrepancies = [], matched = [];
+    all_apis.forEach(function (api) {
+      var exp = expected_map.has(api) ? expected_map.get(api) : null;   // dict.get -> None
+      var act = actual_map.has(api) ? actual_map.get(api) : null;
+      if (exp === null) discrepancies.push({ api: api, issue: 'missing from expected', actual: act });
+      else if (act === null) discrepancies.push({ api: api, issue: 'missing from actual', expected: exp });
+      else if (exp !== act) {
+        if (!pyIsNum(exp) || !pyIsNum(act)) throw new Error('TypeError: unsupported operand type(s) for -');
+        discrepancies.push({ api: api, expected: exp, actual: act, diff: act - exp });
+      } else matched.push(api);
+    });
+    return { matched: matched, discrepancies: discrepancies, total_apis: all_apis.size, status: discrepancies.length ? 'discrepancies_found' : 'clean' };
+  }
+
+  // main.py routes
+  function route(method, path, bodyText) {
+    var data;
+    function json() { try { return JSON.parse(bodyText); } catch (e) { return undefined; } }
+    if (path === '/' && method === 'GET') return [200, { message: 'API Balance Tracker is running.' }];
+    if (path === '/balances' && method === 'GET') return [200, load_balances()];
+    if (path === '/balances' && method === 'POST') {
+      data = json(); if (data === undefined) return [400, { error: 'Failed to decode JSON object' }];
+      save_balance(data); return [201, { status: 'saved', data: data }];
+    }
+    if (path === '/reconcile' && method === 'POST') {
+      data = json(); if (data === undefined) return [400, { error: 'Failed to decode JSON object' }];
+      try {
+        if (data === null || typeof data !== 'object' || Array.isArray(data)) throw new Error("AttributeError: object has no attribute 'get'");
+        return [200, reconcile(data.expected || [], data.actual || [])];
+      } catch (e) { return [500, { error: 'Internal Server Error', detail: e.message }]; }
+    }
+    if (['/', '/balances', '/reconcile'].indexOf(path) !== -1) return [405, { error: 'Method Not Allowed' }];
+    return [404, { error: 'Not Found' }];
+  }
+
+  // jsonify: sorted keys, indented (debug server)
+  function sortKeys(v) {
+    if (Array.isArray(v)) return v.map(sortKeys);
+    if (v && typeof v === 'object') { var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = sortKeys(v[k]); }); return o; }
+    return v;
+  }
+  var STATUS = { 200: 'OK', 201: 'CREATED', 400: 'BAD REQUEST', 404: 'NOT FOUND', 405: 'METHOD NOT ALLOWED', 500: 'INTERNAL SERVER ERROR' };
+
+  /* ---- API console ---- */
+  var logEl = document.getElementById('consoleLog'), countEl = document.getElementById('consoleCount'), nReq = 0;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pretty(text) { try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; } }
+  function logEntry(method, path, reqBody, status, resText, ms, note) {
+    nReq++; countEl.textContent = '(' + nReq + ' request' + (nReq === 1 ? '' : 's') + ')';
+    Array.prototype.forEach.call(logEl.querySelectorAll('details.entry[open]'), function (d) { d.open = false; });
+    var ok = status >= 200 && status < 300;
+    var d = document.createElement('details'); d.className = 'entry'; d.open = true;
+    d.innerHTML = '<summary><span class="m ' + method + '">' + method + '</span><span>' + esc(path) + '</span><span class="' + (ok ? 'st-ok' : 'st-bad') + '">' + (status ? status + ' ' + (STATUS[status] || '') : 'NETWORK ERROR') + '</span><span class="muted">' + ms + ' ms</span></summary>' +
+      (reqBody ? '<div class="lab">Request body</div><pre>' + esc(pretty(reqBody)) + '</pre>' : '') +
+      '<div class="lab">Response' + (note ? ' (' + esc(note) + ')' : '') + '</div><pre>' + esc(resText) + '</pre>';
+    logEl.insertBefore(d, logEl.firstChild);
+  }
+  document.getElementById('consoleClear').addEventListener('click', function () { logEl.innerHTML = ''; nReq = 0; countEl.textContent = '(0 requests)'; });
+
+  /* ---- fetch() shim: only the API base is served; everything else is refused ---- */
+  var API = 'http://localhost:5000';
+  window.fetch = function (url, opts) {
+    opts = opts || {};
+    var method = (opts.method || 'GET').toUpperCase(), u = String(url);
+    return new Promise(function (resolve, reject) {
+      if (u.indexOf(API) !== 0) { reject(new TypeError('Network access is disabled in this demo')); return; }
+      var path = u.slice(API.length) || '/', t0 = performance.now();
+      var delay = 60 + Math.random() * 120;
+      setTimeout(function () {
+        if (document.getElementById('offline').checked) {
+          logEntry(method, path, opts.body, 0, 'TypeError: Failed to fetch (connection refused)', Math.round(performance.now() - t0), 'no response');
+          reject(new TypeError('Failed to fetch')); return;
+        }
+        var r = route(method, path, opts.body), text = JSON.stringify(sortKeys(r[1]), null, 2);
+        logEntry(method, path, opts.body, r[0], text, Math.round(performance.now() - t0));
+        resolve(new Response(text, { status: r[0], headers: { 'Content-Type': 'application/json' } }));
+      }, delay);
+    });
+  };
+
+  /* ---- demo helpers: sample payloads ---- */
+  var SAMPLE = {
+    mixed: {
+      expected: [{ api: 'provider_a', balance: 13250.5 }, { api: 'provider_b', balance: 8400 }, { api: 'bank_feed', balance: 56451.5 }, { api: 'exchange_x', balance: 3100 }, { api: 'wallet_api', balance: 987.65 }],
+      actual:   [{ api: 'provider_a', balance: 13250.5 }, { api: 'provider_b', balance: 8400 }, { api: 'bank_feed', balance: 56200.75 }, { api: 'wallet_api', balance: 987.65 }, { api: 'psp_gateway', balance: 410 }]
+    },
+    clean: {
+      expected: [{ api: 'provider_a', balance: 13250.5 }, { api: 'provider_b', balance: 8400 }, { api: 'bank_feed', balance: 56200.75 }],
+      actual:   [{ api: 'bank_feed', balance: 56200.75 }, { api: 'provider_a', balance: 13250.5 }, { api: 'provider_b', balance: 8400 }]
+    }
+  };
+  function fill(s) {
+    document.getElementById('expected-input').value = JSON.stringify(s.expected, null, 2);
+    document.getElementById('actual-input').value = JSON.stringify(s.actual, null, 2);
+  }
+  document.getElementById('load-mixed').addEventListener('click', function () { fill(SAMPLE.mixed); });
+  document.getElementById('load-clean').addEventListener('click', function () { fill(SAMPLE.clean); });
+  document.getElementById('load-clear').addEventListener('click', function () { document.getElementById('expected-input').value = ''; document.getElementById('actual-input').value = ''; document.getElementById('reconcile-result').innerHTML = ''; });
+  document.getElementById('load-ledger').addEventListener('click', async function () {
+    // convenience: GET /balances, keep the latest entry per api, use as Expected
+    try {
+      var res = await fetch(API + '/balances'), list = await res.json(), latest = {};
+      list.forEach(function (b) { latest[b.api] = b.balance; });
+      document.getElementById('expected-input').value = JSON.stringify(Object.keys(latest).map(function (k) { return { api: k, balance: latest[k] }; }), null, 2);
+      setStatus('Expected filled from the latest recorded balance per API.');
+    } catch (e) { setStatus('Request failed: ' + e.message, true); }
+  });
+  document.getElementById('record-form').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var api = document.getElementById('rec-api').value.trim(), bal = parseFloat(document.getElementById('rec-bal').value);
+    if (!api || isNaN(bal)) { setStatus('Enter an API name and a number.', true); return; }
+    try {
+      var res = await fetch(API + '/balances', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api: api, balance: bal, timestamp: new Date().toISOString() }) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      setStatus('Saved ' + api + '.'); fetchBalances();
+    } catch (e) { setStatus('Request failed: ' + e.message, true); }
+  });
+})();
+
+/* =====================================================================
+   PART 2. FRONT END  (frontend/src/app.js; same structure and calls as
+   the original, plus escaping, error handling and a status line)
+   ===================================================================== */
+const API_BASE = "http://localhost:5000";
+
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function setStatus(msg, isErr) { const el = document.getElementById("status"); el.textContent = msg; el.className = isErr ? "err" : ""; }
+
+async function fetchBalances() {
+  try {
+    const res = await fetch(`${API_BASE}/balances`);
+    const balances = await res.json();
+    const tbody = document.querySelector("#balances-table tbody");
+    tbody.innerHTML = "";
+    balances.forEach(({ api, balance, timestamp }) => {
+      const row = `<tr><td>${esc(api)}</td><td class="n">${esc(balance)}</td><td>${esc(timestamp ?? "-")}</td></tr>`;
+      tbody.insertAdjacentHTML("beforeend", row);
+    });
+  } catch (err) {
+    setStatus("Could not load balances: " + err.message, true);
+  }
+}
+
+async function runReconciliation() {
+  let expected, actual;
+  try {
+    expected = JSON.parse(document.getElementById("expected-input").value || "[]");
+    actual = JSON.parse(document.getElementById("actual-input").value || "[]");
+  } catch (err) {
+    setStatus("Invalid JSON in Expected or Actual: " + err.message, true);
+    return;
+  }
+  setStatus("");
+  let result;
+  try {
+    const res = await fetch(`${API_BASE}/reconcile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expected, actual }),
+    });
+    result = await res.json();
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${result.detail || result.error}`);
+  } catch (err) {
+    document.getElementById("reconcile-result").innerHTML = "";
+    setStatus("Reconciliation failed: " + err.message, true);
+    return;
+  }
+  const el = document.getElementById("reconcile-result");
+
+  let html = `<p>Status: <strong class="${result.status === "clean" ? "matched" : "discrepancy"}">${esc(result.status)}</strong></p>`;
+  html += `<p>Matched: <span class="matched">${esc(result.matched.join(", ") || "none")}</span></p>`;
+
+  if (result.discrepancies.length > 0) {
+    html += `<div class="scroll"><table><thead><tr><th>API</th><th>Issue</th><th>Expected</th><th>Actual</th><th>Diff</th></tr></thead><tbody>`;
+    result.discrepancies.forEach((d) => {
+      html += `<tr class="discrepancy">
+        <td>${esc(d.api)}</td>
+        <td>${esc(d.issue ?? "")}</td>
+        <td>${esc(d.expected ?? "-")}</td>
+        <td>${esc(d.actual ?? "-")}</td>
+        <td>${esc(d.diff ?? "-")}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+fetchBalances();
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("load-mixed");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

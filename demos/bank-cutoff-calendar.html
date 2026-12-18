@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<base target="_blank">
+<title>USD Bank Calendar — Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one column ops page. Summary (next cut-off per bank, what's coming) first, then the full calendar, then the reference table and notes. */
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --ink: #15233b;
+  --muted: #5b6678;
+  --line: #d9dee7;
+  --accent: #1d5c8f;
+  --accent-soft: #e3edf6;
+  --closed: #b42318; --closed-bg: #fde8e6;
+  --nousd: #a64b00; --nousd-bg: #fdecd9;
+  --hk: #7a5d00; --hk-bg: #fbf1cc;
+  --open: #2a6b34; --open-bg: #e2f1e3;
+  --maybe: #5b6678; --maybe-bg: #eceff4;
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1520; --surface: #172030; --ink: #e6ebf2; --muted: #98a3b5; --line: #2a3547;
+    --accent: #7db4e3; --accent-soft: #1d3047;
+    --closed: #ff9b90; --closed-bg: #3d1d1b;
+    --nousd: #ffb874; --nousd-bg: #3b2715;
+    --hk: #f0d36a; --hk-bg: #352e12;
+    --open: #8fd39a; --open-bg: #1a3320;
+    --maybe: #b3bccb; --maybe-bg: #253042;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1520; --surface: #172030; --ink: #e6ebf2; --muted: #98a3b5; --line: #2a3547;
+  --accent: #7db4e3; --accent-soft: #1d3047;
+  --closed: #ff9b90; --closed-bg: #3d1d1b;
+  --nousd: #ffb874; --nousd-bg: #3b2715;
+  --hk: #f0d36a; --hk-bg: #352e12;
+  --open: #8fd39a; --open-bg: #1a3320;
+  --maybe: #b3bccb; --maybe-bg: #253042;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 64px; display: grid; gap: 32px; }
+header { display: grid; gap: 6px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; letter-spacing: 0.01em; }
+h1 { font-size: 30px; font-weight: 700; }
+h2 { font-size: 21px; font-weight: 600; }
+h3 { font-size: 17px; font-weight: 600; }
+.sub { color: var(--muted); margin: 0; max-width: 70ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 13px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+section { display: grid; gap: 14px; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.clock { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+
+/* Next cut-off cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 8px; align-content: start; border-top: 4px solid var(--accent); }
+.card.is-closed { border-top-color: var(--closed); }
+.card.is-nousd { border-top-color: var(--nousd); }
+.card.is-warn { border-top-color: var(--hk); }
+.card .bank { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .bank h3 { font-size: 19px; }
+.card .what { color: var(--muted); font-size: 13px; }
+.card .time { font-family: var(--font-mono); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.card .when { font-size: 14px; }
+.card .countdown { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+.card .alt { font-size: 13px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+.card .warn { font-size: 13px; color: var(--hk); }
+
+/* Pills */
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pill .who { font-weight: 500; opacity: 0.85; }
+.p-closed { background: var(--closed-bg); color: var(--closed); }
+.p-nousd { background: var(--nousd-bg); color: var(--nousd); }
+.p-hk { background: var(--hk-bg); color: var(--hk); }
+.p-open { background: var(--open-bg); color: var(--open); }
+.p-maybe { background: var(--maybe-bg); color: var(--maybe); }
+.p-status { background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+.p-status.prov { border-style: dashed; color: var(--hk); border-color: var(--hk); }
+
+/* Coming up */
+.upcoming { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.up-row { display: grid; grid-template-columns: 120px 1fr; gap: 6px 16px; padding: 10px 16px; border-top: 1px solid var(--line); align-items: start; }
+.up-row:first-child { border-top: 0; }
+.up-date { font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+.up-date small { display: block; font-weight: 400; color: var(--muted); }
+.up-main { display: grid; gap: 4px; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: 6px; cursor: pointer; }
+.toggle input { accent-color: var(--accent); }
+
+/* Calendar */
+.month { display: grid; gap: 0; }
+.month h3 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 14px 0 6px; border-bottom: 2px solid var(--ink); }
+.hrow { display: grid; grid-template-columns: 96px minmax(0, 1fr) minmax(0, 300px); gap: 6px 18px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.hrow.past { opacity: 0.45; }
+.hrow.today { background: var(--accent-soft); margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 6px; }
+.hdate { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.hdate b { display: block; font-size: 16px; }
+.hdate span { font-size: 12px; color: var(--muted); }
+.hname { font-weight: 600; }
+.hmk { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+.hnote { font-size: 13px; color: var(--muted); }
+.himpact { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+.empty { color: var(--muted); padding: 16px 0; }
+
+/* Table */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 860px; font-size: 14px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--bg); }
+td.t { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.now { font-weight: 600; color: var(--ink); }
+th.now { color: var(--accent); }
+tr:last-child td { border-bottom: 0; }
+td .note { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Notes */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.note-box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+.note-box.attn { border-left: 4px solid var(--hk); }
+.note-box ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+.sources { font-size: 13px; columns: 2 320px; column-gap: 28px; padding-left: 18px; margin: 0; }
+.sources li { break-inside: avoid; margin-bottom: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--muted); align-items: center; }
+
+/* Definitions */
+.defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.def-box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 18px; }
+.def-box h3 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 10px 0 6px; }
+.def { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 14px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: start; }
+.def .pill { justify-self: start; }
+.def .eg { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.def .term { font-weight: 600; }
+.terms { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); column-gap: 28px; }
+.terms .def { grid-template-columns: 150px minmax(0, 1fr); }
+@media (max-width: 640px) { .def, .terms .def { grid-template-columns: 1fr; } }
+
+@media (max-width: 640px) {
+  h1 { font-size: 25px; }
+  .hrow { grid-template-columns: 78px minmax(0, 1fr); }
+  .himpact { grid-column: 2; }
+  .up-row { grid-template-columns: 92px 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div style="background:#fbf1cc;color:#7a5d00;font-size:13px;padding:8px 16px;text-align:center;border-bottom:1px solid #e6d58c;font-family:system-ui,sans-serif">Interactive demo. Bank names are anonymized and cut-off times are illustrative, so don't use this for real payments. <a href="../index.html" target="_self" style="color:inherit;font-weight:600;margin-left:10px">← Back to portfolio</a></div>
+<div class="wrap">
+  <header>
+    <h1>USD Bank Calendar</h1>
+    <p class="sub">Holidays and USD cut-off times for Bank A, Bank B and Provider C, with every time shown in Singapore time (SGT, UTC+8). <span id="range"></span></p>
+    <div class="meta">
+      <span id="loaded"></span>
+    </div>
+  </header>
+
+  <div class="note-box attn" id="problems" hidden></div>
+
+  <section aria-labelledby="next-h">
+    <div class="section-head">
+      <h2 id="next-h">Next USD cut-off</h2>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="soon-h">
+    <div class="section-head">
+      <h2 id="soon-h">Coming up</h2>
+      <span class="clock">Next days when at least one bank is closed or USD can't settle</span>
+    </div>
+    <div class="upcoming" id="upcoming"></div>
+  </section>
+
+  <section aria-labelledby="labels-h" id="labels">
+    <h2 id="labels-h">What the labels mean</h2>
+    <div class="defs">
+      <div class="def-box">
+        <h3>Impact on each bank</h3>
+        <div class="def"><span class="pill p-closed">Closed</span><div>The bank does not process payments that day. Instructions wait until its next business day.<span class="eg">Bank A on 24 Dec 2026 (Christmas Eve)</span></div></div>
+        <div class="def"><span class="pill p-nousd">No USD value</span><div>The bank is open and accepts your instruction, but USD can't settle because Fedwire, the US wire system, is closed for a US holiday. The money arrives on the next US business day. Transfers between two accounts at the same bank still go through. At Bank B, 24/7 credits and book transfers still run, but Bank B counts the day as a non-business day, so anything timed in business days (such as a term-deposit withdrawal) moves back a day.<span class="eg">26 Nov 2026 (Thanksgiving): a USD wire sent from Bank A, Bank B or Provider C arrives on Fri 27 Nov</span></div></div>
+        <div class="def"><span class="pill p-hk">HK bank closed</span><div>Hong Kong holiday. USD sent to Provider C's Hong Kong correspondent account is credited on the next Hong Kong business day.<span class="eg">Provider C on 5 Apr 2027 (Ching Ming Festival)</span></div></div>
+        <div class="def"><span class="pill p-open">Open</span><div>A local public holiday, but the bank works and payments run as normal.<span class="eg">Bank A on 8 Dec 2026 (Immaculate Conception)</span></div></div>
+        <div class="def"><span class="pill p-maybe">Likely open</span><div>Expected to be a working day, but no source confirms it. Check with the bank first.<span class="eg">Bank A on 1 Nov 2027 (All Saints' Day)</span></div></div>
+        <div class="def"><span class="pill p-maybe">Possibly closed</span><div>Only a holiday if the moon sighting moves the Islamic holiday by one day.<span class="eg">Bank B on 12 Mar 2027 (Eid al-Fitr)</span></div></div>
+      </div>
+      <div class="def-box">
+        <h3>How sure the date is</h3>
+        <div class="def"><span class="pill p-status">Confirmed</span><div>Published by the central bank, the government or the bank itself.<span class="eg">US holidays from the Federal Reserve</span></div></div>
+        <div class="def"><span class="pill p-status prov">Expected</span><div>Bank A hasn't published its 2027 list yet. The date follows its 2025 and 2026 notices.<span class="eg">Bank A on 6 May 2027 (Ascension Day)</span></div></div>
+        <div class="def"><span class="pill p-status prov">Provisional</span><div>Islamic holiday fixed by moon sighting. Bahrain announces it a few days before, and it can move by one day.<span class="eg">Bank B on 9 Mar 2027 (Eid al-Fitr)</span></div></div>
+        <div class="def"><span class="pill p-status prov">Possible</span><div>The alternate date if the moon sighting moves the holiday.<span class="eg">Bank B on 19 May 2027 (Eid al-Adha)</span></div></div>
+        <div class="def"><span class="pill p-status prov">Unconfirmed</span><div>No source either way. Check with the bank.<span class="eg">Bank A on 1 Nov 2027</span></div></div>
+        <div class="def"><span class="hmk">US · LI · BH · SG · HK</span><div>Market codes: United States, Liechtenstein, Bahrain, Singapore, Hong Kong.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="cal-h">
+    <div class="section-head">
+      <h2 id="cal-h">Holiday calendar</h2>
+      <div class="legend">
+        <span class="pill p-closed">Closed</span>
+        <span class="pill p-nousd">No USD value</span>
+        <span class="pill p-hk">HK bank closed</span>
+        <span class="pill p-open">Open</span>
+        <span class="pill p-maybe">Unconfirmed</span>
+        <a href="#labels" target="_self" id="to-labels">What these mean</a>
+      </div>
+    </div>
+    <div class="filters" role="group" aria-label="Filter by bank">
+      <button class="chip" type="button" id="f-all" data-f="all" aria-pressed="true">All banks</button>
+      <button class="chip" type="button" id="f-bf" data-f="bf" aria-pressed="false">Bank A</button>
+      <button class="chip" type="button" id="f-bkb" data-f="bkb" aria-pressed="false">Bank B</button>
+      <button class="chip" type="button" id="f-sr" data-f="sr" aria-pressed="false">Provider C</button>
+      <label class="toggle" for="t-open"><input type="checkbox" id="t-open"> Hide days the bank stays open</label>
+      <label class="toggle" for="t-past"><input type="checkbox" id="t-past"> Show past dates</label>
+    </div>
+    <div id="calendar"></div>
+    <p class="hnote">Weekday holidays only. Saturday and Sunday holidays (for example 1 May and 25 Dec 2027) are left out because none of the three banks processes USD wires on weekends, apart from Bank B's 24/7 rails.</p>
+  </section>
+
+  <section aria-labelledby="cut-h">
+    <div class="section-head">
+      <h2 id="cut-h">Cut-off times</h2>
+      <span class="clock" id="season"></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Bank</th><th>Transfer</th><th>Local cut-off</th><th id="th-w">SGT, winter</th><th id="th-s">SGT, summer</th><th>Days</th></tr>
+        </thead>
+        <tbody id="cut-body"></tbody>
+      </table>
+    </div>
+    <h3>Terms used in this table</h3>
+    <div class="terms">
+      <div class="def"><span class="term">Cut-off</span><div>The latest time the bank must receive a payment instruction to process it that business day. After it, the payment goes out on the next business day.</div></div>
+      <div class="def"><span class="term">Value date</span><div>The day the money settles and the receiver can use it.</div></div>
+      <div class="def"><span class="term">Same-day value (T+0)</span><div>The value date is the day you send the payment. T+2 means two business days later.</div></div>
+      <div class="def"><span class="term">Express / non-express</span><div>Bank A's two processing options. Express orders sent before the cut-off get same-day value. Non-express orders with a currency conversion settle T+2.</div></div>
+      <div class="def"><span class="term">With FX / no FX</span><div>Whether the payment includes a currency conversion. Bank A's brochure calls this "with change" and "without change".</div></div>
+      <div class="def"><span class="term">Business day</span><div>A day the bank processes payments. Each bank's rule is under "How each calendar works" below.</div></div>
+      <div class="def"><span class="term">Fedwire</span><div>The Federal Reserve's system that settles USD wires between banks. Closed on weekends and US federal holidays.</div></div>
+      <div class="def"><span class="term">Correspondent bank</span><div>A bank that holds USD accounts for another bank and clears its USD payments, such as a large US bank for Bank B.</div></div>
+      <div class="def"><span class="term">24/7 rails</span><div>Services that let some banks receive or send USD on weekends and US holidays, usually only between participating banks.</div></div>
+      <div class="def"><span class="term">Time zones</span><div>SGT is Singapore, UTC+8. CET / CEST is Liechtenstein, UTC+1 in winter and UTC+2 in summer. AST is Bahrain, UTC+3. EST / EDT is New York, UTC-5 in winter and UTC-4 in summer.</div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="notes-h">
+    <h2 id="notes-h">Check before relying on these</h2>
+    <div class="notes">
+      <div class="note-box attn">
+        <h3>Open questions</h3>
+        <ul>
+          <li><b>Bank B on Fridays.</b> Bank B's business day excludes Bahrain and US holidays. Bahrain's weekend is Friday and Saturday, but Bank B is listed here as Monday to Friday.</li>
+          <li><b>Bank A 2027.</b> Its 2027 holiday notice isn't out yet. The Bank A dates here follow its 2025 and 2026 notices; All Saints' Day (1 Nov) has never appeared in them.</li>
+        </ul>
+      </div>
+      <div class="note-box">
+        <h3>How each calendar works</h3>
+        <ul>
+          <li><b>Bank A:</b> Monday to Friday, excluding Liechtenstein bank holidays. Closes 24 to 26 Dec, 31 Dec, 1 to 2 Jan, Good Friday, Easter Monday, Labour Day, Ascension and Whit Monday; works the other Liechtenstein holidays.</li>
+          <li><b>Bank B:</b> Bahrain holidays are Closed. US holidays are No USD value: Bank B-to-Bank B transfers, 24/7 credits and 24/7 book transfers still run, ordinary outgoing wires wait for the next US business day, and business-day timelines move back a day.</li>
+          <li><b>Provider C:</b> business days follow Singapore. USD lands in a Hong Kong correspondent account, so Hong Kong holidays delay those credits.</li>
+          <li><b>Fedwire:</b> a Saturday holiday leaves the Friday before open (18 Jun, 24 Dec and 31 Dec 2027). A Sunday holiday closes the Monday after (5 Jul 2027).</li>
+        </ul>
+      </div>
+      <div class="note-box">
+        <h3>Dates to watch</h3>
+        <ul>
+          <li><b>Clock changes:</b> New York moves to summer time on 14 Mar 2027, Liechtenstein on 28 Mar. They move back on 31 Oct (Liechtenstein) and 7 Nov (New York). SGT, Bahrain and Hong Kong don't change.</li>
+          <li><b>Bahrain Islamic holidays:</b> Eid al-Fitr, Eid al-Adha and Ashura are fixed by moon sighting a few days before. Rows marked Possible are the alternate dates.</li>
+          <li><b>Bank A year end:</b> for 2025, USD orders had to reach the bank by 12:00 on 30 Dec. Watch for its 2026 notice.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="src-h">
+    <h2 id="src-h">Sources</h2>
+    <ul class="sources">
+      <li><a href="https://www.federalreserve.gov/aboutthefed/k8.htm">Federal Reserve: Holidays Observed 2026 to 2030</a></li>
+      <li><a href="https://www.frbservices.org/resources/financial-services/wires/operating-hours.html">Fedwire Funds Service operating hours</a></li>
+      <li><a href="https://mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027">MOM Singapore: Public holidays for 2027</a></li>
+      <li><a href="https://www.gov.hk/en/about/abouthk/holiday/2027.htm">HK Government: General holidays for 2027</a></li>
+      <li>Bank-specific cut-off times and notices come from each bank's own published documents. Names and times in this demo are illustrative.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const LAST_UPDATED = 'December 2026 (sample data)';
+const HOLIDAYS = [
+  ["2026-11-26", "Thanksgiving Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed. Included because it falls this week."],
+  ["2026-12-08", "Immaculate Conception", "LI", "Open", "", "", "Confirmed", "Liechtenstein public holiday; Bank A works this day."],
+  ["2026-12-16", "National Day", "BH", "", "Closed", "", "Confirmed", ""],
+  ["2026-12-17", "National Day holiday", "BH", "", "Closed", "", "Confirmed", ""],
+  ["2026-12-24", "Christmas Eve", "LI", "Closed", "", "", "Confirmed", "Fedwire open."],
+  ["2026-12-25", "Christmas Day", "US, LI, SG, HK", "Closed", "No USD value", "Closed", "Confirmed", ""],
+  ["2026-12-31", "New Year's Eve", "LI", "Closed", "", "", "Confirmed", "Fedwire open. Watch Bank A's year-end payment deadline (last year: 12:00 on 30 Dec)."],
+  ["2027-01-01", "New Year's Day", "US, LI, BH, SG, HK", "Closed", "Closed", "Closed", "Confirmed", ""],
+  ["2027-01-06", "Epiphany", "LI", "Open", "", "", "Expected", "Liechtenstein public holiday; Bank A worked it in 2025 and 2026."],
+  ["2027-01-18", "Martin Luther King Jr. Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-02-02", "Candlemas", "LI", "Open", "", "", "Expected", "Bank A worked it in 2026."],
+  ["2027-02-08", "Chinese New Year (observed, SG); Lunar New Year day 3 (HK)", "SG, HK", "", "", "Closed", "Confirmed", ""],
+  ["2027-02-09", "Lunar New Year day 4 (HK); Shrove Tuesday (LI)", "HK, LI", "Open", "", "HK bank closed", "Confirmed", "USD sent to Provider C's HK correspondent account is credited the next HK business day."],
+  ["2027-02-15", "Washington's Birthday (Presidents' Day)", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-03-09", "Eid al-Fitr", "BH", "", "Closed", "", "Provisional", "Moon sighting; Eid may start 10 Mar instead."],
+  ["2027-03-10", "Eid al-Fitr holiday (BH); Hari Raya Puasa (SG)", "BH, SG", "", "Closed", "Closed", "Provisional (BH); Confirmed (SG)", ""],
+  ["2027-03-11", "Eid al-Fitr holiday", "BH", "", "Closed", "", "Provisional", ""],
+  ["2027-03-12", "Eid al-Fitr holiday (if Eid starts 10 Mar)", "BH", "", "Possibly closed", "", "Possible", "Only a holiday if the moon sighting moves Eid by one day."],
+  ["2027-03-19", "St Joseph's Day", "LI", "Open", "", "", "Expected", "Bank A worked it in 2025 and 2026."],
+  ["2027-03-26", "Good Friday", "LI, SG, HK", "Closed", "", "Closed", "Expected (BF); Confirmed (SG, HK)", "Fedwire open."],
+  ["2027-03-29", "Easter Monday", "LI, HK", "Closed", "", "HK bank closed", "Expected (BF); Confirmed (HK)", ""],
+  ["2027-04-05", "Ching Ming Festival", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-05-06", "Ascension Day", "LI", "Closed", "", "", "Expected", ""],
+  ["2027-05-13", "Birthday of the Buddha", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-05-17", "Whit Monday (LI); Eid al-Adha holiday (BH); Hari Raya Haji (SG)", "LI, BH, SG", "Closed", "Closed", "Closed", "Expected (BF); Provisional (BH); Confirmed (SG)", "All three banks affected."],
+  ["2027-05-18", "Eid al-Adha holiday", "BH", "", "Closed", "", "Provisional", ""],
+  ["2027-05-19", "Eid al-Adha holiday (if Eid starts 17 May)", "BH", "", "Possibly closed", "", "Possible", "Only a holiday if the moon sighting moves Eid by one day."],
+  ["2027-05-20", "Vesak Day", "SG", "", "", "Closed", "Confirmed", ""],
+  ["2027-05-27", "Corpus Christi", "LI", "Open", "", "", "Expected", "Bank A worked it in 2025 and 2026."],
+  ["2027-05-31", "Memorial Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-06-01", "Day of Pledge and Loyalty", "BH", "", "Closed", "", "Confirmed", "New annual holiday announced Oct 2026; first observed 2027."],
+  ["2027-06-09", "Tuen Ng Festival", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-06-14", "Ashura eve (9 Muharram)", "BH", "", "Closed", "", "Provisional", "Moon sighting; may move to 15 Jun."],
+  ["2027-06-15", "Ashura (10 Muharram)", "BH", "", "Closed", "", "Provisional", "Moon sighting; may move to 16 Jun."],
+  ["2027-06-16", "Ashura (if dates move by one day)", "BH", "", "Possibly closed", "", "Possible", "Only a holiday if the moon sighting moves Ashura by one day."],
+  ["2027-07-01", "HKSAR Establishment Day", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-07-05", "Independence Day (observed)", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "4 Jul falls on a Sunday; Fedwire closed Monday."],
+  ["2027-08-09", "National Day", "SG", "", "", "Closed", "Confirmed", ""],
+  ["2027-09-06", "Labor Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-09-08", "Nativity of Mary", "LI", "Open", "", "", "Expected", "Bank A worked it in 2025 and 2026."],
+  ["2027-09-16", "Day following Mid-Autumn Festival", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-10-01", "National Day", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-10-08", "Chung Yeung Festival", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-10-11", "Columbus Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed; many US banks open but wires do not settle."],
+  ["2027-10-28", "Deepavali", "SG", "", "", "Closed", "Confirmed", ""],
+  ["2027-11-01", "All Saints' Day", "LI", "Likely open", "", "", "Unconfirmed", "Not in Bank A's 2025-2026 notices; confirm with Bank A."],
+  ["2027-11-11", "Veterans Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-11-25", "Thanksgiving Day", "US", "No USD value", "No USD value", "No USD value", "Confirmed", "Fedwire closed."],
+  ["2027-12-08", "Immaculate Conception", "LI", "Open", "", "", "Expected", "Bank A worked it in 2025 and 2026."],
+  ["2027-12-16", "National Day", "BH", "", "Closed", "", "Confirmed", ""],
+  ["2027-12-17", "National Day holiday", "BH", "", "Closed", "", "Confirmed", ""],
+  ["2027-12-24", "Christmas Eve", "LI", "Closed", "", "", "Expected", "Fedwire open (Christmas falls on Saturday)."],
+  ["2027-12-27", "First weekday after Christmas Day", "HK", "", "", "HK bank closed", "Confirmed", ""],
+  ["2027-12-31", "New Year's Eve", "LI", "Closed", "", "", "Expected", "Fedwire open (1 Jan 2028 falls on Saturday)."]
+];
+const CUTOFF_ROWS = [
+  ["Bank A", "Outgoing USD to another bank, express (with or without FX)", "22:00", "Singapore (UTC+8)", 8, 8, "Mon to Fri, excl. Bank A holidays", ""],
+  ["Bank A", "Transfer to another Bank A account, no FX", "23:00", "Liechtenstein (CET / CEST)", 1, 2, "Mon to Fri, excl. Bank A holidays", ""],
+  ["Bank A", "Transfer with FX, express", "17:00", "Liechtenstein (CET / CEST)", 1, 2, "Mon to Fri, excl. Bank A holidays", "Non-express FX orders with the same cut-off settle T+2."],
+  ["Bank A", "24/7 network transfer (same currency)", "24/7", "Liechtenstein (CET / CEST)", null, null, "Every day", "Only between accounts in the Bank A network."],
+  ["Bank B", "Outgoing USD payout (SWIFT)", "12:00", "Bahrain (AST)", 3, 3, "Mon to Fri, excl. Bahrain and US holidays", ""],
+  ["Bank B", "Term deposit or withdrawal", "12:00", "Bahrain (AST)", 3, 3, "Mon to Fri, excl. Bahrain and US holidays", "Instructions received after the cut-off are processed the next business day."],
+  ["Bank B", "Incoming USD via 24/7 clearing service", "24/7", "Bahrain (AST)", null, null, "Every day", ""],
+  ["Bank B", "Outgoing USD via 24/7 book transfers", "24/7", "Bahrain (AST)", null, null, "Every day", "Only to counterparties that bank with the same clearing partner or an enrolled correspondent."],
+  ["Bank B", "Correspondent: Gulf correspondent bank", "13:00", "Bahrain (AST)", 3, 3, "Sun to Thu", ""],
+  ["Bank B", "Correspondent: US correspondent (New York)", "17:00", "New York (EST / EDT)", -5, -4, "Mon to Fri, excl. US holidays", ""],
+  ["Provider C", "USD payout or pay-in (Hong Kong correspondent account)", "17:00", "Hong Kong / Singapore (UTC+8)", 8, 8, "Mon to Fri, excl. Singapore public holidays; HK holidays delay credits to the HK correspondent account", ""],
+  ["US Fedwire (reference)", "Customer transfer deadline", "18:45", "New York (EST / EDT)", -5, -4, "Mon to Fri, excl. Fed holidays", "Fedwire closes at 7:00 PM ET. Banks set their own cut-offs earlier than this."]
+];
+const CARDS = [
+  { key: 'bf', name: 'Bank A', label: 'Outgoing USD, express', zoneLabel: 'Liechtenstein', bank: 'Bank A', transfer: 'Outgoing USD to another bank', block: ['Closed', 'No USD value'], warn: [] },
+  { key: 'bkb', name: 'Bank B', label: 'Outgoing USD payout', zoneLabel: 'Bahrain', bank: 'Bank B', transfer: 'Outgoing USD payout', block: ['Closed', 'No USD value'], warn: ['Possibly closed'] },
+  { key: 'sr', name: 'Provider C', label: 'USD payout or pay-in', zoneLabel: 'HK / SG', bank: 'Provider C', transfer: 'USD payout or pay-in', block: ['Closed', 'No USD value'], warn: ['HK bank closed'] }
+];
+const SGT_OFFSET = 8;
+function parseTime_(s) { const m = String(s).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i); if (!m) return null; let h = Number(m[1]); if (m[3]) h = (h % 12) + (m[3].toUpperCase() === 'PM' ? 12 : 0); return [h, Number(m[2])]; }
+function toSgt_(t, offset) {
+  let mins = t[0] * 60 + t[1] + (SGT_OFFSET - offset) * 60, suffix = '';
+  if (mins >= 1440) { mins -= 1440; suffix = ' (next day)'; }
+  if (mins < 0) { mins += 1440; suffix = ' (day before)'; }
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return (((h + 11) % 12) + 1) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM') + suffix;
+}
+function buildData_() {
+  const problems = [];
+  const holidays = HOLIDAYS.map(r => ({ d: r[0], h: r[1] || '', m: r[2] || '', bf: r[3] || '', bkb: r[4] || '', sr: r[5] || '', st: r[6] || '', n: r[7] || '' }))
+    .sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  const cutoffs = CUTOFF_ROWS.map(r => {
+    const cut = String(r[2]), offW = typeof r[4] === 'number' ? r[4] : null, offS = typeof r[5] === 'number' ? r[5] : offW;
+    let zone = '';
+    if (offW !== null && offS !== offW) zone = /New York|\bE[SD]T\b/.test(r[3]) ? 'us' : 'eu';
+    const t = parseTime_(cut);
+    return { bank: r[0], what: r[1], cut: cut, zoneName: r[3], offW: offW, offS: offS, zone: zone,
+      w: t && offW !== null ? toSgt_(t, offW) : cut, s: t && offS !== null ? toSgt_(t, offS) : cut, days: r[6] || '', note: r[7] || '' };
+  });
+  const cards = [];
+  CARDS.forEach(c => {
+    const row = cutoffs.filter(r => r.bank === c.bank && r.what.indexOf(c.transfer) === 0)[0];
+    const t = row ? parseTime_(row.cut) : null;
+    if (!row || !t || row.offW === null) return;
+    cards.push({ key: c.key, name: c.name, what: c.label, zoneLabel: c.zoneLabel, cut: t, offW: row.offW, offS: row.offS, zone: row.zone, block: c.block, warn: c.warn, alt: '' });
+  });
+  return { updated: LAST_UPDATED, holidays: holidays, cutoffs: cutoffs, cards: cards, problems: problems };
+}
+const DATA = buildData_();
+const HOL = DATA.holidays;
+const CUTOFFS = DATA.cutoffs;
+
+/* Time zone rules: EU summer time runs from the last Sunday of March to the last Sunday of October;
+   US daylight time from the second Sunday of March to the first Sunday of November. */
+function lastSundayUTC(y, m) { const d = new Date(Date.UTC(y, m + 1, 0)); d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return d; }
+function nthSundayUTC(y, m, n) { const d = new Date(Date.UTC(y, m, 1)); const add = (7 - d.getUTCDay()) % 7; d.setUTCDate(1 + add + 7 * (n - 1)); return d; }
+function euSummer(ms) {
+  const y = new Date(ms).getUTCFullYear();
+  return ms >= lastSundayUTC(y, 2).getTime() + 3600e3 && ms < lastSundayUTC(y, 9).getTime() + 3600e3;
+}
+function usSummer(ms) {
+  const y = new Date(ms).getUTCFullYear();
+  return ms >= nthSundayUTC(y, 2, 2).getTime() + 7 * 3600e3 && ms < nthSundayUTC(y, 10, 1).getTime() + 6 * 3600e3;
+}
+function offsetFn(zone, offW, offS) {
+  if (zone === "eu") return ms => (euSummer(ms) ? offS : offW);
+  if (zone === "us") return ms => (usSummer(ms) ? offS : offW);
+  return () => offW;
+}
+const BANKS = DATA.cards.map(c => Object.assign({}, c, { off: offsetFn(c.zone, c.offW, c.offS) }));
+
+const HMAP = Object.fromEntries(HOL.map(h => [h.d, h]));
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONFULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function iso(y, m, d) { return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
+function partsAt(ms, offH) { const t = new Date(ms + offH * 3600e3); return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate(), dow: t.getUTCDay(), h: t.getUTCHours(), mi: t.getUTCMinutes() }; }
+function fmtSGT(ms) {
+  const p = partsAt(ms, 8);
+  const h12 = ((p.h + 11) % 12) + 1;
+  return { day: DOW[p.dow] + " " + p.d + " " + MON[p.m], time: h12 + ":" + String(p.mi).padStart(2, "0") + " " + (p.h < 12 ? "AM" : "PM") };
+}
+function fmtIsoDay(key) { const d = new Date(key + "T12:00:00Z"); return DOW[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()]; }
+function fmtDur(ms) {
+  const mins = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+  if (d > 0) return d + " d " + h + " h";
+  if (h > 0) return h + " h " + m + " min";
+  return m + " min";
+}
+function pillClass(v) {
+  if (v === "Closed") return "p-closed";
+  if (v === "No USD value") return "p-nousd";
+  if (v === "HK bank closed") return "p-hk";
+  if (v === "Open") return "p-open";
+  return "p-maybe";
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function nextCutoff(bank, now) {
+  const lt = partsAt(now, bank.off(now));
+  const skipped = [];
+  for (let i = 0; i < 45; i++) {
+    const base = Date.UTC(lt.y, lt.m, lt.d + i, 12);
+    const p = partsAt(base, 0);
+    const key = iso(p.y, p.m, p.d);
+    if (p.dow === 0 || p.dow === 6) continue;
+    const h = HMAP[key];
+    const impact = h ? h[bank.key] : "";
+    const cutMs = Date.UTC(p.y, p.m, p.d, bank.cut[0], bank.cut[1]) - bank.off(base) * 3600e3;
+    if (bank.block.includes(impact)) { if (cutMs > now) skipped.push({ key, impact, name: h.h }); continue; }
+    if (cutMs <= now) continue;
+    return { cutMs, key, impact, holiday: h ? h.h : "", skipped, isToday: i === 0 };
+  }
+  return null;
+}
+
+function renderCards(now) {
+  document.getElementById("cards").innerHTML = BANKS.map(b => {
+    const r = nextCutoff(b, now);
+    if (!r) return "";
+    const f = fmtSGT(r.cutMs);
+    const lt = partsAt(now, b.off(now));
+    const th = HMAP[iso(lt.y, lt.m, lt.d)];
+    const todayImpact = th ? th[b.key] : "";
+    let cls = "", status;
+    if (lt.dow === 0 || lt.dow === 6) status = '<span class="pill p-maybe">Weekend</span>';
+    else if (b.block.includes(todayImpact)) { cls = todayImpact === "Closed" ? "is-closed" : "is-nousd"; status = '<span class="pill ' + pillClass(todayImpact) + '">' + esc(todayImpact) + " today</span>"; }
+    else if (r.isToday) status = '<span class="pill p-open">Open today</span>';
+    else status = '<span class="pill p-maybe">Past today\'s cut-off</span>';
+    if (!cls && b.warn.includes(r.impact)) cls = "is-warn";
+    const skippedTxt = r.skipped.length ? '<div class="warn">Skips ' + r.skipped.map(s => esc(fmtIsoDay(s.key)) + " (" + esc(s.name) + ")").join(", ") + "</div>" : "";
+    const warnTxt = b.warn.includes(r.impact) ? '<div class="warn">' + esc(r.impact) + " on " + esc(f.day) + ": " + esc(r.holiday) + "</div>" : "";
+    const alt = b.alt ? '<div class="alt">' + esc(b.alt) + "</div>" : "";
+    return '<article class="card ' + cls + '">' +
+      '<div class="bank"><h3>' + esc(b.name) + "</h3>" + status + "</div>" +
+      '<div class="what">' + esc(b.what) + "</div>" +
+      '<div class="time">' + esc(f.time) + ' <span style="font-size:14px;font-weight:400">SGT</span></div>' +
+      '<div class="when">' + esc(f.day) + (r.isToday ? " (today)" : "") + "</div>" +
+      '<div class="countdown">in ' + fmtDur(r.cutMs - now) + "</div>" + skippedTxt + warnTxt + alt + "</article>";
+  }).join("");
+  const s = fmtSGT(now);
+  document.getElementById("clock").textContent = "Now: " + s.day + ", " + s.time + " SGT";
+}
+
+function sgtTodayKey(now) { const p = partsAt(now, 8); return iso(p.y, p.m, p.d); }
+
+function impactPills(h, exclude) {
+  return [["bf", "Bank A"], ["bkb", "Bank B"], ["sr", "Provider C"]]
+    .filter(([k]) => h[k] && !(exclude || []).includes(h[k]))
+    .map(([k, n]) => '<span class="pill ' + pillClass(h[k]) + '"><span class="who">' + n + "</span>" + esc(h[k]) + "</span>").join("");
+}
+
+function renderUpcoming(now) {
+  const today = sgtTodayKey(now);
+  const rows = HOL.filter(h => h.d >= today && ["bf", "bkb", "sr"].some(k => ["Closed", "No USD value", "HK bank closed", "Possibly closed"].includes(h[k]))).slice(0, 6);
+  document.getElementById("upcoming").innerHTML = rows.map(h => {
+    const d = new Date(h.d + "T12:00:00Z");
+    return '<div class="up-row"><div class="up-date">' + DOW[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()] + "<small>" + d.getUTCFullYear() + "</small></div>" +
+      '<div class="up-main"><div><span class="hname">' + esc(h.h) + '</span> <span class="hmk">' + esc(h.m) + '</span></div><div class="pills">' + impactPills(h, ["Open", "Likely open"]) + "</div></div></div>";
+  }).join("") || '<div class="up-row"><div class="empty">No closures in the list from today on.</div></div>';
+}
+
+const state = { f: "all", hideOpen: false, past: false };
+
+function renderCalendar(now) {
+  const today = sgtTodayKey(now);
+  const keys = state.f === "all" ? ["bf", "bkb", "sr"] : [state.f];
+  const list = HOL.filter(h => {
+    if (!state.past && h.d < today) return false;
+    const vals = keys.map(k => h[k]).filter(Boolean);
+    if (!vals.length) return false;
+    if (state.hideOpen && vals.every(v => v === "Open" || v === "Likely open")) return false;
+    return true;
+  });
+  const byMonth = {};
+  list.forEach(h => { const k = h.d.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(h); });
+  const html = Object.keys(byMonth).map(mk => {
+    const [y, m] = mk.split("-").map(Number);
+    return '<div class="month"><h3>' + MONFULL[m - 1] + " " + y + "</h3>" + byMonth[mk].map(h => {
+      const d = new Date(h.d + "T12:00:00Z");
+      const cls = h.d < today ? " past" : (h.d === today ? " today" : "");
+      const prov = /Provisional|Possible|Expected|Unconfirmed/.test(h.st);
+      const shown = { bf: keys.includes("bf") ? h.bf : "", bkb: keys.includes("bkb") ? h.bkb : "", sr: keys.includes("sr") ? h.sr : "" };
+      return '<div class="hrow' + cls + '"><div class="hdate"><b>' + d.getUTCDate() + " " + MON[d.getUTCMonth()] + "</b><span>" + DOW[d.getUTCDay()] + (h.d === today ? " · today" : "") + "</span></div>" +
+        '<div><div class="hname">' + esc(h.h) + '</div><div class="hmk">' + esc(h.m) + "</div>" + (h.n ? '<div class="hnote">' + esc(h.n) + "</div>" : "") + "</div>" +
+        '<div class="himpact">' + impactPills(shown) + (h.st ? '<span class="pill p-status' + (prov ? " prov" : "") + '">' + esc(h.st) + "</span>" : "") + "</div></div>";
+    }).join("") + "</div>";
+  }).join("");
+  document.getElementById("calendar").innerHTML = html || '<p class="empty">No holidays match this filter.</p>';
+}
+
+function renderCutoffs(now) {
+  const eu = euSummer(now), us = usSummer(now);
+  document.getElementById("season").textContent = "Today: Liechtenstein on " + (eu ? "summer time (CEST)" : "winter time (CET)") + ", New York on " + (us ? "summer time (EDT)" : "winter time (EST)");
+  document.getElementById("cut-body").innerHTML = CUTOFFS.map(c => {
+    const summerNow = c.zone === "eu" ? eu : c.zone === "us" ? us : null;
+    const wCls = summerNow === false ? " now" : "", sCls = summerNow === true ? " now" : "";
+    const local = /^\d/.test(c.cut) ? c.cut + " " + c.zoneName.replace(/\s*\(.*\)\s*$/, "") : c.cut;
+    return "<tr><td><b>" + esc(c.bank) + "</b></td><td>" + esc(c.what) + (c.note ? '<span class="note">' + esc(c.note) + "</span>" : "") + "</td>" +
+      '<td class="t">' + esc(local) + '</td><td class="t' + wCls + '">' + esc(c.w) + '</td><td class="t' + sCls + '">' + esc(c.s) + "</td><td>" + esc(c.days) + "</td></tr>";
+  }).join("");
+}
+
+function renderMeta() {
+  document.getElementById("loaded").textContent = "Last updated " + DATA.updated;
+  if (HOL.length) document.getElementById("range").textContent = "Holidays listed from " + fmtIsoDay(HOL[0].d) + " " + HOL[0].d.slice(0, 4) + " to " + fmtIsoDay(HOL[HOL.length - 1].d) + " " + HOL[HOL.length - 1].d.slice(0, 4) + ".";
+  if (DATA.problems.length) {
+    const box = document.getElementById("problems");
+    box.hidden = false;
+    box.innerHTML = "<h3>Check the data in Code.gs</h3><ul>" + DATA.problems.map(p => "<li>" + esc(p) + "</li>").join("") + "</ul>";
+  }
+}
+
+function renderAll() {
+  const now = Date.now();
+  renderCards(now); renderUpcoming(now); renderCalendar(now); renderCutoffs(now);
+}
+
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+  state.f = b.dataset.f;
+  document.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderCalendar(Date.now());
+}));
+document.getElementById("t-open").addEventListener("change", e => { state.hideOpen = e.target.checked; renderCalendar(Date.now()); });
+document.getElementById("t-past").addEventListener("change", e => { state.past = e.target.checked; renderCalendar(Date.now()); });
+document.getElementById("to-labels").addEventListener("click", e => {
+  e.preventDefault();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("labels").scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+});
+
+renderMeta();
+renderAll();
+setInterval(() => renderCards(Date.now()), 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>Liquidity Monitor — Demo</title>
+<script src="vendor/chart.umd.min.js"></script>
+<style>
+  :root {
+    --surface-0: #f4f4f2;
+    --surface-1: #fcfcfb;
+    --border: #e4e3df;
+    --grid: #ecebe7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #8a8984;
+    --series-1: #2a78d6;      /* balance line, inflow */
+    --series-2: #eb6834;      /* outflow */
+    --good: #0ca30c;
+    --warning: #fab219;
+    --serious: #ec835a;
+    --critical: #d03b3b;
+    --ink-good: #006300;
+    --ink-warning: #7a5200;
+    --ink-critical: #a32626;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: var(--surface-0); color: var(--text-primary); }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .sub { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+  .seg button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--text-primary); color: #fff; }
+  .btn { border: 1px solid var(--border); background: var(--surface-1); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text-primary); text-decoration: none; }
+  .btn:hover { border-color: #c9c8c2; }
+  .btn[disabled] { opacity: .5; cursor: default; }
+  label.chk { font-size: 13px; color: var(--text-secondary); display: inline-flex; gap: 6px; align-items: center; }
+  .updated { font-size: 12px; color: var(--text-muted); }
+
+  .banner { border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px; display: none; border: 1px solid; }
+  .banner.crit { display: block; background: #fdeeee; border-color: #f3c4c4; color: var(--ink-critical); }
+  .banner.warn { display: block; background: #fff6e0; border-color: #f4dc9e; color: var(--ink-warning); }
+  .banner b { font-weight: 650; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; cursor: pointer; transition: border-color .15s, box-shadow .15s; position: relative; }
+  .card:hover { border-color: #c9c8c2; }
+  .card.sel { border-color: var(--text-primary); box-shadow: 0 0 0 1px var(--text-primary); }
+  .card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card .name { font-weight: 600; font-size: 14.5px; }
+  .card .meta { font-size: 11.5px; color: var(--text-muted); margin-top: 1px; }
+  .card .bal { font-size: 28px; font-weight: 650; letter-spacing: -.01em; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+  .card .bal small { font-size: 13px; color: var(--text-secondary); font-weight: 500; margin-left: 4px; }
+  .card .full { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .pill.ok { background: #e7f5e7; color: var(--ink-good); } .pill.ok .dot { background: var(--good); }
+  .pill.a1 { background: #fff3d6; color: var(--ink-warning); } .pill.a1 .dot { background: var(--warning); }
+  .pill.final { background: #fbe3e3; color: var(--ink-critical); } .pill.final .dot { background: var(--critical); }
+  .pill.stale { background: #ecebe7; color: var(--text-secondary); } .pill.stale .dot { background: var(--text-muted); }
+  .pills { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .gauge { position: relative; height: 8px; background: var(--grid); border-radius: 4px; margin: 12px 0 18px; }
+  .gauge .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+  .gauge .tick { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text-primary); }
+  .gauge .tick span { position: absolute; top: 15px; transform: translateX(-50%); font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
+
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12.5px; }
+  .kv dt { color: var(--text-secondary); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .neg { color: var(--ink-critical); } .pos { color: var(--ink-good); }
+
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 2px; font-weight: 620; }
+  .panel .hint { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+  .grid2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+  .chartbox { position: relative; height: 300px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+  .legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+  .legend i.sq { width: 10px; height: 10px; border: 0; border-radius: 2px; }
+  .legend i.dash { border-top-style: dashed; }
+  .legend i.tri { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--text-primary); border-top: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: left; }
+  th { font-weight: 600; color: var(--text-secondary); font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; position: sticky; top: 0; background: var(--surface-1); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { max-height: 330px; overflow: auto; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fff3d6; color: var(--ink-warning); font-weight: 600; }
+  .muted { color: var(--text-muted); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .loading { position: fixed; inset: 0; background: rgba(252,252,251,.6); display: none; align-items: center; justify-content: center; z-index: 10; font-weight: 600; color: var(--text-secondary); }
+  .loading.on { display: flex; }
+  .err { color: var(--ink-critical); font-size: 13px; }
+  footer { font-size: 11.5px; color: var(--text-muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<div style="background:#fff6e0;color:#7a5200;font-size:13px;padding:8px 16px;text-align:center;border-bottom:1px solid #f4dc9e">Interactive demo with generated sample data. No real balances, wallets or companies are shown. <a href="../index.html" style="color:inherit;font-weight:600;margin-left:10px">← Back to portfolio</a></div>
+<div class="loading" id="loading">Loading balances…</div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Liquidity Monitor</h1>
+      <div class="sub">Exchange sub-account balances · 15-min snapshots + balance history · times in <span id="tzLabel">GMT+8</span></div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="rangeSeg">
+        <button data-h="24" class="on">24h</button><button data-h="48">48h</button><button data-h="168">7d</button>
+      </div>
+      <button class="btn" id="refreshBtn">↻ Refresh</button>
+      <label class="chk"><input type="checkbox" id="autoChk" checked> Auto-refresh 5 min</label>
+      <span class="updated" id="updated"></span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner"></div>
+  <div class="err" id="err"></div>
+
+  <section class="cards" id="cards"></section>
+
+  <div id="details"></div>
+
+
+  <div class="grid2">
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2>Hourly run rate</h2><div class="seg" id="rrTabs"></div>
+      </div>
+      <div class="hint" id="rrHint" style="margin-top:6px">Sum of 15-min balance changes per hour (GMT+8). Top-ups shown separately.</div>
+      <div class="scroll"><table id="rrTable"></table></div>
+    </section>
+    <section class="panel">
+      <h2>Alert levels</h2>
+      <div class="hint">Live alert levels vs standard levels (reset to standard after top-ups). Bot state = the last alert sent to the team chat.</div>
+      <table id="alertTable"></table>
+      <h2 style="margin-top:18px">Prefund wallets</h2>
+      <div class="hint">Latest snapshot</div>
+      <table id="prefundTable"></table>
+    </section>
+  </div>
+  <footer id="footer"></footer>
+</div>
+
+<script>
+(function () {
+  const CSS = getComputedStyle(document.documentElement);
+  const C = (n) => CSS.getPropertyValue(n).trim();
+  const state = { hours: 24, data: null, sel: null, charts: {}, timer: null };
+  const isGas = typeof google !== 'undefined' && google.script && google.script.run;
+
+  /* ---------- formatting ---------- */
+  const TZ = 'Asia/Singapore';
+  const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+  const fmt = (v) => v == null ? '—' : nf2.format(v);
+  const fmt0 = (v) => v == null ? '—' : nf0.format(v);
+  const signed = (v) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf0.format(Math.abs(v));
+  function compact(v) {
+    if (v == null) return '—';
+    const a = Math.abs(v), s = v < 0 ? '−' : '';
+    if (a >= 1e6) return s + (a / 1e6).toFixed(2) + 'M';
+    if (a >= 1e3) return s + (a / 1e3).toFixed(1) + 'K';
+    return s + a.toFixed(0);
+  }
+  let tz = TZ;
+  const dtf = () => new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const hf = () => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false });
+  const fmtTs = (ms) => ms ? dtf().format(new Date(ms)) : '—';
+  function hourKey(ms) { // "2026-11-20 13"
+    const p = {}; hf().formatToParts(new Date(ms)).forEach((x) => (p[x.type] = x.value));
+    return `${p.year}-${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}`;
+  }
+  const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? `${m} min ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`; };
+
+  /* ---------- analytics ---------- */
+  function analyse(w, d) {
+    const pts = w.series;
+    const moves = [];
+    for (let i = 1; i < pts.length; i++) {
+      const delta = pts[i][1] - pts[i - 1][1];
+      moves.push({ t: pts[i][0], delta, bal: pts[i][1], topup: delta >= d.topupMin });
+    }
+    // hourly buckets
+    const map = new Map();
+    moves.forEach((m) => {
+      const k = hourKey(m.t);
+      if (!map.has(k)) map.set(k, { hour: k, t: m.t, net: 0, out: 0, inn: 0, topups: 0, close: m.bal });
+      const b = map.get(k);
+      if (m.topup) b.topups += m.delta; else { b.net += m.delta; if (m.delta < 0) b.out += m.delta; else b.inn += m.delta; }
+      if (m.t >= b.t) { b.t = m.t; b.close = m.bal; }
+    });
+    const hourly = [...map.values()].sort((a, b) => a.t - b.t);
+
+    // burn rate over the last N hours (excluding top-ups)
+    const cutoff = (w.ts || Date.now()) - d.burnWindowHours * 3600e3;
+    const recent = moves.filter((m) => m.t >= cutoff && !m.topup);
+    let burn = null;
+    if (recent.length >= 2) {
+      const span = (recent[recent.length - 1].t - recent[0].t) / 3600e3 + 0.25;
+      const net = recent.reduce((s, m) => s + m.delta, 0);
+      burn = net / span; // negative = draining
+    }
+    let runway = null;
+    if (burn != null && burn < 0 && w.balance != null && w.finalAlert != null) runway = Math.max(0, (w.balance - w.finalAlert) / -burn);
+
+    const stale = !w.ts || (Date.now() - w.ts) > d.staleMinutes * 60e3;
+    let status = w.balance == null ? 'none' : 'ok';
+    if (w.balance != null && w.finalAlert != null && w.balance <= w.finalAlert) status = 'final';
+    else if (w.balance != null && w.alert1 != null && w.balance <= w.alert1) status = 'a1';
+    const topups = moves.filter((m) => m.topup);
+    const nonStd = (w.stdFinal != null && w.finalAlert !== w.stdFinal) || (w.stdAlert1 != null && w.alert1 !== w.stdAlert1);
+    return { moves, hourly, burn, runway, stale, status, topups, nonStd };
+  }
+
+  /* ---------- rendering ---------- */
+  const PILL = { none: ['stale', 'No data'], ok: ['ok', 'OK'], a1: ['a1', 'Alert 1'], final: ['final', 'Final alert'] };
+  const pill = (cls, txt) => `<span class="pill ${cls}"><span class="dot"></span>${txt}</span>`;
+
+  function render() {
+    const d = state.data; if (!d) return;
+    tz = d.timeZone || TZ;
+    document.getElementById('tzLabel').textContent = tz;
+    document.getElementById('updated').textContent = 'Updated ' + fmtTs(d.generatedAt);
+    d.wallets.forEach((w) => (w._a = analyse(w, d)));
+    if (!state.sel || !d.wallets.find((w) => w.key === state.sel)) state.sel = d.wallets[0].key;
+    renderBanner(d); renderCards(d); renderDetail(d); renderAlertTable(d); renderPrefund(d);
+    document.getElementById('footer').textContent =
+      `Top-up = a 15-min increase ≥ ${fmt0(d.topupMin)}. Burn rate = net change over the last ${d.burnWindowHours}h excl. top-ups. Stale = no snapshot for ${d.staleMinutes} min.`;
+  }
+
+  function renderBanner(d) {
+    const el = document.getElementById('banner');
+    const fin = d.wallets.filter((w) => w._a.status === 'final');
+    const a1 = d.wallets.filter((w) => w._a.status === 'a1');
+    const st = d.wallets.filter((w) => w._a.stale);
+    const label = (w) => `${w.name} ${w.asset}`;
+    const mis = d.wallets.filter((w) => w.rowCheck === 'mismatch');
+    const parts = [];
+    if (mis.length) parts.push(`<b>⚠ Alert rows shifted:</b> ${mis.map((w) => `Alert row ${w.alertRow} (${label(w)} thresholds) now holds ${w.rowHolds}`).join('; ')} – the wallet list was edited; alerts would compare against the wrong thresholds`);
+    if (fin.length) parts.push(`<b>⛔ Final alert:</b> ${fin.map((w) => `${label(w)} (${compact(w.balance)} ≤ ${compact(w.finalAlert)})`).join(', ')}`);
+    if (a1.length) parts.push(`<b>⚠ Alert 1:</b> ${a1.map((w) => `${label(w)} (${compact(w.balance)} ≤ ${compact(w.alert1)})`).join(', ')}`);
+    if (st.length) parts.push(`<b>⏱ Stale:</b> ${st.map((w) => `${label(w)} (${w.ts ? ago(w.ts) : 'no data'})`).join(', ')}`);
+    el.className = 'banner ' + (fin.length || mis.length ? 'crit' : parts.length ? 'warn' : '');
+    el.innerHTML = parts.join(' &nbsp;·&nbsp; ');
+  }
+
+  function gauge(w) {
+    const max = Math.max(w.balance || 0, w.alert1 || 0, w.finalAlert || 0, w.minAmount || 0) * 1.15 || 1;
+    const pct = (v) => Math.min(100, (v / max) * 100);
+    const col = w._a.status === 'final' ? C('--critical') : w._a.status === 'a1' ? C('--warning') : C('--series-1');
+    let h = `<div class="gauge"><div class="fill" style="width:${pct(Math.max(0, w.balance || 0))}%;background:${col}"></div>`;
+    const ticks = [];
+    if (w.finalAlert != null) ticks.push({ p: pct(w.finalAlert), l: 'F', t: 'Final alert ' + fmt0(w.finalAlert), c: C('--text-primary') });
+    if (w.alert1 != null) ticks.push({ p: pct(w.alert1), l: 'A1', t: 'Alert 1 ' + fmt0(w.alert1), c: C('--text-primary') });
+    if (w.minAmount != null) ticks.push({ p: pct(w.minAmount), l: 'Min', t: 'Minimum amount ' + fmt0(w.minAmount), c: C('--text-muted') });
+    ticks.sort((x, y) => x.p - y.p);
+    // group ticks closer than 7% so their labels don't overprint
+    const groups = [];
+    ticks.forEach((t) => { const g = groups[groups.length - 1]; if (g && t.p - g[0].p < 7) g.push(t); else groups.push([t]); });
+    groups.forEach((g) => {
+      g.forEach((t, i) => { h += `<div class="tick" style="left:${t.p}%;background:${t.c}" title="${t.t}">${i === 0 ? `<span>${g.map((x) => x.l).join(' / ')}</span>` : ''}</div>`; });
+    });
+    return h + '</div>';
+  }
+
+  function renderCards(d) {
+    const el = document.getElementById('cards');
+    el.innerHTML = d.wallets.map((w) => {
+      const a = w._a;
+      const pills = [pill(...PILL[a.status])];
+      if (a.stale && a.status !== 'none') pills.push(pill('stale', 'Stale'));
+      const toA1 = w.alert1 != null && w.balance != null ? w.balance - w.alert1 : null;
+      const toF = w.finalAlert != null && w.balance != null ? w.balance - w.finalAlert : null;
+      const topReq = w.minAmount != null && w.balance != null ? w.minAmount - w.balance : null;
+      const cls = (v) => v == null ? '' : v < 0 ? 'neg' : '';
+      let rows = `
+        <dt>Headroom to Alert 1</dt><dd class="${cls(toA1)}">${signed(toA1)}</dd>
+        <dt>Headroom to Final</dt><dd class="${cls(toF)}">${signed(toF)}</dd>`;
+      if (w.minAmount != null) rows += `<dt>Top-up to minimum (${compact(w.minAmount)})</dt><dd class="${topReq > 0 ? 'neg' : ''}">${topReq > 0 ? fmt0(topReq) : 'None'}</dd>`;
+      rows += `
+        <dt>Burn rate (${d.burnWindowHours}h avg)</dt><dd class="${a.burn < 0 ? 'neg' : a.burn > 0 ? 'pos' : ''}">${a.burn == null ? '—' : signed(a.burn) + ' /h'}</dd>
+        <dt>Runway to Final</dt><dd>${a.runway == null ? '—' : a.runway > 99 ? '> 99h' : a.runway.toFixed(1) + 'h'}</dd>`;
+      return `<div class="card ${w.key === state.sel ? 'sel' : ''}" data-k="${w.key}">
+        <div class="top"><div><div class="name">${w.name} · ${w.asset}</div><div class="meta">ID ${w.id}</div></div><div class="pills">${pills.join('')}</div></div>
+        <div class="bal">${compact(w.balance)}<small>${w.asset}</small></div>
+        <div class="full">${fmt(w.balance)} · ${w.ts ? fmtTs(w.ts) + ' (' + ago(w.ts) + ')' : 'no data'}</div>
+        ${gauge(w)}
+        <dl class="kv">${rows}</dl>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => {
+      state.sel = c.dataset.k; renderCards(d); renderRunRate(d);
+      const p = document.getElementById('detail-' + c.dataset.k); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
+
+  function baseOpts(yTitle) {
+    return {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false },
+        tooltip: { backgroundColor: '#0b0b0b', padding: 10, titleFont: { weight: '600' }, bodyFont: { family: 'inherit' } } },
+      scales: {
+        x: { type: 'linear', grid: { display: false }, border: { color: C('--border') },
+             ticks: { color: C('--text-muted'), maxTicksLimit: 8, callback: (v) => fmtTs(v) } },
+        y: { grid: { color: C('--grid') }, border: { display: false },
+             ticks: { color: C('--text-muted'), callback: (v) => compact(v) }, title: { display: !!yTitle, text: yTitle, color: C('--text-muted') } }
+      }
+    };
+  }
+
+  function renderDetail(d) {
+    Object.keys(state.charts).forEach((id) => { state.charts[id].destroy(); delete state.charts[id]; });
+    const range = d.hours >= 168 ? '7 days' : d.hours + ' hours';
+    document.getElementById('details').innerHTML = d.wallets.map((w) => `
+      <section class="panel" id="detail-${w.key}">
+        <h2>${w.name} · ${w.asset} — last ${range}</h2>
+        <div class="hint" id="hint-${w.key}"></div>
+        <div class="grid2">
+          <div>
+            <div class="legend">
+              <span><i style="border-color:var(--series-1)"></i>Balance</span>
+              ${w.alert1 != null ? '<span><i class="dash" style="border-color:var(--warning)"></i>Alert 1</span>' : ''}
+              ${w.finalAlert != null ? '<span><i class="dash" style="border-color:var(--critical)"></i>Final alert</span>' : ''}
+              <span><i class="tri"></i>Top-up</span>
+            </div>
+            <div class="chartbox"><canvas id="bal-${w.key}"></canvas></div>
+          </div>
+          <div>
+            <div class="legend">
+              <span><i class="sq" style="background:var(--series-1)"></i>Net inflow</span>
+              <span><i class="sq" style="background:var(--series-2)"></i>Net outflow</span>
+              <span class="muted">per hour, excl. top-ups</span>
+            </div>
+            <div class="chartbox"><canvas id="flow-${w.key}"></canvas></div>
+          </div>
+        </div>
+      </section>`).join('');
+    d.wallets.forEach((w) => renderWalletCharts(d, w));
+    renderRunRate(d);
+  }
+
+  function renderWalletCharts(d, w) {
+    const a = w._a;
+    document.getElementById('hint-' + w.key).textContent =
+      `${w.source || ''} · ${w.series.length} snapshots · ${a.topups.length} top-up${a.topups.length === 1 ? '' : 's'} totalling ${fmt0(a.topups.reduce((s, m) => s + m.delta, 0))} ${w.asset}` +
+      (w.dataFrom ? ` · latest from ${w.dataFrom}` : '');
+
+    const xs = w.series.map((p) => p[0]);
+    const xmin = xs.length ? xs[0] : Date.now() - d.hours * 3600e3, xmax = xs.length ? xs[xs.length - 1] : Date.now();
+    const hline = (v, color) => v == null ? null : ({ data: [{ x: xmin, y: v }, { x: xmax, y: v }], borderColor: color, borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHitRadius: 0, label: '' });
+
+    // Balance chart
+    const ds = [
+      { label: 'Balance', data: w.series.map((p) => ({ x: p[0], y: p[1] })), borderColor: C('--series-1'), backgroundColor: C('--series-1'),
+        borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, tension: 0, fill: false },
+      { label: 'Top-up', data: a.topups.map((m) => ({ x: m.t, y: m.bal, delta: m.delta })), showLine: false, pointStyle: 'triangle',
+        pointRadius: 7, pointHoverRadius: 9, backgroundColor: C('--text-primary'), borderColor: C('--surface-1'), borderWidth: 2 },
+    ];
+    const l1 = hline(w.alert1, C('--warning')); if (l1) { l1.label = 'Alert 1'; ds.push(l1); }
+    const lf = hline(w.finalAlert, C('--critical')); if (lf) { lf.label = 'Final alert'; ds.push(lf); }
+    const o1 = baseOpts();
+    o1.scales.x.min = xmin; o1.scales.x.max = xmax;
+    o1.plugins.tooltip.filter = (it) => it.dataset.label === 'Balance' || it.dataset.label === 'Top-up';
+    o1.plugins.tooltip.callbacks = {
+      title: (items) => items.length ? fmtTs(items[0].parsed.x) : '',
+      label: (it) => it.dataset.label === 'Top-up' ? ` Top-up +${fmt0(it.raw.delta)}` : ` Balance ${fmt(it.parsed.y)} ${w.asset}`,
+      footer: () => [w.alert1 != null ? `Alert 1: ${fmt0(w.alert1)}` : '', w.finalAlert != null ? `Final: ${fmt0(w.finalAlert)}` : ''].filter(Boolean),
+    };
+    draw('bal-' + w.key, { type: 'line', data: { datasets: ds }, options: o1 });
+
+    // Hourly flow chart (excl. top-ups)
+    const hb = a.hourly;
+    const lbl = (b) => b.hour.slice(8, 10) + '/' + b.hour.slice(5, 7) + ' ' + b.hour.slice(11) + ':00';
+    const o2 = baseOpts();
+    o2.scales.x = { type: 'category', grid: { display: false }, border: { color: C('--border') },
+      ticks: { color: C('--text-muted'), maxTicksLimit: 8, maxRotation: 0, autoSkip: true } };
+    o2.plugins.tooltip.callbacks = {
+      title: (items) => items.length ? lbl(hb[items[0].dataIndex]) : '',
+      label: (it) => { const b = hb[it.dataIndex]; return [` Net ${signed(b.net)}`, ` Out ${signed(b.out)}  In ${signed(b.inn)}`].concat(b.topups ? [` Top-ups +${fmt0(b.topups)}`] : []); },
+    };
+    draw('flow-' + w.key, { type: 'bar', data: { labels: hb.map(lbl), datasets: [{ label: 'Net', data: hb.map((b) => b.net),
+      backgroundColor: hb.map((b) => b.net >= 0 ? C('--series-1') : C('--series-2')),
+      borderRadius: 4, borderSkipped: false, categoryPercentage: 0.85, barPercentage: 0.9, maxBarThickness: 18 }] }, options: o2 });
+
+  }
+
+  function draw(id, cfg) {
+    if (state.charts[id]) state.charts[id].destroy();
+    state.charts[id] = new Chart(document.getElementById(id), cfg);
+  }
+
+  function renderRunRate(d) {
+    const w = d.wallets.find((x) => x.key === state.sel) || d.wallets[0];
+    const tabs = document.getElementById('rrTabs');
+    tabs.innerHTML = d.wallets.map((x) => `<button data-k="${x.key}" class="${x.key === w.key ? 'on' : ''}">${x.name}</button>`).join('');
+    tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.sel = b.dataset.k; renderCards(d); renderRunRate(d); }));
+    const rows = [...w._a.hourly].reverse();
+    document.getElementById('rrTable').innerHTML =
+      `<thead><tr><th>Hour (${tz === 'Asia/Singapore' ? 'GMT+8' : tz})</th><th class="num">Net flow</th><th class="num">Outflow</th><th class="num">Inflow</th><th class="num">Top-ups</th><th class="num">Closing bal.</th></tr></thead><tbody>` +
+      (rows.length ? rows.map((b) => `<tr><td>${b.hour.slice(5).replace('-', '/')}:00</td>
+        <td class="num ${b.net < 0 ? 'neg' : b.net > 0 ? 'pos' : ''}">${signed(b.net)}</td>
+        <td class="num">${b.out ? signed(b.out) : '—'}</td><td class="num">${b.inn ? signed(b.inn) : '—'}</td>
+        <td class="num">${b.topups ? '+' + fmt0(b.topups) : '—'}</td><td class="num">${fmt0(b.close)}</td></tr>`).join('')
+        : `<tr><td colspan="6" class="muted">No history in this range.</td></tr>`) + '</tbody>';
+  }
+
+  function renderAlertTable(d) {
+    document.getElementById('alertTable').innerHTML =
+      `<thead><tr><th>Wallet</th><th class="num">Alert 1</th><th class="num">Final</th><th class="num">Std A1</th><th class="num">Std Final</th><th class="num">Min amount</th><th>Bot state</th><th></th></tr></thead><tbody>` +
+      d.wallets.map((w) => `<tr><td>${w.name} ${w.asset}</td><td class="num">${fmt0(w.alert1)}</td><td class="num">${fmt0(w.finalAlert)}</td>
+        <td class="num muted">${fmt0(w.stdAlert1)}</td><td class="num muted">${fmt0(w.stdFinal)}</td><td class="num muted">${fmt0(w.minAmount)}</td>
+        <td>${w.botState || '<span class="muted">—</span>'}${w.rowCheck === 'mismatch' ? ' <span class="tag" style="background:#fbe3e3;color:var(--ink-critical)">Row ' + w.alertRow + ' misaligned</span>' : ''}</td>
+        <td>${w._a.nonStd ? '<span class="tag">Not standard</span>' : ''}</td></tr>`).join('') + '</tbody>';
+  }
+
+  function renderPrefund(d) {
+    document.getElementById('prefundTable').innerHTML =
+      `<thead><tr><th>ID</th><th>Source</th><th>Asset</th><th class="num">Free</th><th>As of</th></tr></thead><tbody>` +
+      d.prefund.map((p) => `<tr><td>${p.id}</td><td>${p.source || '<span class="muted">not in latest snapshot</span>'}</td><td>${p.asset}</td>
+        <td class="num">${fmt(p.free)}</td><td style="white-space:nowrap">${fmtTs(p.ts)}</td></tr>`).join('') +
+      `<tr><td colspan="3"><b>Total</b></td><td class="num"><b>${fmt(d.prefund.reduce((s, p) => s + (p.free || 0), 0))}</b></td><td></td></tr></tbody>`;
+  }
+
+  /* ---------- loading ---------- */
+  function load() {
+    const btn = document.getElementById('refreshBtn');
+    btn.disabled = true; document.getElementById('loading').classList.add('on'); document.getElementById('err').textContent = '';
+    const done = (d) => { state.data = d; btn.disabled = false; document.getElementById('loading').classList.remove('on'); render(); };
+    const fail = (e) => { btn.disabled = false; document.getElementById('loading').classList.remove('on');
+      document.getElementById('err').textContent = 'Could not load data: ' + (e && e.message ? e.message : e); };
+    if (isGas) google.script.run.withSuccessHandler(done).withFailureHandler(fail).getDashboardData(state.hours);
+    else setTimeout(() => done(mockData(state.hours)), 150);
+  }
+  function schedule() {
+    clearInterval(state.timer);
+    if (document.getElementById('autoChk').checked) state.timer = setInterval(load, 5 * 60e3);
+  }
+  document.getElementById('refreshBtn').addEventListener('click', load);
+  document.getElementById('autoChk').addEventListener('change', schedule);
+  document.querySelectorAll('#rangeSeg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('#rangeSeg button').forEach((x) => x.classList.toggle('on', x === b));
+    state.hours = Number(b.dataset.h); load();
+  }));
+
+  /* ---------- sample data (deterministic shape, anchored to the current time) ---------- */
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function mockData(hours) {
+    const now = Date.now(), step = 15 * 60e3, n = Math.floor(hours * 4);
+    // Builds a balance series, then shifts it so the latest point equals `target`.
+    const mk = (seed, target, drift, noise, topups, amt, endAgoMin) => {
+      const r = rng(seed), raw = []; let b = 0;
+      for (let i = n; i >= 0; i--) {
+        b += drift + (r() - .5) * noise;
+        if (topups.includes(i)) b += amt;
+        const t = now - i * step;
+        if (t <= now - (endAgoMin || 0) * 60e3) raw.push([t, b]);
+      }
+      const shift = target - raw[raw.length - 1][1];
+      return raw.map(([t, v]) => [t, Math.max(0, v + shift)]);
+    };
+    const W = (key, id, asset, name, s, f, a1, min, sf, sa1, state) => ({
+      key, id, asset, name, source: 'Sub-Account (' + key + '@example.com)', balance: s[s.length - 1][1], ts: s[s.length - 1][0],
+      dataFrom: 'sample data', rowCheck: 'ok', alertRow: 15, rowHolds: id + ' ' + asset, botState: state || 'OK',
+      finalAlert: f, alert1: a1, minAmount: min, stdFinal: sf, stdAlert1: sa1, series: s });
+    return { generatedAt: now, hours, timeZone: 'UTC', staleMinutes: 45, topupMin: 50000, burnWindowHours: 6, sheetUrl: '#',
+      wallets: [
+        W('merchant-a', '100000001', 'USDC', 'Merchant A', mk(11, 3200000, -9000, 12000, [Math.floor(n * .82), Math.floor(n * .35)], 2700000), 300000, 400000, 2500000, 600000, 1200000),
+        W('merchant-b', '100000002', 'USDC', 'Merchant B', mk(22, 81000, -800, 700, [Math.floor(n * .6)], 100000), 8000, 10000, 50000, 100000, 500000),
+        W('merchant-c', '100000003', 'USDC', 'Merchant C', mk(33, 365000, -2000, 5000, [], 0), 300000, 400000, null, 800000, 500000, 'Alert 1 sent'),
+        W('region-d', '100000004', 'USDT', 'Regional FX', mk(44, 210000, -1600, 4000, [], 0, 190), 150000, 180000, null, 600000, 350000)
+      ],
+      prefund: [
+        { id: '200000001', asset: 'USDC', source: 'Sub-Account (prefund-1@example.com)', free: 125000, ts: now },
+        { id: '200000002', asset: 'USDC', source: 'Sub-Account (prefund-2@example.com)', free: 48000, ts: now },
+        { id: '200000003', asset: 'USDC', source: 'Sub-Account (prefund-3@example.com)', free: 92000, ts: now },
+        { id: '200000003', asset: 'USDT', source: 'Sub-Account (prefund-3@example.com)', free: 31000, ts: now } ] };
+  }
+
+  load(); schedule();
+})();
+</script>
+</body>
+</html>

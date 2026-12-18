@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Balance Dashboard — Demo</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --surface: #fcfcfb; --border: #e4e3df; --grid: #ecebe7;
+    --text: #0b0b0b; --text2: #52514e; --muted: #8a8984;
+    --accent: #1a73e8; --accent-soft: #e8f0fe; --head: #f1f3f4; --head-text: #3c4043;
+    --hdr: #bdd7ee; --hdr-text: #12263a; --alt: #f0f4fa;
+    --good: #0c7a0c; --good-bg: #e7f5e7; --warn: #7a5200; --warn-bg: #fff3d6; --bad: #a32626; --bad-bg: #fbe3e3; --idle-bg: #ecebe7;
+    --s1: #2a78d6; --s2: #e0602a; --s3: #1f9a8a;
+    --logbg: #14171c; --logtext: #d7dbe0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121315; --surface: #1b1c1f; --border: #32343a; --grid: #2a2c31;
+      --text: #ecebe8; --text2: #b3b2ae; --muted: #85847f;
+      --accent: #8ab4f8; --accent-soft: #223149; --head: #26282d; --head-text: #d6d5d1;
+      --hdr: #2c4560; --hdr-text: #e4eefa; --alt: #202328;
+      --good: #7fd37f; --good-bg: #1c3320; --warn: #f1cd6e; --warn-bg: #3a2f12; --bad: #ff9b9b; --bad-bg: #3b1d1d; --idle-bg: #2a2c31;
+      --s1: #5b9cf0; --s2: #f08455; --s3: #46c2b0;
+      --logbg: #0c0d0f; --logtext: #cfd3d8;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .demo-bar { background: #fff6e0; color: #7a5200; font-size: 13px; padding: 8px 16px; text-align: center; border-bottom: 1px solid #f4dc9e; }
+  .demo-bar a { color: inherit; font-weight: 600; margin-left: 10px; }
+  @media (prefers-color-scheme: dark) { .demo-bar { background: #3a2f12; color: #f1cd6e; border-color: #5a4a1c; } }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 2px; font-weight: 650; }
+  .sub { color: var(--text2); font-size: 13px; margin: 0 0 6px; }
+  .hint { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 8px 0 14px; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .app { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .titlebar { padding: 8px 12px 0; display: flex; align-items: center; gap: 8px; }
+  .titlebar .ico { width: 18px; height: 22px; background: #0f9d58; border-radius: 2px; flex: none; }
+  .titlebar .name { font-size: 15px; font-weight: 500; }
+  .menubar { display: flex; gap: 2px; padding: 2px 8px 4px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .menubar .static { padding: 4px 8px; color: var(--text2); }
+  @media (max-width: 640px) { .menubar .static { display: none; } }
+  .menu { position: relative; }
+  .menu > button { border: 0; background: transparent; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .menu > button:hover, .menu > button[aria-expanded="true"] { background: var(--accent-soft); }
+  .dropdown { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 240px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px 0; display: none; }
+  .dropdown.open { display: block; }
+  .dropdown button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 14px; cursor: pointer; font-size: 13px; }
+  .dropdown button:hover, .dropdown button:focus { background: var(--accent-soft); }
+  .dropdown hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+  .toolbar { display: flex; gap: 10px 14px; align-items: center; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--head); }
+  .btn { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .btn:hover:not([disabled]) { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0b1220; } }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  label.chk { font-size: 12.5px; color: var(--text2); display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .lbl { font-size: 12px; color: var(--text2); }
+
+  .sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .src { border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; background: var(--surface); }
+  .src .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .src .nm { font-weight: 650; font-size: 13.5px; }
+  .src .ep { font-size: 11.5px; color: var(--muted); margin: 1px 0 6px; font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; }
+  .src .meta { font-size: 12px; color: var(--text2); min-height: 18px; }
+  .src .err { font-size: 11.5px; color: var(--bad); margin-top: 4px; word-break: break-word; }
+  .src .btn { margin-top: 6px; padding: 4px 10px; font-size: 12px; }
+  .chip { font-size: 11.5px; font-weight: 650; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .chip.idle { background: var(--idle-bg); color: var(--text2); }
+  .chip.running { background: var(--accent-soft); color: var(--accent); }
+  .chip.success { background: var(--good-bg); color: var(--good); }
+  .chip.slow { background: var(--warn-bg); color: var(--warn); }
+  .chip.failed { background: var(--bad-bg); color: var(--bad); }
+  .spin { display: inline-block; width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; margin-right: 5px; vertical-align: -1px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+  .kpis { display: flex; gap: 12px 24px; padding: 10px 12px; flex-wrap: wrap; align-items: flex-end; border-bottom: 1px solid var(--border); }
+  .kpi .v { font-size: 26px; font-weight: 650; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 12px; color: var(--text2); }
+  .kpi .d { font-size: 12px; font-weight: 600; }
+  .d.up { color: var(--good); } .d.dn { color: var(--bad); }
+  .split { flex: 1 1 260px; min-width: 220px; }
+  .split svg { width: 100%; height: 16px; display: block; border-radius: 4px; }
+  .legend { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12px; color: var(--text2); margin-top: 5px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+  .legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .gridwrap { height: 430px; overflow: auto; background: var(--surface); }
+  table.sheet { border-collapse: separate; border-spacing: 0; font-size: 12.5px; min-width: 100%; }
+  .sheet th, .sheet td { padding: 0 10px; height: 26px; white-space: nowrap; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); text-align: left; }
+  .sheet td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sheet .rn { position: sticky; left: 0; background: var(--head); color: var(--muted); text-align: center; min-width: 38px; padding: 0 6px; z-index: 2; font-size: 11.5px; }
+  .sheet tr.ttl td { position: sticky; background: var(--surface); text-align: center; z-index: 3; }
+  .sheet tr.ttl.t1 td:not(.rn) { font-weight: 700; font-size: 14px; top: 0; }
+  .sheet tr.ttl.t2 td:not(.rn) { font-style: italic; font-size: 11.5px; color: var(--text2); top: 26px; }
+  .sheet tr.hdr td { position: sticky; top: 52px; background: var(--hdr); color: var(--hdr-text); font-weight: 700; text-align: center; z-index: 3; border-bottom: 2px solid var(--border); }
+  .sheet tr.ttl .rn, .sheet tr.hdr .rn { z-index: 4; top: auto; }
+  .sheet tr.alt td:not(.rn) { background: var(--alt); }
+  .sheet tr.sub td:not(.rn) { font-weight: 650; background: var(--accent-soft); }
+  .sheet tr.tot td:not(.rn) { font-weight: 700; background: var(--accent-soft); border-top: 2px solid var(--border); }
+  .sheet td.errc { color: var(--bad); font-weight: 600; max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .fh { position: sticky; top: 0; z-index: 3; background: var(--hdr); color: var(--hdr-text); font-weight: 700; text-align: center; border-bottom: 2px solid var(--border); }
+  .empty { padding: 30px 16px; color: var(--muted); text-align: center; }
+  .tabs { display: flex; gap: 2px; padding: 4px 8px 0; background: var(--head); border-top: 1px solid var(--border); overflow-x: auto; align-items: center; }
+  .tabs button[role="tab"] { border: 0; background: transparent; padding: 7px 12px; font-size: 12.5px; cursor: pointer; border-radius: 0 0 6px 6px; white-space: nowrap; color: var(--text2); }
+  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--accent); font-weight: 650; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .tabs label.chk { margin-left: auto; padding: 0 6px; white-space: nowrap; }
+
+  .side { display: grid; gap: 14px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .panel h2 { margin: 0; padding: 8px 12px; font-size: 13px; font-weight: 650; border-bottom: 1px solid var(--border); background: var(--head); display: flex; justify-content: space-between; }
+  .panel h2 small { font-weight: 400; color: var(--muted); }
+  .log { background: var(--logbg); color: var(--logtext); font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; height: 380px; overflow: auto; padding: 8px 10px; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .log .t { color: #7d8590; } .log .l-warn { color: #f1cd6e; } .log .l-err { color: #ff9b9b; } .log .l-ok { color: #7fd37f; } .log .l-hd { color: #8ab4f8; }
+  .trig { padding: 8px 12px; font-size: 12.5px; color: var(--text2); }
+  .note { font-size: 12px; color: var(--text2); margin: 10px 2px 0; }
+  dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 18px 20px; max-width: 340px; }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog p { margin: 0 0 14px; }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<div class="wrap">
+  <h1>Crypto Balance Dashboard</h1>
+  <p class="sub">An Apps Script that consolidates balances from an exchange, a custody provider and an on-chain multisig wallet into one sheet.</p>
+  <div class="hint"><b>What this demo shows:</b> "Refresh Now" calls the three sources in turn. Each one can succeed, run slow or fail without stopping the others, and the sheet is rebuilt with source subtotals and a USD total from sample prices. Try a refresh, then retry the failed source.</div>
+
+  <div class="layout">
+    <div>
+      <div class="app">
+        <div class="titlebar"><span class="ico" aria-hidden="true"></span><span class="name">Crypto Balances (sample workbook)</span></div>
+        <div class="menubar">
+          <span class="static" aria-hidden="true">File</span><span class="static" aria-hidden="true">Edit</span><span class="static" aria-hidden="true">View</span><span class="static" aria-hidden="true">Data</span>
+          <div class="menu" id="menu">
+            <button type="button" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="dd">Crypto Dashboard ▾</button>
+            <div class="dropdown" id="dd" role="menu" aria-label="Crypto Dashboard">
+              <button type="button" role="menuitem" data-act="refresh">Refresh Now</button>
+              <hr role="separator">
+              <button type="button" role="menuitem" data-act="setup">Setup Hourly Trigger</button>
+              <button type="button" role="menuitem" data-act="remove">Remove Trigger</button>
+            </div>
+          </div>
+          <span class="static" aria-hidden="true">Help</span>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn primary" id="refreshBtn">Refresh all sources</button>
+          <label class="chk"><input type="checkbox" id="inject" checked> Custody provider fails on the next refresh</label>
+          <button type="button" class="btn" id="hourBtn" disabled title="Needs the hourly trigger (Crypto Dashboard menu)">Advance 1 hour (fire trigger)</button>
+          <button type="button" class="btn" id="resetBtn" style="margin-left:auto">Reset demo</button>
+        </div>
+        <div class="sources" id="sources" aria-live="polite"></div>
+        <div class="kpis" id="kpis"></div>
+        <div class="gridwrap" id="grid" tabindex="0" role="region" aria-label="Sheet contents"></div>
+        <div class="tabs">
+          <span role="tablist" id="tabs" aria-label="Sheet tabs" style="display:flex;gap:2px"></span>
+          <label class="chk"><input type="checkbox" id="subs" checked> Show subtotals</label>
+        </div>
+      </div>
+      <p class="note">As in the real script, a failed source writes an ERROR row and the other sources still land. The USD column, Summary tab and price feed are demo additions: prices are made up and move slightly on every refresh.</p>
+    </div>
+    <div class="side">
+      <div class="panel"><h2>Execution log <small id="logCount"></small></h2><pre class="log" id="log" tabindex="0"></pre></div>
+      <div class="panel"><h2>Triggers <small>ScriptApp</small></h2><div class="trig" id="trig"></div></div>
+    </div>
+  </div>
+</div>
+<dialog id="dlg" aria-label="Alert"><p id="dlgMsg"></p><button type="button" class="btn primary" id="dlgOk">OK</button></dialog>
+
+<script>
+"use strict";
+/* ============================================================
+ * CONFIG (same shape as the real CFG object)
+ * ============================================================ */
+const CFG = {
+  sheetName: "Balances",
+  exchange: { baseUrl: "https://api.exchange.example.com" },
+  custody:  { baseUrl: "https://open-api.custody.example.com", signingMethod: "HMAC" },
+  gnosis: {
+    rpcUrl: "https://rpc.chain.example.com",
+    wallets: [
+      { label: "Multisig Treasury", address: "0x1111111111111111111111111111111111111111", tokens: [
+        { symbol: "USDC", address: "0x2222222222222222222222222222222222222222", decimals: 6 },
+        { symbol: "GNO",  address: "0x3333333333333333333333333333333333333333", decimals: 18 } ] },
+      { label: "Multisig Ops", address: "0x4444444444444444444444444444444444444444", tokens: [
+        { symbol: "USDC", address: "0x2222222222222222222222222222222222222222", decimals: 6 } ] }
+    ]
+  }
+};
+const SLOW_MS = 2000;
+const SCRIPT_PROPS = { EXCHANGE_API_KEY: "demo-key", EXCHANGE_API_SECRET: "demo-secret", CUSTODY_API_KEY: "demo-key", CUSTODY_API_SECRET: "demo-secret" };
+
+/* ============================================================
+ * Helpers
+ * ============================================================ */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const fmtMin = d => d.toISOString().slice(0, 16).replace("T", " ");
+const fmtSec = d => d.toISOString().slice(11, 19);
+const usd = v => v.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const usd2 = v => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function hash01(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+async function hmacHex(msg, secret) {
+  if (!(window.crypto && crypto.subtle)) return "(signature unavailable in this context)";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)));
+  return [...sig].map(b => ("0" + b.toString(16)).slice(-2)).join("");
+}
+
+/* ============================================================
+ * MOCK API LAYER (replaces UrlFetchApp). Synthetic data only.
+ * ============================================================ */
+const EXCHANGE_BOOK = [["BTC", 4.2184, .15], ["ETH", 61.5, 2.0], ["USDT", 318400.55, 12000], ["USDC", 95210.1, 0], ["BNB", 140.25, 0], ["SOL", 880.4, 40], ["TRX", 125000, 0], ["LTC", 0, 0], ["XRP", 0, 0]];
+const CUSTODY_BOOK = [
+  ["Wallet 1", "USDT", 1204500.0], ["Wallet 1", "BTC", 11.34], ["Wallet 1", "ETH", 150.0],
+  ["Wallet 2", "USDC", 640200.75], ["Wallet 2", "ETH", 42.8],
+  ["Wallet 3", "USDT", 255000.0], ["Wallet 3", "SOL", 2100.0], ["Wallet 3", "BTC", 0],
+  ["Wallet 4", "USDT", 88800.4], ["Wallet 4", "TRX", 410000]
+];
+const CHAIN_BOOK = { // address -> { native, tokens by token address }
+  "0x1111111111111111111111111111111111111111": { native: 1250.5, "0x2222222222222222222222222222222222222222": 402000.0, "0x3333333333333333333333333333333333333333": 310.25 },
+  "0x4444444444444444444444444444444444444444": { native: 85.2, "0x2222222222222222222222222222222222222222": 56000.5 }
+};
+const PRICES = { BTC: 64250, ETH: 3150, USDT: 1.0002, USDC: 0.9999, BNB: 590, SOL: 142, TRX: 0.12, xDAI: 1.0, GNO: 215 };
+function drift(key, amp) { return 1 + (hash01(key + ":" + S.n) - 0.5) * amp; }
+const priceNow = sym => PRICES[sym] === undefined ? null : PRICES[sym] * drift("px" + sym, 0.012);
+
+function toUnits(x, dec) { return BigInt(Math.round(x * 1e6)) * (10n ** BigInt(dec - 6)); }
+const UrlFetchApp = {
+  async fetch(url, opts) {
+    const o = opts || {};
+    let status = 200, body, wait;
+    if (url.startsWith(CFG.exchange.baseUrl)) {
+      wait = 400;
+      body = { balances: EXCHANGE_BOOK.map(([asset, free, locked]) => ({ asset, free: (free * drift("ex" + asset, .06)).toFixed(8), locked: (locked).toFixed(8) })) };
+    } else if (url.startsWith(CFG.custody.baseUrl)) {
+      if (S.failCustodyNow) { wait = 1500; status = 503; body = { code: "SERVICE_UNAVAILABLE", msg: "upstream timeout" }; }
+      else { wait = 2600; body = { data: CUSTODY_BOOK.map(([walletName, coinSymbol, amount]) => ({ walletName, coinSymbol, amount: String((amount * drift("cu" + walletName + coinSymbol, .05)).toFixed(6)) })) }; }
+    } else if (url === CFG.gnosis.rpcUrl) {
+      wait = 250;
+      const req = JSON.parse(o.payload);
+      let result;
+      if (req.method === "eth_getBalance") {
+        const w = CHAIN_BOOK[req.params[0]]; result = "0x" + toUnits(w.native * drift("nat" + req.params[0], .04), 18).toString(16);
+      } else if (req.method === "eth_call") {
+        const holder = "0x" + req.params[0].data.slice(-40), tok = req.params[0].to, w = CHAIN_BOOK[holder];
+        const dec = tok.startsWith("0x2222") ? 6 : 18;
+        result = "0x" + toUnits(w[tok] * drift("tok" + holder + tok, .04), dec).toString(16);
+      }
+      body = { jsonrpc: "2.0", id: 1, result };
+    } else { wait = 100; status = 404; body = { error: "not found" }; }
+    await sleep(wait);
+    const text = JSON.stringify(body);
+    return { getResponseCode: () => status, getContentText: () => text };
+  }
+};
+
+/* ============================================================
+ * PORT: Main, exchange, custody and multisig modules
+ * ============================================================ */
+function getScriptProp(key) { const v = SCRIPT_PROPS[key]; if (!v) throw new Error("Missing Script Property: " + key); return v; }
+
+async function fetchExchangeBalances() {
+  const apiKey = getScriptProp("EXCHANGE_API_KEY"), apiSecret = getScriptProp("EXCHANGE_API_SECRET");
+  const query = "timestamp=" + S.clock.getTime() + "&recvWindow=5000";
+  const signature = await hmacHex(query, apiSecret);
+  log("", "  GET /api/v3/account  signed HMAC-SHA256 (" + signature.slice(0, 12) + "...)");
+  const response = await UrlFetchApp.fetch(CFG.exchange.baseUrl + "/api/v3/account?" + query + "&signature=" + signature, { method: "get", headers: { "X-API-KEY": apiKey } });
+  const status = response.getResponseCode(), body = JSON.parse(response.getContentText());
+  if (status !== 200) throw new Error("Exchange API error " + status + ": " + response.getContentText());
+  const now = new Date(S.clock);
+  return (body.balances || []).map(b => ({ platform: "Exchange", account: "Spot", asset: b.asset, balance: parseFloat(b.free) + parseFloat(b.locked), updatedAt: now })).filter(r => r.balance > 0);
+}
+async function fetchCustodyBalances() {
+  const apiKey = getScriptProp("CUSTODY_API_KEY"), apiSecret = getScriptProp("CUSTODY_API_SECRET");
+  const queryString = "timestamp=" + S.clock.getTime();
+  const signature = await hmacHex(queryString, apiSecret);
+  log("", "  GET /wallet/asset/summary  signed HMAC-SHA256 (" + signature.slice(0, 12) + "...)");
+  const response = await UrlFetchApp.fetch(CFG.custody.baseUrl + "/wallet/asset/summary?" + queryString, { method: "get", headers: { "open-apikey": apiKey, signature } });
+  const status = response.getResponseCode(), body = JSON.parse(response.getContentText());
+  if (status !== 200) throw new Error("Custody API error " + status + ": " + response.getContentText());
+  const now = new Date(S.clock);
+  return (body.data || body.result || []).map(a => ({ platform: "Custody", account: a.walletName || a.walletId || "-", asset: a.coinSymbol || a.asset, balance: parseFloat(a.amount || a.balance || 0), updatedAt: now })).filter(r => r.balance > 0);
+}
+function hexToDecimalString(hex, decimals) {
+  const clean = (hex || "0x0").replace(/^0x/, "") || "0";
+  const value = BigInt("0x" + clean), divisor = BigInt(10) ** BigInt(decimals);
+  const whole = value / divisor, remainder = value % divisor;
+  const remainderStr = remainder.toString().padStart(decimals, "0").replace(/0+$/, "");
+  return remainderStr ? whole.toString() + "." + remainderStr : whole.toString();
+}
+async function rpcCall(method, params) {
+  const response = await UrlFetchApp.fetch(CFG.gnosis.rpcUrl, { method: "post", contentType: "application/json", payload: JSON.stringify({ jsonrpc: "2.0", method, params, id: 1 }) });
+  const body = JSON.parse(response.getContentText());
+  if (body.error) throw new Error("RPC error (" + method + "): " + JSON.stringify(body.error));
+  return body.result;
+}
+async function fetchMultisigBalances() {
+  const now = new Date(S.clock), rows = []; let calls = 0;
+  for (const wallet of CFG.gnosis.wallets) {
+    const nativeWei = await rpcCall("eth_getBalance", [wallet.address, "latest"]); calls++;
+    rows.push({ platform: "Multisig", account: wallet.label || wallet.address, asset: "xDAI", balance: parseFloat(hexToDecimalString(nativeWei, 18)), updatedAt: now });
+    for (const token of (wallet.tokens || [])) {
+      const calldata = "0x70a08231" + "000000000000000000000000" + wallet.address.replace(/^0x/, "").toLowerCase();
+      const raw = await rpcCall("eth_call", [{ to: token.address, data: calldata }, "latest"]); calls++;
+      rows.push({ platform: "Multisig", account: wallet.label || wallet.address, asset: token.symbol, balance: parseFloat(hexToDecimalString(raw, token.decimals)), updatedAt: now });
+    }
+  }
+  log("", "  " + calls + " JSON-RPC calls (eth_getBalance, eth_call balanceOf), BigInt hex-to-decimal");
+  return rows.filter(r => r.balance > 0);
+}
+
+const SOURCES = [
+  { id: "Exchange", title: "Exchange (spot)",   ep: "GET /api/v3/account",           fn: fetchExchangeBalances },
+  { id: "Custody",  title: "Custody provider",  ep: "GET /wallet/asset/summary",     fn: fetchCustodyBalances },
+  { id: "Multisig", title: "Multisig wallet",   ep: "JSON-RPC eth_getBalance / eth_call", fn: fetchMultisigBalances }
+];
+
+/* ---- refreshBalances: per-source try/catch, ERROR row on failure ---- */
+async function refreshBalances() {
+  S.n++;
+  S.failCustodyNow = $("#inject").checked;
+  const rows = [];
+  log("hd", "refreshBalances(): run " + S.n + (S.failCustodyNow ? "  [demo: custody provider set to fail]" : ""));
+  for (const src of SOURCES) {
+    const st = S.status[src.id];
+    st.state = "running"; st.err = ""; renderSources();
+    log("", "Fetching " + src.title);
+    const t0 = performance.now();
+    try {
+      const got = await src.fn();
+      st.ms = Math.round(performance.now() - t0); st.rows = got.length;
+      st.state = st.ms > SLOW_MS ? "slow" : "success";
+      rows.push(...got);
+      log(st.state === "slow" ? "warn" : "ok", "  " + src.id + ": " + got.length + " non-zero balances in " + st.ms + " ms" + (st.state === "slow" ? " (slow, over " + SLOW_MS + " ms)" : ""));
+    } catch (e) {
+      st.ms = Math.round(performance.now() - t0); st.rows = 0; st.state = "failed"; st.err = String(e.message || e);
+      log("err", "  " + src.id + " fetch error: " + st.err);
+      rows.push({ platform: src.id, account: "-", asset: "ERROR", balance: String(e.message || e) });
+    }
+    renderSources();
+  }
+  if (S.failCustodyNow) { $("#inject").checked = false; }
+  S.failCustodyNow = false;
+  writeBalancesSheet(rows);
+  if (SOURCES.some(s => S.status[s.id].state === "failed")) log("warn", "A source failed. An ERROR row was written; run Refresh Now again to retry (the hourly trigger would do this on its next tick).");
+  S.clock = new Date(S.clock.getTime() + 20000);
+}
+
+/* ---- writeBalancesSheet: title, updated line, header, sorted rows, (demo) USD column ---- */
+function writeBalancesSheet(rows) {
+  const sorted = [...rows].sort((a, b) => a.platform.localeCompare(b.platform) || String(a.account).localeCompare(String(b.account)) || a.asset.localeCompare(b.asset));
+  const prices = {};
+  Object.keys(PRICES).forEach(k => prices[k] = priceNow(k));
+  sorted.forEach(r => { r.usd = (typeof r.balance === "number" && prices[r.asset] != null) ? r.balance * prices[r.asset] : null; });
+  const failed = SOURCES.filter(s => S.status[s.id].state === "failed").map(s => s.id);
+  const prevOk = S.sheet && !S.sheet.failed.length && !failed.length;
+  const prevTotal = prevOk ? S.sheet.rows.reduce((a, r) => a + (r.usd || 0), 0) : null;
+  S.sheet = { updated: new Date(S.clock), rows: sorted, prices, prevTotal, failed };
+  log("ok", "Balances sheet rebuilt: " + sorted.length + " rows, header frozen at row 3");
+  refreshAll();
+}
+
+/* ============================================================
+ * State, log, triggers
+ * ============================================================ */
+let S, logLines = 0;
+function freshState() {
+  return { clock: new Date(Math.floor(Date.now() / 60000) * 60000), n: 0, sheet: null, trigger: false, tab: "Balances", failCustodyNow: false, busy: false,
+    status: Object.fromEntries(SOURCES.map(s => [s.id, { state: "idle", ms: 0, rows: 0, err: "" }])) };
+}
+function log(kind, msg) {
+  const cls = { warn: "l-warn", err: "l-err", ok: "l-ok", hd: "l-hd" }[kind] || "", el = $("#log");
+  el.insertAdjacentHTML("beforeend", '<span class="t">' + fmtSec(S.clock) + "</span>  " + (cls ? '<span class="' + cls + '">' + esc(msg) + "</span>" : esc(msg)) + "\n");
+  logLines++; $("#logCount").textContent = logLines + " lines"; el.scrollTop = el.scrollHeight;
+}
+async function runRefresh() {
+  if (S.busy) return;
+  S.busy = true; updateButtons();
+  try { await refreshBalances(); } catch (e) { log("err", "Exception: " + e.message); }
+  S.busy = false; refreshAll();
+}
+function showAlert(msg) { $("#dlgMsg").textContent = msg; const d = $("#dlg"); if (d.showModal) { d.showModal(); $("#dlgOk").focus(); } }
+function setupHourlyTrigger() { removeTrigger(true); S.trigger = true; log("ok", "Trigger created: refreshBalances every 1 hour"); showAlert("✓ Hourly refresh trigger created."); refreshAll(); }
+function removeTrigger(quiet) { if (S.trigger && !quiet) log("", "Trigger removed"); S.trigger = false; refreshAll(); }
+async function advanceHour() {
+  if (!S.trigger || S.busy) return;
+  S.clock = new Date(S.clock.getTime() + 3600000);
+  log("hd", "Time-based trigger fired (+1 hour)");
+  $("#inject").checked = false;
+  await runRefresh();
+}
+
+/* ============================================================
+ * Rendering
+ * ============================================================ */
+const COLORS = { Exchange: "var(--s1)", Custody: "var(--s2)", Multisig: "var(--s3)" };
+function subtotals() {
+  const out = {};
+  SOURCES.forEach(s => out[s.id] = { usd: 0, rows: 0, accounts: new Set(), failed: false });
+  if (!S.sheet) return out;
+  S.sheet.rows.forEach(r => {
+    const o = out[r.platform]; if (!o) return;
+    if (r.asset === "ERROR") { o.failed = true; return; }
+    o.rows++; o.accounts.add(r.account); o.usd += r.usd || 0;
+  });
+  return out;
+}
+const STATE_LABEL = { idle: "Idle", running: "Running", success: "Success", slow: "Slow", failed: "Failed" };
+function renderSources() {
+  $("#sources").innerHTML = SOURCES.map(s => {
+    const st = S.status[s.id];
+    const meta = st.state === "idle" ? "Not fetched yet" : st.state === "running" ? "Waiting for response…" : st.ms + " ms · " + st.rows + " balance" + (st.rows === 1 ? "" : "s");
+    return '<div class="src"><div class="top"><span class="nm">' + esc(s.title) + '</span><span class="chip ' + st.state + '">' + (st.state === "running" ? '<span class="spin"></span>' : "") + STATE_LABEL[st.state] + '</span></div>' +
+      '<div class="ep">' + esc(s.ep) + '</div><div class="meta">' + esc(meta) + "</div>" +
+      (st.err ? '<div class="err">' + esc(st.err) + "</div>" : "") +
+      (st.state === "failed" ? '<button type="button" class="btn" data-retry="1"' + (S.busy ? " disabled" : "") + '>Retry (re-runs Refresh Now)</button>' : "") + "</div>";
+  }).join("");
+}
+function renderKpis() {
+  if (!S.sheet) { $("#kpis").innerHTML = '<div class="kpi"><div class="l">No data yet. Press Refresh all sources.</div></div>'; return; }
+  const sub = subtotals(), total = SOURCES.reduce((a, s) => a + sub[s.id].usd, 0);
+  let delta = "";
+  if (S.sheet.prevTotal) {
+    const dv = total - S.sheet.prevTotal, pct = dv / S.sheet.prevTotal * 100;
+    delta = '<div class="d ' + (dv >= 0 ? "up" : "dn") + '">' + (dv >= 0 ? "▲ +" : "▼ −") + usd(Math.abs(dv)).replace("$", "$") + " (" + Math.abs(pct).toFixed(2) + "%) vs previous refresh</div>";
+    if (S.sheet.failed.length) delta = '<div class="d dn">Incomplete: ' + esc(S.sheet.failed.join(", ")) + " missing from this total</div>";
+  } else if (S.sheet.failed.length) delta = '<div class="d dn">Incomplete: ' + esc(S.sheet.failed.join(", ")) + " missing from this total</div>";
+  let x = 0, bars = "";
+  SOURCES.forEach(s => { const w = total ? sub[s.id].usd / total * 600 : 0; bars += '<rect x="' + x + '" y="0" width="' + w + '" height="16" fill="' + COLORS[s.id] + '"/>'; x += w; });
+  $("#kpis").innerHTML = '<div class="kpi"><div class="l">Total (USD, sample prices)</div><div class="v">' + usd(total) + "</div>" + delta + "</div>" +
+    '<div class="split"><svg viewBox="0 0 600 16" preserveAspectRatio="none" role="img" aria-label="Share of total by source">' + bars + '</svg><div class="legend">' +
+    SOURCES.map(s => '<span><i style="background:' + COLORS[s.id] + '"></i>' + esc(s.id) + " <b>" + usd(sub[s.id].usd) + "</b>" + (sub[s.id].failed ? " (failed)" : "") + "</span>").join("") + "</div></div>";
+}
+function numTd(v, dp) { return '<td class="num">' + (v === null || v === undefined ? "" : v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })) + "</td>"; }
+function renderGrid() {
+  const g = $("#grid");
+  if (!S.sheet) { g.innerHTML = '<div class="empty">Sheet "Balances" is empty. Run Crypto Dashboard → Refresh Now.</div>'; return; }
+  let html = '<table class="sheet"><tbody>';
+  if (S.tab === "Balances") {
+    html += '<tr class="ttl t1"><td class="rn">1</td><td colspan="6">Crypto Balances Dashboard</td></tr>';
+    html += '<tr class="ttl t2"><td class="rn">2</td><td colspan="6">Last updated: ' + fmtMin(S.sheet.updated) + " UTC</td></tr>";
+    html += '<tr class="hdr"><td class="rn">3</td>' + ["Platform", "Account / Wallet", "Asset", "Balance", "USD Value (demo)", "Last Updated (UTC)"].map(h => "<td>" + h + "</td>").join("") + "</tr>";
+    const sub = subtotals(); let rn = 4, i = 0, last = null, total = 0;
+    const showSubs = $("#subs").checked;
+    const subRow = p => { html += '<tr class="sub"><td class="rn">·</td><td colspan="4">Subtotal, ' + esc(p) + (sub[p].failed ? " (source failed, incomplete)" : "") + '</td>' + numTd(sub[p].usd, 2) + "<td></td></tr>"; };
+    S.sheet.rows.forEach(r => {
+      if (showSubs && last && r.platform !== last) subRow(last);
+      last = r.platform; i++;
+      const err = r.asset === "ERROR";
+      html += '<tr class="' + (i % 2 === 0 ? "alt" : "") + '"><td class="rn">' + (rn++) + "</td><td>" + esc(r.platform) + "</td><td>" + esc(r.account) + "</td><td>" + esc(r.asset) + "</td>" +
+        (err ? '<td class="errc" title="' + esc(r.balance) + '">' + esc(r.balance) + "</td>" : numTd(r.balance, 8)) + numTd(r.usd, 2) + "<td>" + (r.updatedAt ? fmtMin(r.updatedAt) : "") + "</td></tr>";
+      total += r.usd || 0;
+    });
+    if (showSubs && last) { subRow(last); html += '<tr class="tot"><td class="rn">·</td><td colspan="4">Total</td>' + numTd(total, 2) + "<td></td></tr>"; }
+  } else if (S.tab === "Summary") {
+    const sub = subtotals(), total = SOURCES.reduce((a, s) => a + sub[s.id].usd, 0);
+    html += '<tr class="hdr"><td class="rn">1</td>' + ["Source", "Accounts", "Asset lines", "Subtotal (USD)", "Share", "Status"].map(h => "<td>" + h + "</td>").join("") + "</tr>";
+    SOURCES.forEach((s, i) => {
+      const o = sub[s.id], st = S.status[s.id];
+      html += '<tr class="' + (i % 2 ? "alt" : "") + '"><td class="rn">' + (i + 2) + "</td><td>" + esc(s.id) + "</td>" + numTd(o.accounts.size, 0) + numTd(o.rows, 0) + numTd(o.usd, 2) + '<td class="num">' + (total ? (o.usd / total * 100).toFixed(1) + "%" : "") + "</td><td>" + STATE_LABEL[st.state] + (st.state === "failed" ? " (ERROR row written)" : "") + "</td></tr>";
+    });
+    html += '<tr class="tot"><td class="rn">5</td><td>Total</td><td></td><td></td>' + numTd(total, 2) + '<td class="num">100%</td><td></td></tr>';
+  } else {
+    html += '<tr class="hdr"><td class="rn">1</td>' + ["Asset", "Price (USD, fake)"].map(h => "<td>" + h + "</td>").join("") + "</tr>";
+    Object.keys(S.sheet.prices).forEach((k, i) => { html += '<tr class="' + (i % 2 ? "alt" : "") + '"><td class="rn">' + (i + 2) + "</td><td>" + esc(k) + "</td>" + numTd(S.sheet.prices[k], 4) + "</tr>"; });
+  }
+  g.innerHTML = html + "</tbody></table>";
+}
+function renderTabs() {
+  $("#tabs").innerHTML = ["Balances", "Summary", "Prices (sample)"].map(n => { const key = n.split(" ")[0]; return '<button type="button" role="tab" aria-selected="' + (S.tab === key) + '" data-tab="' + key + '">' + n + "</button>"; }).join("");
+  $("#subs").disabled = S.tab !== "Balances";
+}
+function updateButtons() {
+  $("#refreshBtn").disabled = S.busy;
+  $("#hourBtn").disabled = !S.trigger || S.busy;
+  $("#trig").textContent = S.trigger ? "refreshBalances: every 1 hour. Use \"Advance 1 hour\" to fire it." : "No triggers. Use Crypto Dashboard → Setup Hourly Trigger.";
+}
+function refreshAll() { renderSources(); renderKpis(); renderTabs(); renderGrid(); updateButtons(); }
+
+/* ============================================================
+ * Wiring
+ * ============================================================ */
+function menuOpen(open) { $("#dd").classList.toggle("open", open); $("#menuBtn").setAttribute("aria-expanded", String(open)); if (open) $("#dd button").focus(); }
+function act(a) { if (a === "refresh") runRefresh(); else if (a === "setup") setupHourlyTrigger(); else if (a === "remove") removeTrigger(); }
+function reset() { S = freshState(); $("#log").innerHTML = ""; logLines = 0; $("#logCount").textContent = ""; $("#inject").checked = true; log("", "Workbook opened. Open the Crypto Dashboard menu or press Refresh all sources."); refreshAll(); }
+function wire() {
+  $("#menuBtn").addEventListener("click", () => menuOpen(!$("#dd").classList.contains("open")));
+  $("#dd").addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; menuOpen(false); $("#menuBtn").focus(); act(b.dataset.act); });
+  document.addEventListener("click", e => { if (!e.target.closest("#menu")) menuOpen(false); });
+  $("#menu").addEventListener("keydown", e => {
+    const items = [...document.querySelectorAll("#dd button")], i = items.indexOf(document.activeElement), open = $("#dd").classList.contains("open");
+    if (e.key === "Escape") { menuOpen(false); $("#menuBtn").focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); if (open) items[(i + 1) % items.length].focus(); else menuOpen(true); }
+    else if (e.key === "ArrowUp" && open) { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+  });
+  $("#refreshBtn").addEventListener("click", runRefresh);
+  $("#hourBtn").addEventListener("click", advanceHour);
+  $("#resetBtn").addEventListener("click", reset);
+  $("#subs").addEventListener("change", renderGrid);
+  $("#sources").addEventListener("click", e => { if (e.target.closest("[data-retry]")) { $("#inject").checked = false; log("", "Retry requested: running Refresh Now again"); runRefresh(); } });
+  $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; renderTabs(); renderGrid(); } });
+  $("#tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const t = ["Balances", "Summary", "Prices"], n = t[(t.indexOf(S.tab) + (e.key === "ArrowRight" ? 1 : 2)) % 3];
+    S.tab = n; renderTabs(); renderGrid(); $('[data-tab="' + n + '"]').focus();
+  });
+  $("#dlgOk").addEventListener("click", () => $("#dlg").close());
+}
+wire(); reset();
+</script>
+</body>
+</html>

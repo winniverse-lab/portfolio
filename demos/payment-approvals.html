@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment approvals — Demo</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0c0d,#eef1f3);--mute:light-dark(#4f5961,#9aa5ad);--line:light-dark(#b9c2c9,#30363c);--soft:light-dark(#eef1f3,#262b30);--red:#e8251a;--ok:light-dark(#0f7a3d,#3ccf7a);--wait:light-dark(#8a5a00,#f0b440);--bar:#0b0c0d;--warn-bg:light-dark(#fff6e0,#3a3217);--warn-ink:light-dark(#7a5200,#fdd663);--warn-line:light-dark(#f4dc9e,#5a4d22)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,label.drop:focus-within{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--bar);color:#fff;border-color:var(--bar)}button.ok{background:var(--ok);color:#fff;border-color:var(--ok)}button.bad{background:var(--red);color:#fff;border-color:var(--red)}
+@media (prefers-color-scheme:dark){button.pri{background:#eef1f3;color:#0b0c0d;border-color:#eef1f3}button.ok{color:#0b0c0d}}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mute{color:var(--mute)}.small{font-size:13px}.warn{color:var(--red);font-size:14px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* demo bar */
+.demo-bar{background:var(--warn-bg);color:var(--warn-ink);font-size:13px;padding:8px 16px;border-bottom:1px solid var(--warn-line);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;text-align:center}
+.demo-bar a{color:inherit;font-weight:600}
+.demo-bar label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;color:inherit}
+.demo-bar select{width:auto;min-height:32px;padding:2px 8px;font-size:13px;border-color:var(--warn-ink);background:transparent;color:inherit}
+.demo-bar select option{color:#0b0c0d;background:#fff}
+.demo-bar button{min-height:32px;padding:0 12px;font-size:13px;border-color:var(--warn-ink);background:transparent;color:inherit}
+.hint{background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;padding:6px 16px;text-align:center;color:var(--mute)}
+.hint b{color:var(--ink)}
+
+header{background:var(--bar);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;padding-top:28px;padding-bottom:20px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header .me{color:#b9c2c9;font-size:14px}
+.big{display:flex;gap:28px;flex-wrap:wrap}
+.big div{display:grid}.big b{font:700 40px/1 "Inter Tight",Inter,system-ui,sans-serif}.big span{font-size:13px;color:#b9c2c9}
+.big .hot b{color:#ff5a4f}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding-top:16px}
+nav button{background:transparent;border:0;color:#d5dbe0;border-bottom:3px solid transparent;border-radius:0}
+nav button[aria-selected=true]{color:#fff;border-bottom-color:var(--red)}
+nav button:focus-visible{outline-color:#fff}
+nav .cnt{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;line-height:20px;margin-left:4px}
+nav .cnt:empty{display:none}
+
+main{padding:24px 0 60px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.bar input{max-width:320px}.bar select{max-width:220px}
+.list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:8px;padding:14px 16px;cursor:pointer;text-align:left;width:100%;font-weight:400;min-height:auto}
+.row:hover{border-color:var(--ink)}
+.row.s-pending{border-left-color:var(--wait)}.row.s-approved{border-left-color:var(--ok)}.row.s-rejected{border-left-color:var(--red)}.row.s-paid,.row.s-cancelled{border-left-color:var(--line);opacity:.8}
+.row .amt{font:700 22px/1.1 "Inter Tight",Inter,system-ui,sans-serif;text-align:right}
+.row .p{font-weight:600}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.c-pending{color:var(--wait)}.c-approved{color:var(--ok)}.c-rejected{color:var(--red)}.c-paid,.c-cancelled{color:var(--mute)}
+.pips{display:flex;gap:4px;margin-top:4px}.pips i{width:22px;height:6px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--ok)}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:32px;text-align:center;color:var(--mute)}
+.tag{font-size:12px;background:var(--soft);border-radius:4px;padding:1px 6px;margin-left:4px;white-space:nowrap}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .hide{display:none}}
+
+.ribbons{background:light-dark(#c3cbd2,#1d2125);border-bottom:1px solid var(--line)}
+.rb{display:flex;gap:6px;overflow-x:auto;padding:10px 0 0;scrollbar-width:thin}
+.rb button{flex:none;min-height:40px;border-radius:8px 8px 0 0;border:1px solid var(--line);border-bottom:0;background:light-dark(#dfe4e8,#262b30);font-weight:600}
+.rb button[aria-pressed=true]{background:var(--bg);border-color:var(--ink);box-shadow:inset 0 3px 0 var(--red)}
+.rb .n{font-weight:500;color:var(--mute);margin-left:6px;font-size:13px}
+.rb2{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:12px 0 2px}
+.rb2 button{min-height:38px;border-radius:99px;font-weight:500;padding:0 14px}
+.rb2 button[aria-pressed=true]{background:var(--bar);color:#fff;border-color:var(--bar)}
+@media (prefers-color-scheme:dark){.rb2 button[aria-pressed=true],.seg button[aria-pressed=true],.ap button[aria-pressed=true]{background:#eef1f3;color:#0b0c0d;border-color:#eef1f3}}
+.rb2 .sep{width:1px;height:26px;background:var(--line);margin:0 6px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
+.full{grid-column:1/-1}
+.step{display:flex;gap:12px;align-items:baseline;margin:0 0 12px}
+.step b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bar);color:#fff;font-size:14px;flex:none}
+@media (prefers-color-scheme:dark){.step b{background:#eef1f3;color:#0b0c0d}}
+.step h3{font-size:20px}
+.seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;width:max-content;max-width:100%}
+.seg button{border:0;border-radius:0;min-width:110px}.seg button[aria-pressed=true]{background:var(--bar);color:#fff}
+label.drop{position:relative;display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:10px;padding:26px;background:var(--soft);cursor:pointer;color:var(--mute);font-weight:500;font-size:15px;margin:0}
+label.drop.over{border-color:var(--red)}
+label.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.pay{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
+.pay .shots{display:grid;gap:8px;align-content:start}
+.thumb{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:6px;background:var(--soft);display:block}
+.mini{font-size:13px;min-height:36px;padding:0 10px}
+.pay .top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.ap{display:flex;flex-wrap:wrap;gap:8px}
+.ap button{min-height:40px;font-weight:500}.ap button[aria-pressed=true]{background:var(--bar);color:#fff;border-color:var(--bar)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.note{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:14px}
+.sticky{position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line);margin-top:18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.demoval{background:var(--warn-bg);color:var(--warn-ink);border-radius:6px;padding:4px 8px}
+@media(max-width:640px){.pay{grid-template-columns:minmax(0,1fr)}.pay .shots{grid-template-columns:1fr 1fr}}
+.form h2{font-size:28px;margin-bottom:6px}.form h3{font-size:18px;margin:22px 0 10px}
+
+#drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:flex-end;z-index:9}
+#drawer[hidden]{display:none}
+#dBody{width:min(620px,100%);height:100%;overflow:auto;background:var(--panel);padding:24px;box-shadow:-8px 0 30px rgba(0,0,0,.3)}
+#dBody h2{font-size:36px;margin:8px 0 4px}
+dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 12px;margin:20px 0}
+dt{color:var(--mute);font-size:14px}dd{margin:0;overflow-wrap:anywhere}
+.dec{display:grid;gap:8px;margin:12px 0}
+.dec div{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.dec .stale{opacity:.6;text-decoration:line-through}
+.box{border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:16px}
+.shots2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+#toasts{position:fixed;left:12px;bottom:12px;z-index:12;display:grid;gap:8px;max-width:min(380px,calc(100vw - 24px))}
+.toast{background:var(--bar);color:#fff;border-radius:8px;padding:10px 14px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.35);border-left:4px solid var(--red)}
+.toast b{display:block;font-size:12px;color:#b9c2c9;font-weight:600}
+@media (prefers-color-scheme:dark){.toast{background:#eef1f3;color:#0b0c0d}.toast b{color:#4f5961}}
+#notif{position:fixed;right:12px;top:48px;z-index:11;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;background:var(--panel);border:1px solid var(--ink);border-radius:10px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#notif[hidden]{display:none}
+#notif h2{font-size:20px}
+#notif .it{border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+#notif .it.sync{color:var(--mute)}
+#notif .it b{display:block}
+</style>
+</head>
+<body>
+<div class="demo-bar" id="demoBar">
+  <span>Interactive demo on generated sample data. Nothing is uploaded or saved.</span>
+  <a href="../index.html">← Back to portfolio</a>
+  <label for="swUser">Switch user <select id="swUser"></select></label>
+  <button type="button" id="notifBtn" aria-expanded="false" aria-controls="notif">Notifications (0)</button>
+  <button type="button" id="resetBtn">Reset demo</button>
+</div>
+<div class="hint"><b>What this demo shows:</b> a maker-checker (four-eyes) payment approval flow. Submit as the requester, then switch user to approve, reject or complete payments as someone else.</div>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Payment approvals</h1>
+      <div class="me" id="me">Loading…</div>
+    </div>
+    <div class="big">
+      <div class="hot"><b id="kMine">–</b><span>Waiting on you to approve</span></div>
+      <div><b id="kReq">–</b><span>Your pending payments</span></div>
+      <div><b id="kTx">–</b><span>Approved, needs TXID</span></div>
+    </div>
+  </div>
+  <div class="wrap"><nav id="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-v="mine" aria-selected="true">Waiting on me <span class="cnt" id="cMine"></span></button>
+    <button role="tab" data-v="req" aria-selected="false">My pending payments <span class="cnt" id="cReq"></span></button>
+    <button role="tab" data-v="all" aria-selected="false">All payments</button>
+    <button role="tab" data-v="new" aria-selected="false">New submission</button>
+    <button role="tab" data-v="settings" aria-selected="false" id="tabSet" hidden>Settings</button>
+  </nav></div>
+</header>
+
+<div class="ribbons"><div class="wrap"><div class="rb" id="rbBiz" role="group" aria-label="Business"></div></div></div>
+<div class="wrap"><div class="rb2" id="rbSub" role="group" aria-label="Payment type and category"></div></div>
+<div id="testBanner" hidden style="background:var(--red);color:#fff;text-align:center;padding:8px 16px;font-weight:600;font-size:14px">Test mode: self-approval is on. Turn it off in Settings before real use.</div>
+
+<main class="wrap">
+  <section id="vList">
+    <div class="bar">
+      <input id="q" type="search" placeholder="Search beneficiary, account, TXID…" aria-label="Search">
+      <select id="fStatus" aria-label="Status filter">
+        <option value="">Any status</option><option value="pending">Pending approval</option><option value="approved">Approved, needs TXID</option><option value="rejected">Rejected</option><option value="paid">Completed</option><option value="cancelled">Cancelled (can resubmit)</option>
+      </select>
+      <button id="syncAll" hidden>Sync to master list</button>
+      <span class="small mute" id="syncAllMsg" role="status"></span>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="vNew" hidden>
+    <div class="card">
+      <div class="step"><b>1</b><h3>Business, type and category</h3></div>
+      <div class="grid" style="align-items:end">
+        <div><label for="nBiz">Business</label><select id="nBiz"></select></div>
+        <div><label id="ptypeLbl">Payment type</label><div class="seg" id="ptype" role="group" aria-labelledby="ptypeLbl"><button type="button" aria-pressed="true" data-t="Fiat">Fiat</button><button type="button" aria-pressed="false" data-t="Crypto">Crypto</button></div></div>
+        <div class="full"><label id="nCatLbl">Category</label><div class="seg" id="nCat" role="group" aria-labelledby="nCatLbl"></div></div>
+      </div>
+
+      <div class="step" style="margin-top:26px"><b>2</b><h3>ApprovalMax screenshots and links</h3></div>
+      <label class="drop" id="amDrop">Drop ApprovalMax screenshots here, paste one, or click to choose. Add several for a bulk submission.<input type="file" id="amFiles" accept="image/*" multiple></label>
+      <div class="actions" style="margin-top:10px"><button type="button" id="useSample">Use sample screenshot</button><span class="small mute">Generates a fake ApprovalMax-style invoice image.</span></div>
+      <div class="small mute" id="readHint" style="margin-top:6px">In this demo a simulated reader fills each payment with fake values. (In the real tool Claude reads the screenshot.) Check every field before you submit.</div>
+      <div id="pays"></div>
+      <div class="actions"><button type="button" id="addBlank">Add a payment without a screenshot</button></div>
+
+      <div class="step" style="margin-top:26px"><b>3</b><h3>Payment account</h3></div>
+      <div class="grid">
+        <div><label for="acct">Pay from</label><select id="acct"></select></div>
+        <div><label for="net">Network / rail</label><select id="net"></select></div>
+        <div id="newAcctBox" hidden class="full"><label for="newAcct">New account name</label><div style="display:flex;gap:8px"><input id="newAcct" maxlength="60" placeholder="e.g. Custody C – Treasury"><button type="button" id="saveAcct">Add to list</button></div></div>
+      </div>
+
+      <div class="step" style="margin-top:26px"><b>4</b><h3>Payout screenshot</h3></div>
+      <p class="small mute" style="margin:0 0 8px">Attach one per payment on its card, or one here that covers the whole submission (a bulk payout).</p>
+      <label class="drop" id="payDrop" style="padding:18px">Drop the payout screenshot for the whole submission<input type="file" id="payFile" accept="image/*,application/pdf"></label>
+      <div class="actions" style="margin-top:10px"><button type="button" id="useSamplePay">Use sample payout screenshot</button></div>
+      <div id="payAllPrev" class="small" style="margin-top:6px"></div>
+
+      <div class="step" style="margin-top:26px"><b>5</b><h3>Approvers</h3></div>
+      <div id="apPick" class="ap"></div>
+      <div style="max-width:440px;margin-top:10px" id="apSearchBox"><label for="apQ">Add someone by name or email</label><input id="apQ" autocomplete="off" placeholder="name@example.com"><div id="apQHits" class="list" style="margin-top:6px"></div></div>
+      <div class="small mute" style="margin-top:6px" id="apRule">Every approver you pick must approve. You can't approve your own payments.</div>
+
+      <div class="sticky"><button class="pri" id="submit" type="button">Submit for approval</button><span id="subMsg" class="small" role="status"></span></div>
+    </div>
+  </section>
+
+  <section id="vSet" hidden>
+    <div class="card form">
+      <h2>Settings</h2>
+      <p class="mute">Only admins can change these.</p>
+      <h3>Approver list</h3>
+      <p class="small mute" style="margin-top:-4px">If you list approvers here, requesters choose from this list. Leave it empty to let them pick anyone in the organisation.</p>
+      <div id="poolList" class="list"></div>
+      <div style="margin-top:10px;max-width:440px"><label for="poolQ">Add by name or email</label><input id="poolQ" autocomplete="off"><div id="poolHits" class="list" style="margin-top:6px"></div></div>
+      <h3>Test mode</h3>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500;color:var(--ink)"><input type="checkbox" id="sSelf" style="width:20px;min-height:20px"> Allow people to approve their own payments (testing only)</label>
+      <div class="small mute">In this demo the test-mode switch takes effect immediately.</div>
+      <h3>Payment accounts</h3>
+      <div id="acctList" class="list"></div>
+      <h3>Payment master list</h3>
+      <p class="small mute" style="margin-top:-4px">Demo: there is no spreadsheet behind this. Sync buttons are a no-op that writes a line to the Notifications log.</p>
+      <div class="grid">
+        <div class="full"><label for="sSheet">Sheet link or ID</label><input id="sSheet"></div>
+        <div><label for="sTab">Tab name</label><input id="sTab"></div>
+        <div><label for="sAuto">Sync automatically</label><select id="sAuto"><option value="1">Yes, after every step</option><option value="0">No, only with the Sync button</option></select></div>
+      </div>
+      <h3>Dropdown lists (one per line)</h3>
+      <div class="grid">
+        <div><label for="sBiz">Businesses (ribbons)</label><textarea id="sBiz" rows="6"></textarea></div>
+        <div><label for="sCat">Categories (sub-ribbons)</label><textarea id="sCat" rows="6"></textarea></div>
+        <div><label for="sEnt">Entities</label><textarea id="sEnt" rows="6"></textarea></div>
+        <div><label for="sNet">Networks / rails</label><textarea id="sNet" rows="6"></textarea></div>
+        <div><label for="sCcy">Currencies</label><textarea id="sCcy" rows="6"></textarea></div>
+        <div><label for="sCfc">Cash flow categories</label><textarea id="sCfc" rows="6"></textarea></div>
+      </div>
+      <div class="actions"><button class="pri" id="sSave">Save settings</button><span class="mute small" id="sMsg" role="status"></span></div>
+    </div>
+  </section>
+</main>
+
+<div id="drawer" hidden><div id="dBody" role="dialog" aria-modal="true" aria-labelledby="dTitle"></div></div>
+<aside id="notif" hidden aria-label="Notifications and sync log">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2>Notifications</h2><span style="display:flex;gap:6px"><button type="button" class="mini" id="notifClear">Clear</button><button type="button" class="mini" id="notifClose">Close</button></span></div>
+  <p class="small mute" style="margin:6px 0 0">Demo: no email is sent. This lists who would have been emailed, plus no-op master list syncs.</p>
+  <div id="notifList"></div>
+</aside>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- demo people ---------- */
+const U1='u1',U2='u2',U3='u3',U4='u4';
+const DIR={
+  u1:{id:'u1',name:'Alex Demo',email:'alex.demo@example.com',role:'Requester'},
+  u2:{id:'u2',name:'Sam Sample',email:'sam.sample@example.com',role:'Approver 1'},
+  u3:{id:'u3',name:'Jordan Example',email:'jordan.example@example.com',role:'Approver 2'},
+  u4:{id:'u4',name:'Morgan Admin',email:'morgan.admin@example.com',role:'Admin'}};
+const people=DIR;
+
+/* ---------- config ---------- */
+const DEF=()=>({pool:[U2,U3],selfTest:false,auto:true,businesses:['Business A','Business B','Business C'],cats:['Internal Transfers','Outbound Payments','Mint & Redemption'],sheetId:'example-master-list-id',tab:'Masterlist',
+  entities:['Entity A Ltd','Entity B AG','Entity C Inc','Entity D Pte Ltd'],
+  networks:['SWIFT','SEPA','Local transfer','Card','Ethereum (ERC20)','BNB Smart Chain (BEP20)','Tron (TRC20)','Solana','Polygon','Arbitrum'],
+  ccys:['USD','EUR','CHF','SGD','GBP','PLN','HKD','CNY','CAD','MYR','USDT','USDC'],
+  cfcs:['*Restricted Cash (Outgoing)','Administrative Expenses','Bank Charges','Business Entertainment Expenses','Dividends','Gas Fees','Intercompany Settlement (Outgoing)','Intercompany Loan','Internal Transfer','Interest Expenses','Investment','Labor and Related Cost','Legal Fees','Liquidity Pool','Loan Drawdown (Treasury>Subsidiary)','Marketing Expenses','Mint/Burn','Others','Other Operating Expenses','Professional Fees','Purchase of Crypto','Purchase of PPE / Intangible Assets','Recruiting Fees','Rental and Property Management Fee','Repayment Bank Loan','Repayment Intercompany Loan','Repayment Other Borrowing','Repayment Shareholder Loan','Server Cost','Service Fee to Affiliates (via SLA)','Software and hardware','Spot Conversion','Staff Welfare Expenses','Taxes and Levies','Travel and Accommodation','FX Loss']});
+const BASE_ACCTS=[['Bank A','Fiat'],['Bank B','Fiat'],['Bank C','Fiat'],['Provider A','Fiat'],['Provider B','Fiat'],['Custody A','Crypto'],['Custody B','Crypto'],['Wallet A','Crypto'],['Multisig Wallet A','Crypto'],['Exchange A','Crypto']];
+
+let cfg=DEF(),me=U2,canEdit=false,reqs=[],extraAccts=[],decs={},view='mine',open=null,notifs=[];
+const assets=new Map();
+
+const fmt=(n,c)=>{const v=Number(n)||0;return v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:6})+' '+(c||'')};
+const when=t=>t?new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const nm=id=>id===me?'You':(people[id]?.name||'Someone');
+const pn=id=>people[id]?.name||'Someone';
+const who=id=>{const p=people[id]||{};return (p.name||'Someone')+(p.email?' · '+p.email:'')};
+const amKey=s=>{s=String(s||'');const m=s.match(/requestId=([0-9a-f-]{36})/i)||s.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);return m?(m[1]||m[0]).toLowerCase():''};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const opts=(a,v,blank)=>(blank?'<option value=""></option>':'')+a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const accountsFor=t=>{const m=new Map();for(const [n,pt] of BASE_ACCTS)m.set(n,pt);for(const a of extraAccts)m.set(a.name,a.ptype||'');return [...m].filter(([n,pt])=>!t||!pt||pt===t).map(([n])=>n)};
+const fakeUuid=i=>'00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+
+/* ---------- notifications (replaces email) and sync log ---------- */
+function updNotifBtn(){$('notifBtn').textContent=`Notifications (${notifs.filter(n=>n.kind==='mail').length})`;}
+function renderNotifs(){
+  $('notifList').innerHTML=notifs.length?notifs.map(n=>n.kind==='mail'
+    ?`<div class="it"><b>To: ${esc(n.to.map(id=>people[id].email).join(', '))}</b>${esc(n.subject)}${n.body?`<div class="mute">${esc(n.body)}</div>`:''}<span class="mute">${esc(when(n.at))}</span></div>`
+    :`<div class="it sync"><b>Sync (no-op)</b>${esc(n.subject)}<br><span>${esc(when(n.at))}</span></div>`).join(''):'<div class="empty" style="margin-top:10px">Nothing yet. Submit or decide a payment to see who would be emailed.</div>';
+}
+function toast(title,text){
+  const t=document.createElement('div');t.className='toast';t.innerHTML=`<b>${esc(title)}</b>${esc(text)}`;
+  const box=$('toasts');box.appendChild(t);while(box.children.length>4)box.firstChild.remove();
+  setTimeout(()=>t.remove(),6500);
+}
+function notify(to,subject,body){
+  const ids=[...new Set(to)].filter(id=>people[id]&&id!==me);
+  if(!ids.length)return;
+  notifs.unshift({kind:'mail',to:ids,subject,body:body||'',at:Date.now()});
+  toast('Email to '+ids.map(pn).join(', '),subject);
+  updNotifBtn();renderNotifs();
+}
+function logSync(subject){notifs.unshift({kind:'sync',subject,at:Date.now()});renderNotifs();}
+
+/* ---------- state ---------- */
+function state(r){
+  const appr=(r.approvers||[]).filter(a=>cfg.selfTest||a!==r.by),ds=[];
+  for(const a of appr){const d=decs[a]?.[r.id];if(!d)continue;
+    const valid=Number(d.amount)===Number(r.amount)&&d.ccy===r.ccy&&d.payee===r.payee&&(d.account??r.account)===r.account&&(d.d==='approve'||(d.round||0)===(r.round||0));
+    ds.push({...d,uid:a,valid});}
+  const ok=ds.filter(d=>d.valid&&d.d==='approve').length,need=appr.length;
+  let s;
+  if(r.status==='cancelled')s='cancelled';else if(r.status==='paid')s='paid';
+  else if(ds.some(d=>d.valid&&d.d==='reject'&&(d.round||0)===(r.round||0)))s='rejected';
+  else s=need&&ok>=need?'approved':'pending';
+  const mine=appr.includes(me)&&s==='pending'&&!ds.some(d=>d.uid===me&&d.valid&&(d.d==='approve'||(d.round||0)===(r.round||0)));
+  return {s,ok,need,ds,mine,appr};
+}
+const UI={pending:'Pending approval',approved:'Approved, needs TXID',rejected:'Rejected',paid:'Completed',cancelled:'Cancelled'};
+const SHEET={pending:'Pending Approval',approved:'Pending Payment',rejected:'REJECTED',paid:'PAID',cancelled:'ON HOLD'};
+function sheetRow(r){
+  const s=state(r).s,paid=s==='paid';
+  return [ymd(r.at), paid?(r.paidDate||ymd(r.paidAt)):'', r.ptype||'', r.account||'', r.entity||'', r.network||'', SHEET[s], r.invoice||'', r.payee||'', r.desc||'',
+    r.ccy||'', Number(r.amount)||'', r.fees===''||r.fees==null?'':Number(r.fees), paid?r.ccy:'', paid?Number(r.amount):'', '',
+    r.pob||'', r.amId||('Request '+r.id), r.cfc||'', [r.remarks,r.txid?'TXID '+r.txid:''].filter(Boolean).join('; '), ''];
+}
+function autoSync(ids){
+  if(!cfg.auto)return;
+  for(const id of ids){const r=reqs.find(x=>x.id===id);if(r)logSync(`Auto-sync of "${r.payee}" (${SHEET[state(r).s]}). Demo: nothing was written anywhere.`);}
+}
+
+/* ---------- generated images ---------- */
+function dataUrlToBlobUrl(u){const [h,b]=u.split(',');const mime=h.match(/:(.*?);/)[1],bin=atob(b),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([a],{type:mime}));}
+function drawInvoice(d){
+  const c=document.createElement('canvas');c.width=720;c.height=520;const x=c.getContext('2d');
+  const F='system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+  x.fillStyle='#f3f5f7';x.fillRect(0,0,720,520);
+  x.fillStyle='#1c2b3a';x.fillRect(0,0,720,56);
+  x.fillStyle='#fff';x.font='700 20px '+F;x.fillText('ApprovalMax',24,35);
+  x.font='14px '+F;x.fillText('Bill request (demo image)',500,34);
+  x.fillStyle='#fff';x.fillRect(24,76,672,420);x.strokeStyle='#cfd6dc';x.lineWidth=1;x.strokeRect(24.5,76.5,671,419);
+  const ok=d.status==='Approved';
+  x.fillStyle=ok?'#d6f0e0':'#fdeccb';x.fillRect(48,98,130,28);
+  x.fillStyle=ok?'#0f7a3d':'#8a5a00';x.font='600 14px '+F;x.fillText(d.status||'Approved',62,117);
+  x.fillStyle='#4f5961';x.font='13px '+F;x.fillText('Request #'+(d.ref||'0001'),560,117);
+  const rows=[['Supplier',d.payee],['Company',d.entity],['Invoice number',d.invoice],['Due date',d.due],['Total to pay',(d.ccy||'')+' '+Number(d.amount||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})],['Description',d.desc]];
+  let y=165;
+  for(const [k,v] of rows){x.fillStyle='#6b7680';x.font='13px '+F;x.fillText(k,48,y);x.fillStyle='#0b0c0d';x.font=(k==='Total to pay'?'700 20px ':'500 16px ')+F;x.fillText(String(v||'').slice(0,52),220,y+(k==='Total to pay'?2:0));x.strokeStyle='#e5e9ec';x.beginPath();x.moveTo(48,y+16);x.lineTo(672,y+16);x.stroke();y+=50;}
+  x.fillStyle='#8a949c';x.font='12px '+F;x.fillText('Generated sample image. Not a real document.',48,478);
+  return c;
+}
+function drawPayout(d){
+  const c=document.createElement('canvas');c.width=720;c.height=420;const x=c.getContext('2d');
+  const F='system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+  x.fillStyle='#f3f5f7';x.fillRect(0,0,720,420);
+  x.fillStyle='#24476b';x.fillRect(0,0,720,56);x.fillStyle='#fff';x.font='700 20px '+F;x.fillText('Provider A',24,35);x.font='14px '+F;x.fillText('Payout confirmation (demo image)',470,34);
+  x.fillStyle='#fff';x.fillRect(24,76,672,320);x.strokeStyle='#cfd6dc';x.strokeRect(24.5,76.5,671,319);
+  x.fillStyle='#d6f0e0';x.fillRect(48,98,110,28);x.fillStyle='#0f7a3d';x.font='600 14px '+F;x.fillText('Completed',62,117);
+  const rows=[['Beneficiary',d.payee],['Amount',(d.ccy||'')+' '+Number(d.amount||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})],['Reference',d.ref||'0x000…0000'],['Sent from',d.account||'Bank A']];
+  let y=165;for(const [k,v] of rows){x.fillStyle='#6b7680';x.font='13px '+F;x.fillText(k,48,y);x.fillStyle='#0b0c0d';x.font='500 16px '+F;x.fillText(String(v||'').slice(0,52),200,y);y+=48;}
+  x.fillStyle='#8a949c';x.font='12px '+F;x.fillText('Generated sample image. Not a real document.',48,378);
+  return c;
+}
+function assetOf(id){
+  if(!id)return null;if(assets.has(id))return assets.get(id);
+  let a=null;
+  if(id.startsWith('gen-am:')){const r=reqs.find(x=>x.id===id.slice(7));if(r)a={url:dataUrlToBlobUrl(drawInvoice({payee:r.payee,entity:r.entity,invoice:r.invoice,due:r.due,ccy:r.ccy,amount:r.amount,desc:r.desc,status:'Approved',ref:r.id.toUpperCase()}).toDataURL('image/png')),name:'sample-approvalmax.png',type:'image/png'};}
+  if(id.startsWith('gen-pay:')){const r=reqs.find(x=>x.id===id.slice(8));if(r)a={url:dataUrlToBlobUrl(drawPayout({payee:r.payee,ccy:r.ccy,amount:r.amount,account:r.account,ref:r.txid}).toDataURL('image/png')),name:'sample-payout.png',type:'image/png'};}
+  if(a)assets.set(id,a);return a;
+}
+function putAsset(file,url){const id='a'+newId();assets.set(id,{url:url||URL.createObjectURL(file),name:file.name,type:file.type});return id;}
+
+/* ---------- seed data ---------- */
+function seedData(){
+  const now=Date.now(),H=36e5,D=24*H;let n=0;
+  const mk=o=>{n++;const id='r'+n;const base={id,business:'Business A',category:'Outbound Payments',ptype:'Fiat',account:'Bank A',network:'SWIFT',amId:'https://approvalmax.example.com/request?requestId='+fakeUuid(n),amShot:'gen-am:'+id,payShot:'',payee:'',entity:'Entity A Ltd',ccy:'USD',amount:0,invoice:'INV-'+(10020+n),due:ymd(now+7*D),cfc:'',desc:'',approvers:[U2,U3],batch:'',by:U1,at:now-H,status:'open',round:0,log:[]};
+    const r={...base,...o};if(!r.log.length)r.log=[{t:'Submitted',by:r.by,at:r.at}];return r;};
+  const dec=(uid,r,d,note,hAgo)=>{(decs[uid]??={})[r.id]={d,note:note||'',at:now-(hAgo||1)*H,amount:Number(r.amount),ccy:r.ccy,payee:r.payee,account:r.account,round:r.round||0};};
+  const R=[];
+  const add=r=>{R.push(r);return r;};
+  add(mk({payee:'Beneficiary 1',ccy:'EUR',amount:12450,network:'SEPA',desc:'Q4 design services',cfc:'Professional Fees',at:now-2*H}));
+  const r2=add(mk({payee:'Beneficiary 2',ccy:'USD',amount:8200,desc:'Cloud hosting, annual plan',cfc:'Server Cost',at:now-5*H}));dec(U3,r2,'approve','',3);
+  const b1=newId()+'b1';
+  const r3=add(mk({business:'Business B',payee:'Beneficiary 3',entity:'Entity B AG',account:'Provider A',network:'Local transfer',ccy:'EUR',amount:3100,desc:'October contractor invoice',cfc:'Labor and Related Cost',batch:b1,at:now-6*H}));
+  add(mk({business:'Business B',payee:'Beneficiary 4',entity:'Entity B AG',account:'Provider A',network:'Local transfer',ccy:'EUR',amount:2750,desc:'October contractor invoice',cfc:'Labor and Related Cost',batch:b1,at:now-6*H}));
+  add(mk({business:'Business B',payee:'Beneficiary 5',entity:'Entity B AG',account:'Provider A',network:'Local transfer',ccy:'EUR',amount:4020.5,desc:'October contractor invoice',cfc:'Labor and Related Cost',batch:b1,at:now-6*H}));
+  add(mk({business:'Business B',category:'Internal Transfers',ptype:'Crypto',account:'Custody A',network:'Tron (TRC20)',payee:'Wallet 2 (internal)',entity:'Entity B AG',ccy:'USDT',amount:250000,desc:'Rebalance operating wallet',cfc:'Internal Transfer',approvers:[U2],at:now-8*H}));
+  add(mk({business:'Business C',category:'Mint & Redemption',ptype:'Crypto',account:'Wallet A',network:'Ethereum (ERC20)',payee:'Mint contract 1',entity:'Entity C Inc',ccy:'USDC',amount:1000000,desc:'Mint for liquidity pool',cfc:'Mint/Burn',approvers:[U3],by:U2,at:now-4*H}));
+  const r8=add(mk({business:'Business C',account:'Bank B',payee:'Beneficiary 6',entity:'Entity C Inc',ccy:'GBP',amount:4300,desc:'Legal retainer',cfc:'Legal Fees',at:now-20*H}));dec(U2,r8,'approve','',18);dec(U3,r8,'approve','',16);
+  const b2=newId()+'b2';
+  const r9=add(mk({ptype:'Crypto',account:'Custody B',network:'BNB Smart Chain (BEP20)',payee:'Beneficiary 7',ccy:'USDT',amount:15000,desc:'Vendor settlement',cfc:'Others',batch:b2,at:now-26*H}));
+  const r10=add(mk({ptype:'Crypto',account:'Custody B',network:'BNB Smart Chain (BEP20)',payee:'Beneficiary 8',ccy:'USDT',amount:22500,desc:'Vendor settlement',cfc:'Others',batch:b2,at:now-26*H}));
+  for(const r of [r9,r10]){dec(U2,r,'approve','',22);dec(U3,r,'approve','',21);}
+  const r11=add(mk({business:'Business B',entity:'Entity B AG',account:'Bank C',network:'SEPA',payee:'Beneficiary 9',ccy:'CHF',amount:3900,desc:'Consulting invoice',cfc:'Professional Fees',at:now-30*H}));dec(U3,r11,'reject',"Account number doesn't match the invoice. Please check.",27);
+  r11.log.push({t:'Submitted',by:U1,at:now-30*H});r11.log.pop();
+  const r12=add(mk({payee:'Beneficiary 10',ccy:'USD',amount:6750,desc:'Software licences',cfc:'Software and hardware',at:now-3*D,status:'paid',txid:'BANKREF-000001',paidDate:ymd(now-2*D),paidAt:now-2*D,paidBy:U1,fees:25,payShot:'gen-pay:r12'}));dec(U2,r12,'approve','',70);dec(U3,r12,'approve','',69);
+  const r13=add(mk({business:'Business C',category:'Internal Transfers',ptype:'Crypto',account:'Multisig Wallet A',network:'Solana',payee:'Wallet 3 (internal)',entity:'Entity C Inc',ccy:'USDC',amount:90000,desc:'Move funds to treasury wallet',cfc:'Internal Transfer',at:now-4*D,status:'paid',txid:'0x000000000000000000000000000000000000000000000000000000000000a1b2',paidDate:ymd(now-3*D),paidAt:now-3*D,paidBy:U1,fees:'',payShot:'gen-pay:r13'}));dec(U2,r13,'approve','',90);dec(U3,r13,'approve','',89);
+  const r14=add(mk({business:'Business B',entity:'Entity B AG',account:'Provider A',payee:'Beneficiary 11',ccy:'USD',amount:2100,desc:'Equipment purchase',cfc:'Software and hardware',at:now-2*D,status:'cancelled',cancel:{reason:'Payout failed / returned',note:'Bank returned it: wrong account number',by:U1,at:now-1*D}}));dec(U2,r14,'approve','',44);dec(U3,r14,'approve','',43);
+  add(mk({business:'Business C',entity:'Entity C Inc',account:'Bank B',network:'SEPA',payee:'Beneficiary 12',ccy:'EUR',amount:780,desc:'Event catering',cfc:'Business Entertainment Expenses',at:now-5*D,status:'cancelled',cancel:{reason:'No longer needed',note:'',by:U1,at:now-4*D}}));
+  add(mk({business:'Business B',entity:'Entity B AG',account:'Bank C',network:'SWIFT',payee:'Beneficiary 13',ccy:'USD',amount:5400,desc:'Marketing agency fee',cfc:'Marketing Expenses',by:U2,approvers:[U3],at:now-1*H}));
+  r3.log=[{t:'Submitted',by:U1,at:r3.at}];
+  reqs=R.sort((a,b)=>b.at-a.at);
+}
+
+/* ---------- ribbons ---------- */
+let rb={biz:'',pt:'',cat:''};
+const inRb=(r,o=rb)=>(!o.biz||r.business===o.biz)&&(!o.pt||r.ptype===o.pt)&&(!o.cat||r.category===o.cat);
+function renderRibbons(base){
+  if(!cfg.businesses.includes(rb.biz))rb.biz='';if(!cfg.cats.includes(rb.cat))rb.cat='';
+  const c=o=>base.filter(x=>inRb(x.r,o)).length;
+  const live=view==='mine'||view==='req'||view==='all';
+  $('rbBiz').innerHTML=['',...cfg.businesses].map(b=>`<button type="button" data-biz="${esc(b)}" aria-pressed="${rb.biz===b}">${esc(b||'All businesses')}${live?`<span class="n">${c({biz:b,pt:'',cat:''})}</span>`:''}</button>`).join('');
+  const o={biz:rb.biz};
+  $('rbSub').innerHTML=['','Fiat','Crypto'].map(t=>`<button type="button" data-pt="${t}" aria-pressed="${rb.pt===t}">${t||'Fiat & Crypto'}${live?` (${c({...o,pt:t,cat:''})})`:''}</button>`).join('')+'<span class="sep" aria-hidden="true"></span>'+
+    ['',...cfg.cats].map(k=>`<button type="button" data-cat="${esc(k)}" aria-pressed="${rb.cat===k}">${esc(k||'All categories')}${live?` (${c({...o,pt:rb.pt,cat:k})})`:''}</button>`).join('');
+}
+function setRb(p){rb={...rb,...p};if(view==='new')applyRbToNew();render();}
+$('rbBiz').addEventListener('click',e=>{const b=e.target.closest('[data-biz]');if(b)setRb({biz:b.dataset.biz});});
+$('rbSub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('pt' in b.dataset)setRb({pt:b.dataset.pt});if('cat' in b.dataset)setRb({cat:b.dataset.cat});});
+
+/* ---------- list ---------- */
+function render(){
+  const all=reqs.map(r=>({r,st:state(r)}));
+  const isMine=x=>x.st.mine, isReq=x=>x.r.by===me&&(['pending','approved','rejected'].includes(x.st.s)||(x.st.s==='cancelled'&&x.r.cancel?.reason!=='No longer needed'));
+  const nMine=all.filter(isMine).length,nReq=all.filter(isReq).length;
+  $('kMine').textContent=nMine;$('kReq').textContent=nReq;$('kTx').textContent=all.filter(x=>x.r.by===me&&x.st.s==='approved').length;
+  $('cMine').textContent=nMine||'';$('cReq').textContent=nReq||'';
+  $('syncAll').hidden=!(canEdit&&view==='all');
+  $('testBanner').hidden=!cfg.selfTest;
+  const base=view==='mine'?all.filter(isMine):view==='req'?all.filter(isReq):all;
+  renderRibbons(base);
+  if(!['mine','req','all'].includes(view))return;
+  const q=$('q').value.trim().toLowerCase(),f=$('fStatus').value;
+  let rows=base.filter(x=>inRb(x.r));
+  if(f)rows=rows.filter(x=>x.st.s===f);
+  if(q)rows=rows.filter(({r})=>[r.payee,r.desc,r.entity,r.business,r.category,r.account,r.ccy,r.amId,r.invoice,r.txid,nm(r.by)].join(' ').toLowerCase().includes(q));
+  if(!rows.length){$('list').innerHTML=`<div class="empty">${view==='mine'?'Nothing is waiting for your approval here.':view==='req'?'You have no pending payments here.':'No payments match.'}</div>`;return;}
+  const bc={};for(const r of reqs)if(r.batch)bc[r.batch]=(bc[r.batch]||0)+1;
+  $('list').innerHTML=rows.map(({r,st})=>`<button class="row s-${st.s}" data-id="${esc(r.id)}">
+    <span><span class="p">${esc(r.payee||'(no beneficiary)')}</span>${bc[r.batch]>1?`<span class="tag">batch of ${bc[r.batch]}</span>`:''}<br><span class="mute small">${esc(r.business||'No business')} · ${esc(r.ptype||'')}${r.category?' · '+esc(r.category):''} · ${esc(r.account||'')}</span></span>
+    <span class="hide small">${view==='req'?`<span class="mute">${st.s==='pending'?'Waiting on '+esc(st.appr.filter(a=>!st.ds.some(d=>d.uid===a&&d.valid&&d.d==='approve')).map(nm).join(', ')||'approvers'):st.s==='approved'?'Add the TXID':st.s==='rejected'?'Fix and resubmit':'Resubmit or leave cancelled'}</span>`:`<span class="mute">From</span> ${esc(nm(r.by))}`}<br><span class="mute">${esc(when(r.at))}</span></span>
+    <span class="hide"><span class="chip c-${st.s}">${UI[st.s]}</span>${st.s==='cancelled'&&r.cancel?`<span class="small mute" style="display:block">${esc(r.cancel.reason)}</span>`:''}<span class="pips">${Array.from({length:st.need},(_,i)=>`<i class="${i<st.ok?'on':''}"></i>`).join('')}</span></span>
+    <span class="amt">${esc(fmt(r.amount,r.ccy))}</span></button>`).join('');
+}
+function refresh(){render();if(open)drawer();}
+
+/* ---------- cancel / resubmit ---------- */
+const CANCEL=['Payout failed / returned','Wrong payment details','Wrong account used','Duplicate','No longer needed','Other'];
+let cancelling=false,editing=false,editAp=[],dMsgText='';
+function editForm(r){
+  return `<div class="box"><h3 style="font-size:18px;margin-bottom:6px">Fix and resubmit</h3>
+  <p class="small mute" style="margin:0 0 10px">If beneficiary, amount, currency and account stay the same, existing approvals carry over and it goes straight back to "needs TXID". Change any of them and the approvers have to approve again.</p>
+  <div class="grid">
+    <div><label for="ePayee">Beneficiary</label><input id="ePayee" value="${esc(r.payee)}"></div>
+    <div><label for="eAmt">Amount</label><input id="eAmt" type="number" step="any" value="${esc(r.amount)}"></div>
+    <div><label for="eCcy">Currency</label><select id="eCcy">${opts([...new Set([...cfg.ccys,r.ccy])],r.ccy)}</select></div>
+    <div><label for="eAcct">Pay from</label><select id="eAcct">${opts([...new Set([...accountsFor(r.ptype),r.account])],r.account)}</select></div>
+    <div><label for="eNet">Network / rail</label><select id="eNet">${opts(cfg.networks,r.network,1)}</select></div>
+    <div><label for="eBiz">Business</label><select id="eBiz">${opts([...new Set([...cfg.businesses,r.business].filter(Boolean))],r.business,1)}</select></div>
+    <div><label for="eCat">Category</label><select id="eCat">${opts([...new Set([...cfg.cats,r.category].filter(Boolean))],r.category,1)}</select></div>
+    <div><label for="eEnt">Entity</label><select id="eEnt">${opts([...new Set([...cfg.entities,r.entity].filter(Boolean))],r.entity,1)}</select></div>
+    <div><label for="eInv">Invoice #</label><input id="eInv" value="${esc(r.invoice||'')}"></div>
+    <div><label for="eCfc">Cash flow category</label><select id="eCfc">${opts(cfg.cfcs,r.cfc,1)}</select></div>
+    <div class="full"><label for="eAm">ApprovalMax link</label><input id="eAm" value="${esc(r.amId||'')}"></div>
+    <div class="full"><label for="eDesc">Description</label><input id="eDesc" value="${esc(r.desc||'')}"></div>
+    <div class="full"><label for="eWhy">What changed (for the approvers)</label><input id="eWhy" maxlength="300" placeholder="e.g. corrected account number, new payout attempt"></div>
+    <div class="full"><label id="eApLbl">Approvers</label><div class="ap" id="eApPick" role="group" aria-labelledby="eApLbl">${eApButtons(r)}</div>
+      <div style="max-width:440px;margin-top:8px"><label for="eApQ">Add someone by name or email</label><input id="eApQ" autocomplete="off"><div id="eApHits" class="list" style="margin-top:6px"></div></div>
+      <div class="small mute" style="margin-top:4px">Approvers you keep still count if the key details don't change. Anyone you add has to approve.</div></div>
+    <div class="full"><label for="ePay">New payout screenshot (optional)</label><input id="ePay" type="file" accept="image/*,application/pdf"></div>
+  </div>
+  <div class="actions"><button class="pri" id="dResub">Resubmit</button><button id="dEditBack">Back</button></div></div>`;
+}
+function eApButtons(r){
+  const ids=[...new Set([...(r.approvers||[]),...cfg.pool,...(cfg.selfTest&&me?[me]:[]),...editAp])].filter(id=>cfg.selfTest||id!==me);
+  return ids.map(id=>`<button type="button" data-eap="${esc(id)}" aria-pressed="${editAp.includes(id)}">${esc(who(id))}</button>`).join('')||'<span class="small mute">No approvers yet. Search below.</span>';
+}
+const logAdd=(r,t)=>[...(r.log||[]),{t,by:me,at:Date.now()}].slice(-30);
+
+/* ---------- drawer ---------- */
+let lastRow=null;
+function setMsg(t){dMsgText=t;const m=$('dMsg');if(m)m.textContent=t;}
+function closeDrawer(){const id=open;open=null;cancelling=editing=false;dMsgText='';$('drawer').hidden=true;const b=id&&document.querySelector(`.row[data-id="${id}"]`);if(b)b.focus();}
+function drawer(){
+  const r=reqs.find(x=>x.id===open);if(!r){$('drawer').hidden=true;return;}
+  const keep={};for(const id of ['dNote','tTx','tDate','tFees','tAll','cReason','cNote','ePayee','eAmt','eCcy','eAcct','eNet','eEnt','eInv','eAm','eCfc','eDesc','eWhy','eApQ','eBiz','eCat'])if($(id))keep[id]=$(id).type==='checkbox'?$(id).checked:$(id).value;
+  const scroll=$('dBody').scrollTop,hadFocus=$('dBody').contains(document.activeElement);
+  const st=state(r),isReq=r.by===me;
+  const sibs=r.batch?reqs.filter(x=>x.batch===r.batch&&x.id!==r.id):[];
+  const sibMine=sibs.filter(x=>state(x).mine),sibTx=sibs.filter(x=>state(x).s==='approved');
+  const canTx=(isReq||canEdit)&&st.s==='approved',canCancel=(isReq||canEdit)&&['pending','rejected','approved'].includes(st.s),canResub=(isReq||canEdit)&&(st.s==='cancelled'||st.s==='rejected');
+  const am=r.amId?`${esc(r.amId)} <span class="small mute">(demo link, not clickable)</span>`:'—';
+  const shot=(id,lbl)=>{const a=assetOf(id);if(!a)return `<div class="thumb" style="display:grid;place-items:center" aria-hidden="true">—</div><div class="small mute">No ${esc(lbl.toLowerCase())}</div>`;
+    return (a.type||'').startsWith('image/')?`<a href="${esc(a.url)}" target="_blank" rel="noopener"><img class="thumb" src="${esc(a.url)}" alt="${esc(lbl)}"></a><div class="small mute">${esc(lbl)}</div>`:`<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name||lbl)}</a><div class="small mute">${esc(lbl)}</div>`;};
+  const selfBlock=isReq&&st.s==='pending'&&!cfg.selfTest;
+  $('dBody').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><span class="chip c-${st.s}">${UI[st.s]}</span><button id="dX">Close</button></div>
+  <h2 id="dTitle">${esc(fmt(r.amount,r.ccy))}</h2><div style="font-size:20px;font-weight:600">${esc(r.payee)}</div>
+  <div class="shots2" style="margin-top:16px"><div>${shot(r.amShot,'ApprovalMax screenshot')}</div><div>${shot(r.payShot,'Payout screenshot')}</div></div>
+  ${!r.payShot&&(isReq||canEdit)&&st.s!=='paid'&&st.s!=='cancelled'?`<label class="drop" style="padding:12px;margin-top:8px">Add payout screenshot<input type="file" id="dPay" accept="image/*,application/pdf"></label><div class="actions" style="margin-top:8px"><button class="mini" id="dPaySample">Use sample payout screenshot</button></div>`:''}
+  <dl><dt>ApprovalMax</dt><dd>${am}</dd><dt>Invoice #</dt><dd>${esc(r.invoice||'—')}</dd>
+  <dt>Business</dt><dd>${esc(r.business||'—')} · ${esc(r.category||'No category')}</dd><dt>Pay from</dt><dd>${esc(r.ptype||'')} · ${esc(r.account||'—')}${r.network?' · '+esc(r.network):''}</dd><dt>Entity</dt><dd>${esc(r.entity||'—')}</dd>
+  <dt>Cash flow</dt><dd>${esc(r.cfc||'—')}</dd><dt>Description</dt><dd style="white-space:pre-wrap">${esc(r.desc||'')}</dd>
+  <dt>Requested by</dt><dd>${esc(who(r.by))}, ${esc(when(r.at))}</dd>${sibs.length?`<dt>Batch</dt><dd>${sibs.length+1} payments submitted together</dd>`:''}
+  ${r.status==='paid'?`<dt>TXID</dt><dd>${esc(r.txid||'—')}</dd><dt>Paid</dt><dd>${esc(r.paidDate||'')} by ${esc(nm(r.paidBy))}${r.fees!==''&&r.fees!=null?' · fees '+esc(r.fees):''}</dd>`:''}</dl>
+  <h3 style="font-size:20px">Approvals ${st.ok} of ${st.need}</h3>
+  <div class="dec">${st.appr.map(a=>{const d=st.ds.find(x=>x.uid===a);return `<div class="${d&&!d.valid?'stale':''}"><b>${esc(who(a))}</b> · ${d?`<span class="${d.d==='approve'?'c-approved':'c-rejected'}">${d.d==='approve'?'Approved':'Rejected'}</span> <span class="mute small">${esc(when(d.at))}</span>${d.note?`<div class="small">${esc(d.note)}</div>`:''}${d.valid?'':'<div class="small">Payment changed after this decision, so it no longer counts</div>'}`:'<span class="mute">Waiting</span>'}</div>`}).join('')||'<div class="warn">No approvers were picked for this payment.</div>'}</div>
+  ${selfBlock?`<div class="note" style="margin-top:8px"><b>Four-eyes rule:</b> you submitted this payment, so you can't approve it. Switch user to approve it, or turn on test mode in Settings (Admin) to approve your own.</div>`:''}
+  ${st.mine?`<label for="dNote">Note (required to reject)</label><textarea id="dNote" rows="2" maxlength="500"></textarea>
+    <div class="actions"><button class="ok" id="dOk">Approve</button>${sibMine.length?`<button class="ok" id="dOkAll">Approve all ${sibMine.length+1} in this batch</button>`:''}<button class="bad" id="dNo">Reject</button></div>`:''}
+  ${canTx?`<div class="box"><h3 style="font-size:18px;margin-bottom:10px">Add TXID to complete</h3><div class="grid">
+    <div class="full"><label for="tTx">TXID / bank reference</label><input id="tTx" maxlength="300" autocomplete="off" placeholder="e.g. 0x000…0001 or a bank reference"></div>
+    <div><label for="tDate">Paid date</label><input id="tDate" type="date" value="${esc(ymd(Date.now()))}"></div>
+    <div><label for="tFees">Fees (optional)</label><input id="tFees" type="number" step="any"></div></div>
+    ${sibTx.length?`<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:500;color:var(--ink)"><input type="checkbox" id="tAll" style="width:20px;min-height:20px"> Same TXID for all ${sibTx.length+1} approved payments in this batch</label>`:''}
+    <div class="actions"><button class="pri" id="dDone">Complete payment</button></div></div>`:''}
+  ${r.cancel&&st.s==='cancelled'?`<div class="note" style="margin-top:14px"><b>Cancelled:</b> ${esc(r.cancel.reason)}${r.cancel.note?' — '+esc(r.cancel.note):''} <span class="mute small">(${esc(nm(r.cancel.by))}, ${esc(when(r.cancel.at))})</span></div>`:''}
+  ${canCancel&&!cancelling?`<div class="actions"><button id="dCancelOpen">Cancel payment</button></div>`:''}
+  ${canCancel&&cancelling?`<div class="box"><h3 style="font-size:18px;margin-bottom:10px">Cancel this payment</h3><div class="grid">
+    <div><label for="cReason">Reason</label><select id="cReason">${opts(CANCEL)}</select></div>
+    <div class="full"><label for="cNote">Note</label><input id="cNote" maxlength="300" placeholder="e.g. bank returned it: wrong account number"></div></div>
+    <div class="actions"><button class="bad" id="dCancel">Cancel payment</button><button id="dCancelBack">Back</button></div></div>`:''}
+  ${canResub&&!editing?`<div class="actions"><button class="pri" id="dEdit">Fix and resubmit</button></div>`:''}
+  ${canResub&&editing?editForm(r):''}
+  ${(r.log||[]).length?`<h3 style="font-size:18px;margin-top:20px">History</h3><div class="small" style="display:grid;gap:4px;margin-top:8px">${r.log.map(l=>`<div><span class="mute">${esc(when(l.at))}</span> · ${esc(nm(l.by))}: ${esc(l.t)}</div>`).join('')}</div>`:''}
+  <div class="box small"><div><span class="mute">Master list: demo only, nothing is written anywhere.</span></div>
+    <div class="actions" style="margin-top:10px">${canEdit?'<button id="dSync" class="mini">Sync to master list</button>':''}<button id="dCopy" class="mini">Copy row for the sheet</button></div></div>
+  <p class="small" id="dMsg" role="status"></p>`;
+  for(const id in keep)if($(id)){if($(id).type==='checkbox')$(id).checked=keep[id];else $(id).value=keep[id];}
+  $('dMsg').textContent=dMsgText;
+  $('drawer').hidden=false;$('dBody').scrollTop=scroll;
+  if(hadFocus&&!$('dBody').contains(document.activeElement))$('dX').focus();
+}
+function decide(kind,list){
+  const note=$('dNote').value.trim();
+  if(kind==='reject'&&!note){setMsg('Add a note so the requester knows why.');return;}
+  if(!cfg.selfTest&&list.some(r=>r.by===me)){setMsg("You can't approve your own payments.");return;}
+  for(const r of list)(decs[me]??={})[r.id]={d:kind,note,at:Date.now(),amount:Number(r.amount),ccy:r.ccy,payee:r.payee,account:r.account,round:r.round||0};
+  const to=[...new Set(list.map(r=>r.by))];
+  const tag=list.length>1?`${list.length} payments`:`${list[0].payee} (${fmt(list[0].amount,list[0].ccy)})`;
+  if(kind==='approve'){
+    const done=list.filter(r=>state(r).s==='approved'),part=list.filter(r=>state(r).s!=='approved');
+    if(part.length)notify(to,`${pn(me)} approved ${part.length>1?part.length+' payments':part[0].payee}`,`Still waiting on other approvers (${part.map(r=>state(r).ok+' of '+state(r).need).join(', ')}).`);
+    if(done.length)notify(to,`Fully approved: ${done.length>1?done.length+' payments':done[0].payee}. Add the TXID once paid.`);
+  }else notify(to,`${pn(me)} rejected ${tag}`,`Note: ${note}`);
+  setMsg('');autoSync(list.map(r=>r.id));refresh();
+}
+function completeTx(r){
+  const tx=$('tTx').value.trim();if(!tx){setMsg('Add the TXID or bank reference first.');return;}
+  const list=[r,...($('tAll')?.checked?reqs.filter(x=>x.batch===r.batch&&x.id!==r.id&&state(x).s==='approved'):[])];
+  const fees=$('tFees').value===''?'':Number($('tFees').value),date=$('tDate').value;
+  for(const x of list)Object.assign(x,{status:'paid',txid:tx,paidDate:date,paidAt:Date.now(),paidBy:me,fees:x.id===r.id?fees:'',log:logAdd(x,'Completed, TXID '+tx)});
+  notify(list.flatMap(x=>x.approvers||[]),`Payment completed: ${list.length>1?list.length+' payments':r.payee}`,`TXID ${tx}`);
+  autoSync(list.map(x=>x.id));setMsg('Payment completed.');refresh();
+}
+function resubmit(r){
+  const n={business:$('eBiz').value,category:$('eCat').value,payee:$('ePayee').value.trim(),amount:Number($('eAmt').value),ccy:$('eCcy').value,account:$('eAcct').value,network:$('eNet').value,entity:$('eEnt').value,
+    invoice:$('eInv').value.trim(),cfc:$('eCfc').value,amId:$('eAm').value.trim(),desc:$('eDesc').value.trim()};
+  if(!n.payee||!(n.amount>0)||!n.ccy||!n.account){setMsg('Beneficiary, amount, currency and account are needed.');return;}
+  if(!editAp.length){setMsg('Pick at least one approver.');return;}
+  const oldAp=r.approvers||[],added=editAp.filter(a=>!oldAp.includes(a)),removed=oldAp.filter(a=>!editAp.includes(a));
+  n.approvers=[...editAp];
+  const key=n.payee!==r.payee||n.amount!==Number(r.amount)||n.ccy!==r.ccy||n.account!==r.account;
+  const why=$('eWhy').value.trim();
+  const f=$('ePay')?.files?.[0];if(f)n.payShot=putAsset(f);
+  Object.assign(r,n,{status:'open',round:(r.round||0)+1,cancel:null,txid:'',resubAt:Date.now(),
+    log:logAdd(r,'Resubmitted'+(why?': '+why:'')+(added.length?'; added '+added.map(nm).join(', '):'')+(removed.length?'; removed '+removed.map(nm).join(', '):'')+(key?' (key details changed, needs approval again)':added.length?' (new approvers need to approve)':' (approvals carried over)'))});
+  notify(key?editAp:added,`Resubmitted: ${r.payee} (${fmt(r.amount,r.ccy)})`,key?'Key details changed. Please approve again.':added.length?'You were added as an approver.':'');
+  editing=false;autoSync([r.id]);
+  setMsg(key?'Resubmitted. Approvers need to approve the new details.':added.length?'Resubmitted. The approvers you added need to approve; existing approvals still count.':'Resubmitted. Approvals still stand, so you can add the TXID once it is paid.');
+  refresh();
+}
+$('drawer').addEventListener('click',e=>{
+  const id=e.target.id,r=reqs.find(x=>x.id===open);
+  if(id==='drawer'||id==='dX'){closeDrawer();return;}
+  if(!r)return;
+  if(id==='dOk')decide('approve',[r]);
+  if(id==='dOkAll')decide('approve',[r,...reqs.filter(x=>x.batch===r.batch&&x.id!==r.id&&state(x).mine)]);
+  if(id==='dNo')decide('reject',[r]);
+  if(id==='dDone')completeTx(r);
+  const eb=e.target.closest('[data-eap]');
+  if(eb){const a=eb.dataset.eap;editAp=editAp.includes(a)?editAp.filter(x=>x!==a):[...editAp,a];$('eApPick').innerHTML=eApButtons(r);return;}
+  const ph=e.target.closest('#eApHits [data-pick]');
+  if(ph){editAp.push(ph.dataset.pick);$('eApQ').value='';$('eApHits').innerHTML='';$('eApPick').innerHTML=eApButtons(r);return;}
+  if(id==='dCancelOpen'){cancelling=true;drawer();}
+  if(id==='dCancelBack'){cancelling=false;drawer();}
+  if(id==='dEdit'){editing=true;editAp=[...(r.approvers||[])].filter(a=>cfg.selfTest||a!==me);drawer();}
+  if(id==='dEditBack'){editing=false;drawer();}
+  if(id==='dCancel'){
+    const reason=$('cReason').value,note=$('cNote').value.trim();
+    if(reason==='Other'&&!note){setMsg('Add a note for "Other".');return;}
+    r.status='cancelled';r.cancel={reason,note,by:me,at:Date.now()};r.log=logAdd(r,'Cancelled: '+reason+(note?' — '+note:''));
+    notify(r.approvers||[],`Cancelled: ${r.payee} (${fmt(r.amount,r.ccy)})`,reason+(note?': '+note:''));
+    cancelling=false;autoSync([r.id]);setMsg('Payment cancelled.');refresh();
+  }
+  if(id==='dResub')resubmit(r);
+  if(id==='dSync'){logSync(`Manual sync of "${r.payee}". Demo: nothing was written anywhere.`);setMsg('Sync to master list is a no-op in this demo. Nothing was written. See the Notifications log.');}
+  if(id==='dCopy'){const t=sheetRow(r).map(v=>String(v).replace(/[\t\n]/g,' ')).join('\t');
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>setMsg('Row copied. (In the real tool you paste it into column A of the master list.)'),()=>setMsg('Copy was blocked here.'));}
+  if(id==='dPaySample'){const c=drawPayout({payee:r.payee,ccy:r.ccy,amount:r.amount,account:r.account,ref:'0x000…'+r.id});r.payShot=putAsset({name:'sample-payout.png',type:'image/png'},dataUrlToBlobUrl(c.toDataURL('image/png')));setMsg('Sample payout screenshot attached.');drawer();}
+});
+let eT=null;
+$('drawer').addEventListener('input',e=>{if(e.target.id==='eApQ'){clearTimeout(eT);eT=setTimeout(()=>peopleSearch($('eApQ'),$('eApHits'),()=>editAp),200);}});
+$('drawer').addEventListener('focusin',e=>{if(e.target.id==='eApQ')peopleSearch($('eApQ'),$('eApHits'),()=>editAp);});
+$('drawer').addEventListener('change',e=>{
+  if(e.target.id!=='dPay'||!e.target.files[0])return;
+  const r=reqs.find(x=>x.id===open);if(!r)return;
+  r.payShot=putAsset(e.target.files[0]);setMsg('Payout screenshot attached.');drawer();
+});
+$('drawer').addEventListener('keydown',e=>{
+  if(e.key!=='Tab')return;
+  const f=[...$('dBody').querySelectorAll('button:not(:disabled),input:not(:disabled),select,textarea,a[href]')].filter(x=>x.offsetParent!==null||x===document.activeElement);
+  if(!f.length)return;const a=f[0],z=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(!$('drawer').hidden)closeDrawer();else if(!$('notif').hidden)toggleNotif(false);
+});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.row');if(b){open=b.dataset.id;cancelling=editing=false;dMsgText='';drawer();$('dX').focus();}});
+$('q').addEventListener('input',render);$('fStatus').addEventListener('change',render);
+$('syncAll').addEventListener('click',()=>{
+  const m=`Demo: sync is a no-op. ${reqs.length} payments would have been checked against the master list. Nothing was written.`;
+  $('syncAllMsg').textContent=m;logSync(m);
+});
+
+/* ---------- tabs ---------- */
+function show(v){
+  view=v;for(const b of $('tabs').children)b.setAttribute('aria-selected',b.dataset.v===v);
+  $('vList').hidden=!['mine','req','all'].includes(v);$('vNew').hidden=v!=='new';$('vSet').hidden=v!=='settings';
+  if(v==='settings')fillSettings();if(v==='new'){applyRbToNew();if(!drafts.length)addDraft(null);}render();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v);});
+$('tabs').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  const t=[...$('tabs').children].filter(b=>!b.hidden),i=t.indexOf(document.activeElement);if(i<0)return;
+  const n=t[(i+(e.key==='ArrowRight'?1:t.length-1))%t.length];n.focus();show(n.dataset.v);e.preventDefault();
+});
+
+/* ---------- new submission ---------- */
+let ptype='Fiat',ncat='',drafts=[],payAll=null,pickAp=[];
+const CAT_CFC={'Internal Transfers':'Internal Transfer','Mint & Redemption':'Mint/Burn'};
+function applyRbToNew(){
+  if(rb.biz)$('nBiz').value=rb.biz;
+  if(rb.pt){ptype=rb.pt;for(const x of $('ptype').children)x.setAttribute('aria-pressed',x.dataset.t===ptype);}
+  if(rb.cat)ncat=rb.cat;
+  fillNew();
+}
+function fillNew(){
+  const bv=$('nBiz').value||rb.biz;$('nBiz').innerHTML='<option value="">Choose a business…</option>'+opts(cfg.businesses,bv);
+  if(!cfg.cats.includes(ncat))ncat=cfg.cats.includes('Outbound Payments')?'Outbound Payments':cfg.cats[0]||'';
+  $('nCat').innerHTML=cfg.cats.map(k=>`<button type="button" data-c="${esc(k)}" aria-pressed="${k===ncat}">${esc(k)}</button>`).join('');
+  for(const x of $('ptype').children)x.setAttribute('aria-pressed',x.dataset.t===ptype);
+  const a=accountsFor(ptype),v=$('acct').value;
+  $('acct').innerHTML=opts(a,v)+'<option value="__new">+ Add a new account…</option>';if(a.includes(v))$('acct').value=v;
+  $('newAcctBox').hidden=$('acct').value!=='__new';
+  const nv=$('net').value;$('net').innerHTML=opts(cfg.networks,nv,1);
+  for(const d of drafts)refreshDraftLists(d);
+  $('apRule').textContent=cfg.selfTest?'Test mode is on: you can pick yourself and approve your own payments.':"Every approver you pick must approve. You can't approve your own payments.";
+  renderApPick();
+}
+$('nCat').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;ncat=b.dataset.c;
+  for(const d of drafts){const cf=CAT_CFC[ncat];if(cf&&!d.f.cfc){d.f.cfc=cf;const s=d.el.querySelector('[data-k=cfc]');if(s)s.value=cf;}}fillNew();});
+$('ptype').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ptype=b.dataset.t;fillNew();});
+$('acct').addEventListener('change',()=>{$('newAcctBox').hidden=$('acct').value!=='__new';if($('acct').value==='__new')$('newAcct').focus();});
+$('saveAcct').addEventListener('click',()=>{
+  const n=$('newAcct').value.trim();if(!n)return;
+  extraAccts.push({id:newId(),name:n,ptype,by:me,at:Date.now()});$('newAcct').value='';fillNew();$('acct').value=n;$('newAcctBox').hidden=true;
+});
+
+function refreshDraftLists(d){
+  const el=d.el;
+  for(const [k,a,blank] of [['entity',cfg.entities,1],['ccy',cfg.ccys],['cfc',cfg.cfcs,1]]){const s=el.querySelector(`[data-k=${k}]`),v=d.f[k];s.innerHTML=opts(a,v,blank);if(v&&!a.includes(v)){s.insertAdjacentHTML('beforeend',`<option selected>${esc(v)}</option>`);}}
+}
+function addDraft(file){
+  const d={key:newId(),f:{ccy:cfg.ccys[0],cfc:CAT_CFC[ncat]||''},amFile:null,amUrl:'',payFile:null,payUrl:''};
+  const el=document.createElement('div');el.className='pay';d.el=el;
+  el.innerHTML=`<div class="shots"><img class="thumb" data-r="amImg" alt="ApprovalMax screenshot" hidden><label class="drop mini" style="padding:8px" data-r="amLbl">AM screenshot<input type="file" accept="image/*" data-r="amIn"></label>
+    <img class="thumb" data-r="payImg" alt="Payout screenshot" hidden><label class="drop mini" style="padding:8px">Payout screenshot<input type="file" accept="image/*,application/pdf" data-r="payIn"></label><span class="small mute" data-r="payName"></span></div>
+    <div><div class="top"><span class="small" data-r="msg" role="status"></span><span style="display:flex;gap:6px"><button type="button" class="mini" data-r="reread" hidden>Read again</button><button type="button" class="mini" data-r="rm">Remove</button></span></div>
+    <div class="grid">
+      <div class="full"><label>ApprovalMax link</label><input data-k="amId" placeholder="https://…?requestId=…" autocomplete="off"></div>
+      <div><label>Beneficiary</label><input data-k="payee" maxlength="160"></div>
+      <div><label>Entity</label><select data-k="entity"></select></div>
+      <div><label>Currency</label><select data-k="ccy"></select></div>
+      <div><label>Amount</label><input data-k="amount" type="number" step="any" min="0" inputmode="decimal"></div>
+      <div><label>Invoice #</label><input data-k="invoice" maxlength="80"></div>
+      <div><label>Cash flow category</label><select data-k="cfc"></select></div>
+      <div class="full"><label>Description</label><input data-k="desc" maxlength="500"></div>
+    </div></div>`;
+  for(const l of el.querySelectorAll('label:not(.drop)')){const i=l.nextElementSibling;if(i){i.id='f'+d.key+i.dataset.k;l.htmlFor=i.id;}}
+  el.addEventListener('input',e=>{const k=e.target.dataset.k;if(k)d.f[k]=e.target.value;});
+  el.addEventListener('change',e=>{const k=e.target.dataset.k;if(k)d.f[k]=e.target.value;
+    if(e.target.dataset.r==='amIn'&&e.target.files[0])setAm(d,e.target.files[0]);
+    if(e.target.dataset.r==='payIn'&&e.target.files[0])setPay(d,e.target.files[0]);});
+  el.querySelector('[data-r=rm]').addEventListener('click',()=>{drafts=drafts.filter(x=>x!==d);el.remove();});
+  el.querySelector('[data-r=reread]').addEventListener('click',()=>readShot(d));
+  $('pays').appendChild(el);drafts.push(d);refreshDraftLists(d);
+  if(file)setAm(d,file);
+  return d;
+}
+const q=(d,r)=>d.el.querySelector(`[data-r=${r}]`);
+function setAm(d,file){
+  d.amFile=file;if(d.amUrl)URL.revokeObjectURL(d.amUrl);d.amUrl=URL.createObjectURL(file);
+  const img=q(d,'amImg');img.src=d.amUrl;img.hidden=false;q(d,'amLbl').firstChild.textContent='Replace AM screenshot';
+  readShot(d);
+}
+function setPay(d,file){
+  d.payFile=file;if(d.payUrl)URL.revokeObjectURL(d.payUrl);d.payUrl='';
+  if(file.type.startsWith('image/')){d.payUrl=URL.createObjectURL(file);const img=q(d,'payImg');img.src=d.payUrl;img.hidden=false;q(d,'payName').textContent='';}
+  else{q(d,'payImg').hidden=true;q(d,'payName').textContent=file.name;}
+}
+function setField(d,k,v){if(v==null||v==='')return;d.f[k]=String(v);const i=d.el.querySelector(`[data-k=${k}]`);
+  if(i.tagName==='SELECT'&&![...i.options].some(o=>o.value===String(v)))i.insertAdjacentHTML('beforeend',`<option>${esc(v)}</option>`);i.value=String(v);}
+
+/* simulated screenshot reader */
+const hash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0};
+const rng=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function fakeData(r){
+  const pick=a=>a[Math.floor(r()*a.length)];
+  const fiat=['USD','EUR','CHF','GBP','SGD'].filter(c=>cfg.ccys.includes(c)),cr=['USDT','USDC'].filter(c=>cfg.ccys.includes(c));
+  const ccys=ptype==='Crypto'?cr:fiat;
+  return {payee:'Beneficiary '+(14+Math.floor(r()*40)),entity:pick(cfg.entities),ccy:pick(ccys.length?ccys:cfg.ccys),amount:Math.round((500+r()*90000)*100)/100,
+    invoice:'INV-'+(30000+Math.floor(r()*60000)),desc:pick(['Monthly service fee','Consulting, October','Software subscription','Equipment purchase','Liquidity top-up','Vendor settlement']),
+    due:ymd(Date.now()+(7+Math.floor(r()*21))*864e5),status:r()<.8?'Approved':'On approval',
+    link:'https://approvalmax.example.com/request?requestId='+fakeUuid(100000+Math.floor(r()*899999)),ref:String(1000+Math.floor(r()*8999))};
+}
+function readShot(d){
+  const msg=q(d,'msg');q(d,'reread').hidden=true;
+  msg.className='small mute';msg.textContent='Reading screenshot…';
+  const tok=d.tok=(d.tok||0)+1;
+  setTimeout(()=>{
+    if(d.tok!==tok||!drafts.includes(d))return;
+    const j=d.amFile._demo||fakeData(rng(hash((d.amFile.name||'')+(d.amFile.size||0))));
+    setField(d,'payee',j.payee);setField(d,'entity',j.entity);setField(d,'ccy',j.ccy);setField(d,'amount',j.amount);setField(d,'invoice',j.invoice);setField(d,'desc',j.desc);
+    if(j.due)d.f.due=j.due;if(!d.f.amId)setField(d,'amId',j.link);
+    const st=j.status||'';const bad=st&&!/approved/i.test(st);
+    msg.innerHTML=`<span class="demoval">Demo values — check every field.</span>${st?` ApprovalMax status: ${esc(st)}.`:''}${bad?' <span class="warn">Not approved in ApprovalMax yet.</span>':''}`;
+    q(d,'reread').hidden=false;
+  },900);
+}
+function addFiles(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));if(!imgs.length)return;
+  let i=0;for(const d of drafts){if(i>=imgs.length)break;if(!d.amFile&&!Object.values(d.f).some(v=>v&&v!==cfg.ccys[0])){setAm(d,imgs[i++]);}}
+  for(;i<imgs.length;i++)addDraft(imgs[i]);
+}
+function sampleFile(kind){
+  return new Promise(res=>{
+    const r=Math.random,rg=rng(Math.floor(r()*1e9)),data=fakeData(rg);
+    const c=kind==='pay'?drawPayout({payee:'Beneficiary '+(1+Math.floor(r()*30)),ccy:data.ccy,amount:data.amount,account:$('acct').value&&$('acct').value!=='__new'?$('acct').value:'Bank A',ref:'0x000…'+data.ref}):drawInvoice({...data,ref:data.ref});
+    c.toBlob(b=>{const f=new File([b],(kind==='pay'?'sample-payout-':'sample-approvalmax-')+data.ref+'.png',{type:'image/png'});if(kind!=='pay')f._demo=data;res(f);},'image/png');
+  });
+}
+$('useSample').addEventListener('click',async()=>{addFiles([await sampleFile('am')]);});
+$('useSamplePay').addEventListener('click',async()=>{setPayAll(await sampleFile('pay'));});
+$('amFiles').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
+for(const [zone,fn] of [['amDrop',fs=>addFiles(fs)],['payDrop',fs=>setPayAll(fs[0])]]){
+  const z=$(zone);z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('over')});z.addEventListener('dragleave',()=>z.classList.remove('over'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('over');if(e.dataTransfer.files.length)fn(e.dataTransfer.files);});
+}
+document.addEventListener('paste',e=>{if(view!=='new')return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs);}});
+$('addBlank').addEventListener('click',()=>addDraft(null).el.querySelector('[data-k=amId]').focus());
+function setPayAll(f){if(!f)return;payAll=f;$('payAllPrev').textContent='Attached: '+f.name+' (used for every payment without its own payout screenshot)';}
+$('payFile').addEventListener('change',e=>setPayAll(e.target.files[0]));
+
+/* approvers */
+function renderApPick(){
+  const pool=cfg.pool.filter(id=>cfg.selfTest||id!==me);
+  const ids=[...new Set([...(cfg.selfTest&&me?[me]:[]),...pool,...pickAp])];
+  $('apPick').innerHTML=ids.length?ids.map(id=>`<button type="button" data-ap="${esc(id)}" aria-pressed="${pickAp.includes(id)}">${esc(who(id))}</button>`).join(''):'<span class="small mute">No approvers picked yet.</span>';
+  $('apSearchBox').hidden=pool.length>0;
+}
+$('apPick').addEventListener('click',e=>{const b=e.target.closest('[data-ap]');if(!b)return;const id=b.dataset.ap;pickAp=pickAp.includes(id)?pickAp.filter(x=>x!==id):[...pickAp,id];renderApPick();});
+function peopleSearch(input,out,skip){
+  const t=input.value.trim().toLowerCase();
+  const hits=Object.values(DIR).filter(h=>(cfg.selfTest||h.id!==me)&&!skip().includes(h.id)&&(!t||(h.name+' '+h.email).toLowerCase().includes(t)));
+  out.innerHTML=hits.slice(0,6).map(h=>`<button type="button" class="row" style="grid-template-columns:1fr auto;padding:10px 14px" data-pick="${esc(h.id)}"><span>${esc(h.name)} <span class="mute small">${esc(h.email)}</span></span><span class="mute small">Add</span></button>`).join('')||'<div class="small mute">No one found.</div>';
+}
+let sT=null;
+$('apQ').addEventListener('focus',()=>peopleSearch($('apQ'),$('apQHits'),()=>pickAp));
+$('apQ').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(()=>peopleSearch($('apQ'),$('apQHits'),()=>pickAp),200);});
+$('apQHits').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){pickAp.push(b.dataset.pick);$('apQ').value='';$('apQHits').innerHTML='';renderApPick();}});
+
+/* submit */
+$('submit').addEventListener('click',()=>{
+  const m=$('subMsg');m.className='small warn';
+  const acct=$('acct').value;
+  const live=drafts.filter(d=>d.amFile||Object.entries(d.f).some(([k,v])=>k!=='ccy'&&v));
+  if(!live.length){m.textContent='Add at least one payment.';return;}
+  if(!$('nBiz').value){m.textContent='Choose the business (step 1).';return;}
+  if(!ncat){m.textContent='Choose the category (step 1).';return;}
+  if(!acct||acct==='__new'){m.textContent='Pick the payment account (step 3).';return;}
+  if(!pickAp.length){m.textContent='Pick at least one approver (step 5).';return;}
+  for(const [i,d] of live.entries()){
+    if(!d.f.payee||!(Number(d.f.amount)>0)||!d.f.ccy){m.textContent=`Payment ${i+1}: beneficiary, currency and amount are needed.`;d.el.scrollIntoView({block:'center'});return;}
+    const k=amKey(d.f.amId);if(k&&(reqs.some(r=>amKey(r.amId)===k&&r.status!=='cancelled')||live.some(x=>x!==d&&amKey(x.f.amId)===k))){m.textContent=`Payment ${i+1}: this ApprovalMax request is already submitted.`;return;}
+  }
+  const batch=live.length>1?newId():'',ids=[];
+  const payAllId=payAll?putAsset(payAll,payAll._url):'';
+  for(const d of live){
+    const amShot=d.amFile?putAsset(d.amFile,d.amUrl):'';
+    const payShot=d.payFile?putAsset(d.payFile,d.payUrl||undefined):payAllId;
+    const id=newId();
+    reqs.unshift({id,business:$('nBiz').value,category:ncat,ptype,account:acct,network:$('net').value,amId:(d.f.amId||'').trim(),amShot,payShot,payee:d.f.payee.trim(),entity:d.f.entity||'',
+      ccy:d.f.ccy,amount:Number(d.f.amount),invoice:d.f.invoice||'',due:d.f.due||'',cfc:d.f.cfc||'',desc:(d.f.desc||'').trim(),approvers:[...pickAp],batch,by:me,at:Date.now(),status:'open',round:0,log:[{t:'Submitted',by:me,at:Date.now()}]});
+    ids.push(id);d.tok=-1;d.el.remove();
+  }
+  drafts=drafts.filter(d=>!live.includes(d));payAll=null;$('payAllPrev').textContent='';
+  notify(pickAp,ids.length>1?`${ids.length} payments awaiting your approval`:`Payment awaiting your approval: ${reqs.find(r=>r.id===ids[0]).payee}`,`Submitted by ${pn(me)}.`);
+  m.className='small';m.textContent=`Submitted ${ids.length} payment${ids.length>1?'s':''}. Your approvers can see ${ids.length>1?'them':'it'} now. Switch user to approve.`;
+  autoSync(ids);render();
+});
+
+/* ---------- settings ---------- */
+let draftPool=[];
+function renderPool(){
+  $('poolList').innerHTML=draftPool.length?draftPool.map(id=>`<div class="row" style="grid-template-columns:1fr auto;cursor:default"><span>${esc(who(id))}</span><button data-rm="${esc(id)}">Remove</button></div>`).join(''):'<div class="empty" style="padding:16px">No list: requesters can pick anyone in the organisation.</div>';
+}
+function renderAccts(){
+  $('acctList').innerHTML=accountsFor('').map(n=>{const x=extraAccts.find(a=>a.name===n);return `<div class="row" style="grid-template-columns:1fr auto;cursor:default;padding:8px 14px"><span>${esc(n)} <span class="mute small">${esc(x?.ptype||BASE_ACCTS.find(b=>b[0]===n)?.[1]||'')}${x?' · added by '+esc(nm(x.by)):''}</span></span>${x?`<button class="mini" data-delacct="${esc(x.id)}">Remove</button>`:'<span class="small mute">built in</span>'}</div>`}).join('');
+}
+function fillSettings(){
+  draftPool=[...cfg.pool];renderPool();renderAccts();
+  $('sSelf').checked=!!cfg.selfTest;$('sSheet').value=cfg.sheetId;$('sTab').value=cfg.tab;$('sAuto').value=cfg.auto?'1':'0';
+  for(const [id,k] of [['sBiz','businesses'],['sCat','cats'],['sEnt','entities'],['sNet','networks'],['sCcy','ccys'],['sCfc','cfcs']])$(id).value=cfg[k].join('\n');
+}
+$('poolList').addEventListener('click',e=>{const id=e.target.dataset.rm;if(id){draftPool=draftPool.filter(x=>x!==id);renderPool();}});
+$('acctList').addEventListener('click',e=>{const id=e.target.dataset.delacct;if(!id)return;extraAccts=extraAccts.filter(a=>a.id!==id);renderAccts();});
+$('poolQ').addEventListener('focus',()=>peopleSearch($('poolQ'),$('poolHits'),()=>draftPool));
+$('poolQ').addEventListener('input',()=>{clearTimeout(sT);sT=setTimeout(()=>peopleSearch($('poolQ'),$('poolHits'),()=>draftPool),200);});
+$('poolHits').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){draftPool.push(b.dataset.pick);$('poolQ').value='';$('poolHits').innerHTML='';renderPool();}});
+$('sSelf').addEventListener('change',()=>{cfg.selfTest=$('sSelf').checked;$('sMsg').textContent=cfg.selfTest?'Test mode on: self-approval is allowed.':'Test mode off: self-approval is blocked.';render();});
+const lines=id=>[...new Set($(id).value.split('\n').map(s=>s.trim()).filter(Boolean))];
+$('sSave').addEventListener('click',()=>{
+  const n={pool:draftPool,selfTest:$('sSelf').checked,sheetId:$('sSheet').value.trim(),tab:$('sTab').value.trim()||DEF().tab,auto:$('sAuto').value==='1',
+    businesses:lines('sBiz'),cats:lines('sCat'),entities:lines('sEnt'),networks:lines('sNet'),ccys:lines('sCcy'),cfcs:lines('sCfc')};
+  if(!n.businesses.length||!n.cats.length||!n.entities.length||!n.ccys.length||!n.cfcs.length){$('sMsg').textContent='Every list needs at least one line.';return;}
+  cfg=n;$('sMsg').textContent='Saved (in memory only).';render();
+});
+
+/* ---------- demo bar ---------- */
+function applyUser(id){
+  me=id;canEdit=DIR[id].role==='Admin';
+  $('swUser').value=id;
+  $('me').textContent=`Viewing as ${DIR[id].name} · ${DIR[id].email} · ${DIR[id].role}`;
+  $('tabSet').hidden=!canEdit;
+  open=null;cancelling=editing=false;dMsgText='';$('drawer').hidden=true;
+  if(!cfg.selfTest)pickAp=pickAp.filter(a=>a!==me);
+  if(view==='settings'&&!canEdit)view='mine';
+  show(view);
+}
+$('swUser').innerHTML=Object.values(DIR).map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.role)})</option>`).join('');
+$('swUser').addEventListener('change',()=>{applyUser($('swUser').value);});
+function toggleNotif(on){$('notif').hidden=!on;$('notifBtn').setAttribute('aria-expanded',String(on));if(on)renderNotifs();}
+$('notifBtn').addEventListener('click',()=>toggleNotif($('notif').hidden));
+$('notifClose').addEventListener('click',()=>{toggleNotif(false);$('notifBtn').focus();});
+$('notifClear').addEventListener('click',()=>{notifs=[];updNotifBtn();renderNotifs();});
+function resetDemo(){
+  cfg=DEF();extraAccts=[];decs={};notifs=[];assets.clear();
+  for(const d of drafts){d.tok=-1;d.el.remove();}drafts=[];$('pays').innerHTML='';payAll=null;$('payAllPrev').textContent='';$('subMsg').textContent='';
+  pickAp=[];rb={biz:'',pt:'',cat:''};ptype='Fiat';ncat='';$('q').value='';$('fStatus').value='';$('syncAllMsg').textContent='';
+  seedData();updNotifBtn();renderNotifs();toggleNotif(false);
+  view='mine';applyUser(U2);
+}
+$('resetBtn').addEventListener('click',()=>{resetDemo();window.scrollTo(0,0);});
+
+seedData();updNotifBtn();renderNotifs();applyUser(U2);
+})();
+</script>
+</body>
+</html>

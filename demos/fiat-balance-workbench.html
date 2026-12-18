@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- SECURITY: this policy blocks ALL network access (no fetch, XHR, images, fonts, frames, forms, third-party scripts). Your files are read and processed inside this page only. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Fiat Balance Workbench — Demo</title>
+<style>
+
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1b2430; --muted:#5b6675; --line:#dfe3ea; --head:#1f3864; --headink:#ffffff;
+  --accent:#2e75b6; --ok-bg:#d9f2e1; --ok:#14683a; --warn-bg:#fff0c2; --warn:#8a5a00; --bad-bg:#fbd5d8; --bad:#a1141f;
+  --info-bg:#e3ebf7; --info:#1f3864; --zebra:#fafbfc;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161c; --card:#1b212b; --ink:#e7ebf1; --muted:#9aa6b6; --line:#2d3644; --head:#2a3d63; --headink:#fff;
+    --accent:#6aa9e6; --ok-bg:#16402a; --ok:#7fe0a5; --warn-bg:#4a3a0c; --warn:#ffd56b; --bad-bg:#4c1a20; --bad:#ff9aa3;
+    --info-bg:#22324d; --info:#a9c8f2; --zebra:#1f2631;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161c; --card:#1b212b; --ink:#e7ebf1; --muted:#9aa6b6; --line:#2d3644; --head:#2a3d63; --headink:#fff;
+  --accent:#6aa9e6; --ok-bg:#16402a; --ok:#7fe0a5; --warn-bg:#4a3a0c; --warn:#ffd56b; --bad-bg:#4c1a20; --bad:#ff9aa3;
+  --info-bg:#22324d; --info:#a9c8f2; --zebra:#1f2631;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--head);color:var(--headink);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header .sub{opacity:.85;font-size:12.5px}
+.lock{margin-left:auto;background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;font-size:12.5px;white-space:nowrap}
+.wrap{max-width:1500px;margin:0 auto;padding:16px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+h3{font-size:14px;margin:18px 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--accent);background:var(--info-bg)}
+#drop strong{font-size:15px}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=number],input[type=date],select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px;margin-top:14px}
+.f{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.f .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:var(--line)}
+.f.have .dot{background:#2fa86a}
+.f.need .dot{background:#d9534f}
+.f .t{font-weight:600}
+.f .n{font-size:12px;color:var(--muted);word-break:break-all}
+.tag{font-size:11px;border-radius:4px;padding:1px 6px;margin-left:6px;background:var(--info-bg);color:var(--info);font-weight:600}
+nav#tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+nav#tabs button{border-radius:999px;padding:6px 14px}
+nav#tabs button.on{background:var(--head);color:#fff;border-color:var(--head)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.metric .v{font-size:22px;font-weight:700}
+.metric .l{color:var(--muted);font-size:12.5px}
+.metric.ok{border-left:5px solid #2fa86a}.metric.warn{border-left:5px solid #e0a100}.metric.bad{border-left:5px solid #d9534f}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:640px;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th{background:var(--head);color:var(--headink);position:sticky;top:0;text-align:left;padding:7px 9px;font-weight:600;white-space:nowrap;z-index:1}
+td{padding:5px 9px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:var(--zebra)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.neg{color:var(--bad)}
+td.ts{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.w{min-width:260px}
+tr.tot td{font-weight:700;border-top:2px solid var(--line);background:var(--zebra)}
+.ids{max-height:150px;overflow:auto;min-width:310px;font-size:12px;line-height:1.5}
+.ids code{user-select:all;background:transparent;padding:0;font-size:11.5px}
+.ids .tag{margin:0 4px 0 0}
+td.w{white-space:pre-line}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-weight:650;font-size:11.5px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.info{background:var(--info-bg);color:var(--info)}
+.note{font-size:12.5px;color:var(--muted);margin:4px 0 14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hide{display:none}
+.banner{padding:10px 14px;border-radius:8px;margin:0 0 12px;border:1px solid var(--line)}
+.banner.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.banner.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.banner.info{background:var(--info-bg);color:var(--info);border-color:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+code{background:var(--info-bg);padding:1px 5px;border-radius:4px}
+details{margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+
+td input[type=text],td select{width:100%;min-width:110px;font-size:12px;padding:3px 5px}
+td.ed{background:var(--warn-bg)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+
+.demo-bar{background:#fef7e0;color:#8a5a00;font-size:13px;padding:8px 16px;text-align:center;border-bottom:1px solid var(--line)}
+.demo-bar a{color:inherit;font-weight:650;margin-left:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .demo-bar{background:#3a3217;color:#fdd663}}
+:root[data-theme="dark"] .demo-bar{background:#3a3217;color:#fdd663}
+button:focus-visible,#drop:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){header{padding:12px}.wrap{padding:12px 10px 50px}.lock{margin-left:0;white-space:normal}}
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<header>
+  <div>
+    <h1>Fiat Balance Workbench</h1>
+    <div class="sub">Local-currency account · balance roll-forward · master vs client funds · statement time (UTC+1)</div>
+  </div>
+  <div class="lock" title="A Content-Security-Policy in this file blocks every network request. Nothing you drop here is uploaded.">🔒 Runs only in this browser · no uploads · no network</div>
+  <button id="theme" title="Toggle light / dark">◐</button>
+</header>
+
+<div class="wrap">
+  <div class="banner info" id="hint"><b>What this demo shows:</b> a local-currency bank account rolled forward day by day (opening + movements by category − fees, levy and VAT = closing) and tied to the admin's client wallets. Press <b>Load sample data</b>: five generated files go through the same pipeline as dropped files, with a handful of deliberate breaks to find.</div>
+  <div class="card" id="loader">
+    <div id="drop" tabindex="0">
+      <strong>Drop the bank statement here</strong> <span class="muted">(or click to choose files)</span><br>
+      <span class="muted">Bank A transactions CSV · MerchantAccountBalanceHistory (client wallets) · NGN PayIn / PayOut / ConvertOrders (.csv or .xlsx) · overlapping rows are skipped</span><br>
+      <span class="muted small">Drag-and-drop works with your own files too. They are read in this page only.</span>
+      <input id="pick" type="file" multiple accept=".csv,.xlsx,.json" class="hide">
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="b-sample" style="font-weight:650;padding:8px 18px">▶ Load sample data</button>
+      <label>As-of date <input type="date" id="asof"></label>
+      <span class="muted small">blank = latest date in the data (affects ageing of open items)</span>
+      <span style="margin-left:auto" class="row">
+        <button id="b-export">⬇ Export state</button>
+        <button id="b-clear">Reset demo</button>
+      </span>
+    </div>
+    <div class="note" id="loadlog" style="white-space:pre-line"></div>
+    <div class="muted small" id="keepmsg"></div>
+  </div>
+
+  <div id="out" class="hide">
+    <nav id="tabs"></nav>
+    <div id="view"></div>
+  </div>
+</div>
+
+
+<script id="engine">
+/* ===== Fiat Recon engine — account registry + per-account adapters. Only the Bank A adapter is live (v0.1). ===== */
+var FX = {
+  VERSION: '0.1',
+
+  // One row per account. Adding an account = one row here + (if its statement format is new) one adapter.
+  REGISTRY: [
+    { id: 'banka',  name: 'Bank A',     ccy: 'NGN',     entity: 'Example Entity Ltd', source: 'Transactions CSV (with Available Balance)', adapter: 'banka',  status: 'Live' },
+    { id: 'provb',  name: 'Provider B', ccy: 'NGN/KES/ZAR/GHS/USD', entity: 'Example Entity Ltd', source: 'Statement CSV per currency (Ledger Before / After)', adapter: 'provb', status: 'Planned: see the Settlement Reconciliation demo' },
+    { id: 'provc',  name: 'Provider C', ccy: 'BRL',     entity: 'Example Entity Ltd', source: 'Ticket export (+ balance snapshot)', adapter: 'provc', status: 'Planned' },
+    { id: 'provd',  name: 'Provider D', ccy: 'MXN',     entity: 'Example Entity Ltd', source: 'Ledger / orders export', adapter: 'provd', status: 'Planned' }
+  ],
+
+  // [key, default, note]
+  PARAMS: [
+    ['OPENING_BALANCE', 0, 'Balance before the first loaded row. Used only when the statement has no "OPENING BALANCE" line.'],
+    ['EMTL_FEE', 50, 'Electronic money transfer levy debited on transfers (reads the EMTL column; this is the fallback).'],
+    ['VAT_RATE', 0.075, 'VAT charged on Bank A fees. Not shown in the statement: it is deducted on top of the Settled Amount.'],
+    ['VAT_START', '2026-12-14 10:40:00', 'VAT on fees applies to rows at or after this time (statement time). In the sample it starts mid-window on 14 Dec 2026, so you can see the roll-forward absorb the change.'],
+    ['LAG_HOURS', 6, 'An admin pay-in booked more than this many hours after (or before) the Bank A credit is shown as a timing difference.'],
+    ['HELD_MAX_HOURS', 24, 'A held credit still unreleased after this many hours becomes an open item.'],
+    ['REFUND_MAX_HOURS', 24, 'A failed transfer still unrefunded after this many hours becomes an open item.'],
+    ['PAIR_SECONDS', 15, 'Max seconds between a wallet → client-VA transfer and its VA credit to pair them as an internal movement.'],
+    ['TOL', 0.01, 'Tolerance for balance differences.'],
+    ['STATEMENT_UTC_OFFSET', 1, 'Hours the Bank A statement time is ahead of UTC. 1 = WAT: a credit shows 10:41:26 on the statement and 09:41:28 in the admin export (UTC). Used to line up admin data (UTC) with the statement.'],
+    ['HOUSE_WALLETS', 'OTC_Revenue,Test Account', 'Admin wallets (by merchant name, comma-separated) that are our own money or test, not client funds. Everything else on the Bank A channel counts as client funds.'],
+    ['UNRELIABLE_TYPES', 'saving_withdrawal', 'Transaction types whose statement balance is stale (comma-separated). The row is still counted; its balance is not used as a check.']
+  ],
+
+  // [id, where to look, regex (case-insensitive), direction, category, side]
+  RULES: [
+    ['PARTNER1','cp',   'PARTNER ONE LTD',        'in',  'Settlement partner pay-in',          'partner', ''],
+    ['OWNIN',   'cp',   'EXAMPLE ENTITY LTD',     'in',  'Own-account transfer in',            'house',   ''],
+    ['PROVBIN', 'cp',   'PROVIDER B TECHNOLOGIES','in',  'Client pay-in (VA, via Provider B)', 'client',  ''],
+    ['TREAS',   'cp',   'TREASURY ACCT TWO',      'out', 'Own-account transfer out',           'house',   ''],
+    ['PARTNER1O','cp',  'PARTNER ONE LTD',        'out', 'Settlement partner payout',          'partner', ''],
+    ['PAYEEA',  'cp',   'PAYEE ALPHA',            'out', 'Client payout (client VA)',          'client',  'Merchant 2'],
+    ['PAYEEB',  'cp',   'PAYEE BRAVO FC',         'out', 'Client payout (client bank account)','client',  'Merchant 2'],
+    ['BANKC',   'bank', 'BANK C MFB',             'out', 'Client payout (client bank account)','client',  'Merchant 3'],
+    ['BENEF',   'cp',   '^BENEF ',                'out', 'Client payout (client bank account)','client',  ''],
+    ['TEST',    'cp',   'TEST-ACCT|QA TEST|OTC DEALER', 'any', 'Test / internal',             'house',   '']
+  ],
+
+  CATS: ['Client pay-in (VA)', 'Client pay-in (VA, via Provider B)', 'Settlement partner pay-in', 'Own-account transfer in', 'Savings withdrawal',
+    'Client payout (client VA)', 'Client payout (client bank account)', 'Settlement partner payout', 'Own-account transfer out', 'Internal VA funding', 'Savings deposit',
+    'Failed transfer (debit)', 'Refund of failed transfer', 'Test / internal', 'Pay-in – unclassified', 'Payout – unclassified'],
+
+  // cat → roll-forward column
+  COLMAP: {
+    'Client pay-in (VA)': 'Client pay-ins', 'Client pay-in (VA, via Provider B)': 'Client pay-ins', 'Settlement partner pay-in': 'Partner pay-ins',
+    'Own-account transfer in': 'Own-account in', 'Savings withdrawal': 'Savings (net)', 'Savings deposit': 'Savings (net)',
+    'Client payout (client VA)': 'Client payouts', 'Client payout (client bank account)': 'Client payouts', 'Settlement partner payout': 'Partner payouts', 'Own-account transfer out': 'Own-account out',
+    'Internal VA funding': 'Internal VA funding (net)', 'Failed transfer (debit)': 'Failed transfers (net)', 'Refund of failed transfer': 'Failed transfers (net)',
+    'Test / internal': 'Test / internal', 'Pay-in – unclassified': 'Other / unclassified', 'Payout – unclassified': 'Other / unclassified'
+  },
+  ROLL_COLS: ['Client pay-ins', 'Partner pay-ins', 'Own-account in', 'Savings (net)', 'Client payouts', 'Partner payouts', 'Own-account out',
+    'Internal VA funding (net)', 'Failed transfers (net)', 'Test / internal', 'Other / unclassified', 'Fees', 'EMTL', 'VAT']
+};
+
+/* ---------- small helpers ---------- */
+function fxNum_(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return isNaN(v) ? null : v;
+  var s = String(v).replace(/,/g, '').trim();
+  if (s === '' || s === '-') return null;
+  var n = Number(s); return isNaN(n) ? null : n;
+}
+function fxR2_(n) { return Math.round((n || 0) * 100 + (n >= 0 ? 1e-9 : -1e-9)) / 100; }
+function fxStr_(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+var FX_MON = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+// '03-Nov-2026 03:59:35PM' -> '2026-11-03 15:59:35' (statement time, not converted)
+function fxTs_(s) {
+  s = fxStr_(s);
+  var m = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})\s*([AP]M)?$/i);
+  if (m) {
+    var h = +m[4]; if (m[7]) { var pm = /p/i.test(m[7]); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; }
+    return m[3] + '-' + FX_MON[m[2][0].toUpperCase() + m[2].slice(1).toLowerCase()] + '-' + ('0' + m[1]).slice(-2) + ' ' + ('0' + h).slice(-2) + ':' + m[5] + ':' + m[6];
+  }
+  m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  return m ? m[1] + ' ' + m[2] : '';
+}
+function fxMs_(ts) { var m = ts.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; }
+function fxHeaderIndex_(header) {
+  var idx = {};
+  header.forEach(function (h, i) { h = fxStr_(h).replace(/^﻿/, ''); if (idx[h] === undefined) idx[h] = i; });
+  return idx;
+}
+function fxCfg_(kv) {
+  var c = {};
+  FX.PARAMS.forEach(function (p) { var v = kv && kv[p[0]] !== undefined && kv[p[0]] !== '' ? kv[p[0]] : p[1]; c[p[0]] = typeof p[1] === 'number' ? Number(v) : String(v); });
+  c.houseWallets = String(c.HOUSE_WALLETS).split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(Boolean);
+  c.unreliable = String(c.UNRELIABLE_TYPES).split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+  return c;
+}
+
+/* ---------- Bank A adapter: parse ---------- */
+function fxIsBankA_(vals) {
+  if (!vals || !vals.length) return false;
+  var h = vals[0].map(function (x) { return fxStr_(x).replace(/^﻿/, ''); });
+  return h.indexOf('Available Balance') >= 0 && h.indexOf('Transaction Type') >= 0 && h.indexOf('Balance Note') >= 0;
+}
+// returns { rows, opening, closing, from, to }
+function fxParseBankA_(vals, source) {
+  var ix = fxHeaderIndex_(vals[0]), g = function (r, h) { return ix[h] === undefined ? '' : r[ix[h]]; };
+  var rows = [], opening = null, closing = null, seq = 0;
+  vals.slice(1).forEach(function (r) {
+    var note = fxStr_(g(r, 'Balance Note')), type = fxStr_(g(r, 'Transaction Type'));
+    if (note === 'OPENING BALANCE') { opening = fxNum_(g(r, 'Available Balance')); return; }
+    if (note === 'CLOSING BALANCE') { closing = fxNum_(g(r, 'Available Balance')); return; }
+    if (!type) return;
+    var ts = fxTs_(g(r, 'Date')); if (!ts) return;
+    var narr = fxStr_(g(r, 'Narration')), recv = fxStr_(g(r, 'Receiver'));
+    var dest = (narr.match(/ To (.+)$/) || [])[1] || recv;
+    rows.push({
+      ts: ts, type: type, status: fxStr_(g(r, 'Status')).toUpperCase(), note: note, ref: fxStr_(g(r, 'Reference')),
+      amt: fxNum_(g(r, 'Amount')) || 0, fee: fxNum_(g(r, 'Fee')) || 0, emtl: fxNum_(g(r, 'EMTL')), settled: fxNum_(g(r, 'Settled Amount')),
+      bal: fxNum_(g(r, 'Available Balance')), eff: fxNum_(g(r, 'Effective Balance')),
+      sender: fxStr_(g(r, 'Sender')) || fxStr_(g(r, 'KTA Sender Name')), dest: fxStr_(dest), bank: fxStr_(g(r, 'Bank Name')),
+      va: fxStr_(g(r, 'Virtual Account Name')), vaRef: fxStr_(g(r, 'Account Reference')), merchRef: fxStr_(g(r, 'Merchant Tx Ref')) || fxStr_(g(r, 'Merchant Reference')),
+      session: fxStr_(g(r, 'Session ID')), narr: narr, src: source, seq: seq++
+    });
+  });
+  var lo = rows.length ? rows[0].ts : '', hi = lo;
+  rows.forEach(function (x) { if (x.ts < lo) lo = x.ts; if (x.ts > hi) hi = x.ts; });
+  return { rows: rows, opening: opening, closing: closing, from: lo, to: hi };
+}
+function fxRowKey_(r) { return [r.ref, r.ts, r.status, r.amt, r.type, r.note.slice(0, 12)].join('|'); }
+
+/* ---------- classification ---------- */
+function fxCompileRules_(rules) {
+  return rules.map(function (r) { var re = null; try { re = new RegExp(r[2], 'i'); } catch (e) {} return { id: r[0], where: r[1], re: re, dir: r[3], cat: r[4], side: r[5], client: r[6] || '' }; }).filter(function (x) { return x.re; });
+}
+function fxIsCredit_(r) { return r.type === 'vact_transfer' || r.type === 'wallet_topup'; }
+
+/* ---------- build: effects, pairing, checks, tables ---------- */
+function fxBuild_(S, kv, rules, asOf) {
+  var C = fxCfg_(kv), R = fxCompileRules_(rules || FX.RULES);
+  var vatStartMs = fxMs_(C.VAT_START.length === 10 ? C.VAT_START + ' 00:00:00' : C.VAT_START);
+  // work on copies: stored rows must stay as parsed so a rebuild always starts clean
+  var rows = (S.banka.rows || []).map(function (r) { return Object.assign({}, r); }).sort(function (a, b) { return a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : (a.seq - b.seq); });
+  var anchor = S.banka.opening !== null && S.banka.opening !== undefined ? S.banka.opening : C.OPENING_BALANCE;
+  var admin = S.admin || { payouts: {}, payins: {} };
+
+  // 1) per-row effect and components
+  rows.forEach(function (r, i) {
+    r.i = i; r.flags = []; r.ms = fxMs_(r.ts); r.date = r.ts.slice(0, 10);
+    var heldFrom = (r.note.match(/held credit from (\d{1,2}-[A-Za-z]{3}-\d{4} \d{1,2}:\d{2}:\d{2}[AP]M)/) || [])[1];
+    var vatTs = heldFrom ? fxMs_(fxTs_(heldFrom)) : r.ms;
+    r.vat = r.fee > 0 && vatTs >= vatStartMs ? fxR2_(r.fee * C.VAT_RATE) : 0;
+    r.held = /^HELD/.test(r.note); r.released = /^RELEASED/.test(r.note);
+    r.principal = 0; r.feeC = 0; r.emtlC = 0; r.vatC = 0; r.effect = 0; r.cat = ''; r.side = ''; r.client = ''; r.rule = '';
+    var emtl = r.emtl === null || r.emtl === undefined ? 0 : r.emtl;
+    if (fxIsCredit_(r)) {
+      if (r.held) { r.effect = 0; r.cat = '(held)'; }
+      else {
+        r.principal = r.amt; r.feeC = -r.fee; r.vatC = -r.vat;
+        r.effect = fxR2_(r.amt - r.fee - r.vat);
+        if (r.settled !== null && r.settled > 0 && Math.abs(r.settled - (r.amt - r.fee)) > C.TOL) r.flags.push('Settled ≠ Amount − Fee');
+      }
+    } else if (r.type === 'transfer') {
+      if (r.status === 'REFUND') { r.principal = r.amt; r.effect = r.amt; }
+      else {
+        r.principal = -r.amt; r.feeC = -r.fee; r.emtlC = -emtl; r.vatC = -r.vat;
+        r.effect = fxR2_(-(r.amt + r.fee + emtl + r.vat));
+      }
+    } else if (r.type === 'saving_deposit') { r.principal = -r.amt; r.effect = -r.amt; }
+    else if (r.type === 'saving_withdrawal') { r.principal = r.amt; r.effect = r.amt; }
+    else { r.flags.push('Unknown transaction type: ' + r.type); }
+  });
+
+  // 2) classify
+  function ruleFor(r, dir) {
+    var party = dir === 'out' ? r.dest : r.sender;
+    for (var k = 0; k < R.length; k++) { var x = R[k]; if (x.dir !== 'any' && x.dir !== dir) continue; var text = x.where === 'bank' ? r.bank : x.where === 'va' ? r.va : party; if (x.re.test(text || '')) return x; }
+    return null;
+  }
+  rows.forEach(function (r) {
+    if (r.cat === '(held)') { r.side = 'partner'; return; }
+    if (r.type === 'saving_deposit') { r.cat = 'Savings deposit'; r.side = 'house'; return; }
+    if (r.type === 'saving_withdrawal') { r.cat = 'Savings withdrawal'; r.side = 'house'; return; }
+    if (r.type === 'transfer') {
+      if (r.status === 'REFUND') { r.cat = 'Refund of failed transfer'; r.side = 'house'; return; }
+      if (r.status === 'FAILED') { r.cat = 'Failed transfer (debit)'; r.side = 'house'; return; }
+      var x = ruleFor(r, 'out');
+      if (x) { r.cat = x.cat; r.side = x.side; r.rule = x.id; r.ruleClient = x.client; } else { r.cat = 'Payout – unclassified'; r.side = ''; r.flags.push('Unclassified payout counterparty'); }
+      r.client = r.ruleClient ? r.ruleClient : (r.cat === 'Settlement partner payout' ? r.dest + ' (partner)' : r.dest);
+    } else if (fxIsCredit_(r)) {
+      var y = ruleFor(r, 'in');
+      if (y) { r.cat = y.cat; r.side = y.side; r.rule = y.id; r.ruleClient = y.client; }
+      else if (r.type === 'vact_transfer') { r.cat = 'Client pay-in (VA)'; r.side = 'client'; }
+      else { r.cat = 'Pay-in – unclassified'; r.side = ''; r.flags.push('Unclassified pay-in sender'); }
+      r.client = r.ruleClient ? r.ruleClient : (r.va ? r.va.replace(/^CLIENT\//i, '') : (r.cat === 'Settlement partner pay-in' ? r.sender + ' (partner)' : r.sender));
+    }
+  });
+
+  // 3) pair wallet -> client VA funding (nets to zero): transfer to a CLIENT-prefixed Bank Ank name with a VA credit from our own account at the same amount
+  var credits = rows.filter(function (r) { return r.type === 'vact_transfer' && r.cat === 'Own-account transfer in' && !r.held; });
+  rows.forEach(function (r) {
+    if (r.type !== 'transfer' || r.status !== 'SUCCESS' || !/^CLIENT/i.test(r.dest) || !/BANKAHUB/i.test(r.bank || '')) return;
+    var m = credits.filter(function (c) { return !c.pairId && Math.abs(c.amt - r.amt) <= C.TOL && Math.abs(c.ms - r.ms) <= C.PAIR_SECONDS * 1000; })[0];
+    if (m) { m.pairId = r.i; r.pairId = m.i; r.cat = m.cat = 'Internal VA funding'; r.side = m.side = 'house'; r.client = m.client = r.dest.replace(/^CLIENT\/?/i, ''); r.flags = r.flags.filter(function (f) { return !/Unclassified/.test(f); }); }
+    else if (/^CLIENT/i.test(r.dest)) r.flags.push('Transfer to a client VA with no matching VA credit');
+  });
+
+  // 4) failed transfer ↔ refund (same Reference)
+  var byRef = {};
+  rows.forEach(function (r) { if (r.type === 'transfer' && (r.status === 'FAILED' || r.status === 'REFUND') && r.ref) { (byRef[r.ref] = byRef[r.ref] || { f: [], r: [] })[r.status === 'FAILED' ? 'f' : 'r'].push(r); } });
+  Object.keys(byRef).forEach(function (k) { var g = byRef[k]; g.f.forEach(function (f, j) { f.refundRow = g.r[j] || null; if (g.r[j]) g.r[j].failedRow = f; }); });
+
+  // 5) held ↔ released (by the original held timestamp quoted in the release note)
+  var heldRows = rows.filter(function (r) { return r.held; });
+  rows.forEach(function (r) {
+    if (!r.released) return;
+    var m = r.note.match(/held credit from (\d{1,2}-[A-Za-z]{3}-\d{4} \d{1,2}:\d{2}:\d{2}[AP]M)/); if (!m) return;
+    var ts = fxTs_(m[1]), h = heldRows.filter(function (x) { return x.ts === ts && !x.releasedBy && Math.abs(x.amt - r.amt) <= C.TOL; })[0];
+    if (h) { h.releasedBy = r; r.heldRow = h; }
+  });
+
+  // 6) balance check (non-cascading): every row's statement balance vs previous trusted balance + effect
+  var prevBal = anchor, breaks = 0;
+  rows.forEach(function (r) {
+    var unreliable = C.unreliable.indexOf(r.type) >= 0 || r.bal === null;
+    r.expBal = fxR2_(prevBal + r.effect);
+    if (unreliable) { r.balUsed = r.expBal; r.gap = 0; r.unverified = true; }
+    else { r.balUsed = r.bal; r.gap = fxR2_(r.bal - r.expBal); if (Math.abs(r.gap) > C.TOL) { r.flags.push('Balance break ' + r.gap); breaks++; } }
+    prevBal = r.balUsed;
+  });
+
+  // 7) held / savings running positions per row
+  var held = 0, sav = 0;
+  rows.forEach(function (r) {
+    if (r.held) held = fxR2_(held + (r.amt - r.fee));
+    if (r.released) held = fxR2_(held - (r.heldRow ? (r.heldRow.amt - r.heldRow.fee) : (r.settled || 0)));
+    if (r.type === 'saving_deposit') sav = fxR2_(sav + r.amt);
+    if (r.type === 'saving_withdrawal') sav = fxR2_(sav - r.amt);
+    r.heldPos = held; r.savPos = sav;
+  });
+
+  // 8) admin (PayOut / PayIn) matching, when loaded
+  var adminOn = Object.keys(admin.payouts).length + Object.keys(admin.payins).length > 0;
+  rows.forEach(function (r) {
+    if (!adminOn) return;
+    if (r.type === 'transfer' && r.status === 'SUCCESS' && /^VA\d{10,}/.test(r.merchRef)) {
+      var o = admin.payouts[r.merchRef];
+      if (!o) { r.admin = 'Not in PayOut'; r.flags.push('Payout not in admin'); }
+      else { r.client = o.merchant || r.client; r.admin = Math.abs(o.amount - r.amt) <= C.TOL ? (o.status === 'SUCCESS' ? 'Matched' : 'Admin status ' + o.status) : 'Amount differs (admin ' + o.amount + ')'; if (r.admin !== 'Matched') r.flags.push('Admin payout: ' + r.admin); }
+    }
+    if (fxIsCredit_(r) && !r.held) {
+      var k = [r.session, r.ref, r.merchRef].filter(Boolean).filter(function (x) { return admin.payins[x]; })[0];
+      if (k) { var p = admin.payins[k]; r.client = p.merchant || r.client; r.admin = Math.abs(p.amount - r.amt) <= C.TOL || Math.abs(p.amount - (r.amt - r.fee)) <= C.TOL ? 'Matched' : 'Amount differs (admin ' + p.amount + ')'; }
+    }
+  });
+
+  // 9) asOf cut
+  var lastDate = rows.length ? rows[rows.length - 1].date : '';
+  asOf = asOf || lastDate;
+  var nowMs = fxMs_((asOf || lastDate) + ' 23:59:59');
+
+  // 10) daily roll-forward
+  var days = {}, order = [];
+  rows.forEach(function (r) { if (!days[r.date]) { days[r.date] = { date: r.date, rows: [], cols: {} }; order.push(r.date); } days[r.date].rows.push(r); });
+  var roll = [], opening = anchor;
+  order.sort().forEach(function (dt) {
+    var d = days[dt], cols = {}; FX.ROLL_COLS.forEach(function (c) { cols[c] = 0; });
+    d.rows.forEach(function (r) {
+      var col = FX.COLMAP[r.cat]; if (col && r.principal) cols[col] = fxR2_(cols[col] + r.principal);
+      cols.Fees = fxR2_(cols.Fees + r.feeC); cols.EMTL = fxR2_(cols.EMTL + r.emtlC); cols.VAT = fxR2_(cols.VAT + r.vatC);
+      if (!col && r.principal) cols['Other / unclassified'] = fxR2_(cols['Other / unclassified'] + r.principal);
+    });
+    // fees on failed transfers are reversed by the refund: fold the failed debit entirely into "Failed transfers (net)"
+    d.rows.forEach(function (r) { if (r.cat === 'Failed transfer (debit)') { var emt = r.emtl || 0; cols.Fees = fxR2_(cols.Fees + r.fee); cols.EMTL = fxR2_(cols.EMTL + emt); cols.VAT = fxR2_(cols.VAT + r.vat); cols['Failed transfers (net)'] = fxR2_(cols['Failed transfers (net)'] - r.fee - emt - r.vat); } });
+    var move = d.rows.reduce(function (s, r) { return s + r.effect; }, 0);
+    var last = d.rows[d.rows.length - 1], closeStmt = last.balUsed, exp = fxR2_(opening + move);
+    var lastR = d.rows[d.rows.length - 1];
+    roll.push({ date: dt, opening: fxR2_(opening), cols: cols, expected: exp, stmt: closeStmt, diff: fxR2_(exp - closeStmt), held: lastR.heldPos, savings: lastR.savPos, total: fxR2_(closeStmt + lastR.heldPos + lastR.savPos), n: d.rows.length,
+      breaks: d.rows.filter(function (r) { return r.gap && Math.abs(r.gap) > C.TOL; }).length });
+    opening = closeStmt;
+  });
+
+  // 11) open items
+  var open = [];
+  function add(type, r, detail, amount, sev) { open.push({ key: type + '|' + (r.ref || r.i) + '|' + r.ts, type: type, date: r.date, amount: amount, ref: r.ref || '', party: r.dest || r.sender || '', detail: detail, sev: sev || 'Check', ageH: Math.max(0, Math.round((nowMs - r.ms) / 36e5)) }); }
+  rows.forEach(function (r) {
+    if (r.date > asOf) return;
+    if (r.gap && Math.abs(r.gap) > C.TOL) add('Balance break', r, 'Statement balance differs from the rules by ' + r.gap + ' on a ' + r.type + ' row (charge or movement not explained).', r.gap, 'Break');
+    if (r.status === 'FAILED' && r.type === 'transfer' && !r.refundRow) { var age = (nowMs - r.ms) / 36e5; if (age > C.REFUND_MAX_HOURS) add('Failed transfer not refunded', r, 'Debited ' + fxR2_(r.amt + r.fee + (r.emtl || 0) + r.vat) + ' to ' + r.dest + ', no refund after ' + Math.round(age) + 'h.', -r.amt, 'Break'); }
+    if (r.held && !r.releasedBy) { var ah = (nowMs - r.ms) / 36e5; if (ah > C.HELD_MAX_HOURS) add('Held credit not released', r, 'Held for fraud check since ' + r.ts + ' from ' + r.sender + ' (' + Math.round(ah) + 'h).', r.amt, 'Break'); else add('Held credit in transit', r, 'Held for fraud check since ' + r.ts + ' from ' + r.sender + '.', r.amt, 'In transit'); }
+    r.flags.forEach(function (f) { if (/Unclassified|Unknown|no matching VA|Settled ≠|Admin payout|not in admin/i.test(f)) add(f.replace(/ .*(Fee|credit)$/, ''), r, f + ' — ' + (r.dest || r.sender) + ' · ' + r.type, r.principal, 'Check'); });
+    if (r.cat === 'Own-account transfer out' && r.status === 'SUCCESS') add('Own-account transfer — awaiting other side', r, 'Sent to ' + r.dest + '. Closes when the receiving account\'s statement is loaded.', r.principal, 'Info');
+  });
+  if (sav > 0) open.push({ key: 'Savings parked', type: 'Savings parked', date: asOf, amount: sav, ref: '', party: 'Bank A savings', detail: 'Not in the available balance. Included in Total funds.', sev: 'Info', ageH: 0 });
+  var seen = {}, notes = S.notes || {};
+  open = open.filter(function (o) { if (seen[o.key]) return false; seen[o.key] = 1; return true; }).map(function (o) { var n = notes[o.key] || {}; o.status = n.status || 'Open'; o.resNote = n.note || ''; return o; });
+
+  // 12) client / partner summary
+  var cl = {};
+  rows.forEach(function (r) {
+    if (r.held || r.cat === 'Internal VA funding' || /^Savings/.test(r.cat) || r.cat === 'Failed transfer (debit)' || r.cat === 'Refund of failed transfer') return;
+    var side = r.side || 'unclassified', k = side + '|' + (r.client || r.cat);
+    var e = cl[k] = cl[k] || { side: side, name: r.client || r.cat, cat: r.cat, inn: 0, out: 0, n: 0, fees: 0 };
+    if (r.principal > 0) e.inn += r.principal; else e.out += -r.principal;
+    e.fees += -(r.feeC + r.emtlC + r.vatC); e.n++;
+  });
+
+  var lastRow = rows[rows.length - 1];
+  var mvc = fxMasterVsClient_(S, C, rows, anchor);
+  var tie = fxTie_(S, C, rows);
+  tie.payouts.filter(function (x) { return x.result !== 'Matched'; }).forEach(function (x) { open.push({ key: 'Payout tie-out|' + x.date + '|' + x.client, type: 'Payout tie-out', date: x.date, amount: x.diff, ref: '', party: x.client, detail: x.note + ' (admin ' + x.admin + ', Bank A ' + x.banka + ')', sev: /^TEST ACCOUNT$/i.test(x.client) ? 'Info' : 'Break', ageH: 0, status: (notes['Payout tie-out|' + x.date + '|' + x.client] || {}).status || 'Open', resNote: (notes['Payout tie-out|' + x.date + '|' + x.client] || {}).note || '' }); });
+  tie.payins.filter(function (x) { return x.result !== 'Matched'; }).forEach(function (x) { var k = 'Pay-in tie-out|' + x.ref; open.push({ key: k, type: 'Pay-in tie-out', date: x.date, amount: x.banka - x.admin, ref: x.ref, party: x.client, detail: x.result + ' — ' + x.note, sev: /TEST/i.test(x.client) ? 'Info' : (/^Timing/.test(x.result) ? 'Check' : 'Break'), ageH: 0, status: (notes[k] || {}).status || 'Open', resNote: (notes[k] || {}).note || '' }); });
+  tie.orders.filter(function (x) { return !/^Matched|^Failed, nothing|^Processing/.test(x.result); }).forEach(function (x) { var k = 'Convert order|' + x.id; open.push({ key: k, type: 'Convert order tie-out', date: (x.ct || '').slice(0, 10), amount: x.amount, ref: x.id, party: x.merchant, detail: x.type + ' · ' + x.result + (x.note ? ' · ' + x.note : ''), sev: /^TEST ACCOUNT$/i.test(x.party) ? 'Info' : 'Check', ageH: 0, status: (notes[k] || {}).status || 'Open', resNote: (notes[k] || {}).note || '' }); });
+  return {
+    tie: tie, mvc: mvc,
+    asOf: asOf, rows: rows, roll: roll, open: open, clients: Object.keys(cl).map(function (k) { return cl[k]; }).sort(function (a, b) { return (a.side + a.name).localeCompare(b.side + b.name); }),
+    stats: { rows: rows.length, breaks: breaks, closing: lastRow ? lastRow.balUsed : anchor, held: lastRow ? lastRow.heldPos : 0, savings: lastRow ? lastRow.savPos : 0,
+      stmtClosing: S.banka.closing, from: rows.length ? rows[0].ts : '', to: lastRow ? lastRow.ts : '', openCount: open.filter(function (o) { return o.status === 'Open' && o.sev !== 'Info'; }).length,
+      unclassified: rows.filter(function (r) { return /unclassified/.test(r.cat); }).length, adminOn: adminOn || tie.on },
+    cfg: C
+  };
+}
+
+/* ---------- admin files (PayOut / PayIn) ---------- */
+function fxDetectAdmin_(vals) {
+  if (!vals || !vals.length) return '';
+  var h = vals[0].map(function (x) { return fxStr_(x).replace(/^﻿/, ''); });
+  if (h.indexOf('Order Id') < 0 || h.indexOf('Merchant Name') < 0 || h.indexOf('Channel') < 0) return '';
+  if (h.indexOf('External Order Id') >= 0 && h.indexOf('Payer account name') >= 0) return 'payinx';
+  if (h.indexOf('Recipient account name') >= 0 || h.indexOf('Payment method') >= 0) return 'payoutx';
+  return '';
+}
+// PayIn / PayOut: keep the NGN rows on the BANK_A channel as a list (time = UTC) and a lookup map by order id
+function fxParseAdmin_(vals, kind) {
+  var ix = fxHeaderIndex_(vals[0]), g = function (r, h) { return ix[h] === undefined ? '' : r[ix[h]]; }, out = {}, list = [];
+  vals.slice(1).forEach(function (r) {
+    if (fxStr_(g(r, 'Currency')) !== 'NGN') return;
+    if (fxStr_(g(r, 'Channel')).toUpperCase() !== 'BANK_A') return;
+    var ct = fxTs_(g(r, 'Create Time')), cp = fxTs_(g(r, 'Complete Time'));
+    var o = { id: fxStr_(g(r, 'Order Id')), ext: fxStr_(g(r, 'External Order Id')), merchant: fxStr_(g(r, 'Merchant Name')), sub: fxStr_(g(r, 'Sub Account')),
+      amount: fxNum_(g(r, 'Amount')) || 0, fee: fxNum_(g(r, 'Fee')) || 0, status: fxStr_(g(r, 'Order Status')).toUpperCase(), ct: ct, cp: cp || ct,
+      recipient: fxStr_(g(r, 'Recipient account name')), bank: fxStr_(g(r, 'Recipient bank name')), payer: fxStr_(g(r, 'Payer account name')), kind: kind };
+    if (!o.id) return;
+    out[o.id] = o; if (o.ext) out[o.ext] = o; list.push(o);
+  });
+  return { map: out, list: list, n: list.length };
+}
+// ConvertOrders: keep Bank A-related orders (NGN buys, sells paid out through BANK_A)
+function fxIsConvertOrders_(vals) {
+  if (!vals || !vals.length) return false;
+  var h = vals[0].map(function (x) { return fxStr_(x).replace(/^﻿/, ''); });
+  return h.indexOf('Order Id') >= 0 && h.indexOf('Transaction Type') >= 0 && h.indexOf('Amount From Currency') >= 0 && h.indexOf('Fiat Payout Channel') >= 0;
+}
+function fxParseConvertOrders_(vals) {
+  var ix = fxHeaderIndex_(vals[0]), g = function (r, h) { return ix[h] === undefined ? '' : r[ix[h]]; }, list = [];
+  vals.slice(1).forEach(function (r) {
+    var type = fxStr_(g(r, 'Transaction Type')).toUpperCase(), ch = fxStr_(g(r, 'Fiat Payout Channel')).toUpperCase(), fromC = fxStr_(g(r, 'Amount From Currency')), toC = fxStr_(g(r, 'Amount To Currency'));
+    var sellBankA = type === 'CONVERT_SELL' && ch === 'BANK_A', buyNgn = type === 'CONVERT_BUY' && fromC === 'NGN';
+    if (!sellBankA && !buyNgn) return;
+    list.push({ id: fxStr_(g(r, 'Order Id')), type: type, status: fxStr_(g(r, 'Order Status')).toUpperCase(), merchant: fxStr_(g(r, 'Merchant Name')), ct: fxTs_(g(r, 'Create Time')),
+      cp: fxTs_(g(r, 'Complete Time')), from: fxNum_(g(r, 'Amount From')) || 0, fromC: fromC, to: fxNum_(g(r, 'Amount To')) || 0, toC: toC,
+      payout: fxNum_(g(r, 'Actual Payout')) || (sellBankA ? fxNum_(g(r, 'Amount To')) || 0 : 0), benef: fxStr_(g(r, 'Beneficiary Name')), bank: fxStr_(g(r, 'Bank Name')) });
+  });
+  return list;
+}
+
+
+
+/* ---------- admin tie-out (PayIn / PayOut / Convert orders vs the Bank A statement) ---------- */
+function fxNorm_(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function fxUtcDay_(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function fxTie_(S, C, rows) {
+  var A = S.adminRows || { payouts: [], payins: [] }, orders = S.orders || [], off = C.STATEMENT_UTC_OFFSET * 36e5, tol = C.TOL;
+  var res = { on: A.payouts.length + A.payins.length + orders.length > 0, payins: [], pass: [], payouts: [], orders: [] };
+  if (!res.on) return res;
+  function nday(r) { return fxUtcDay_(r.ms - off); }
+
+  // (a) VA pay-ins with an external id: Bank A Reference = admin External Order Id (exact, order level)
+  var byRef = {}; rows.forEach(function (r) { if (r.ref) (byRef[r.ref] = byRef[r.ref] || []).push(r); });
+  var usedBankA = {};
+  A.payins.filter(function (p) { return p.ext && p.status === 'SUCCESS'; }).forEach(function (p) {
+    var cand = (byRef[p.ext] || []).filter(function (r) { return fxIsCredit_(r) && !r.held; });
+    if (!cand.length) cand = (byRef[p.ext] || []);
+    var r = cand[0], client = p.sub || p.merchant;
+    if (!r) { res.payins.push({ date: p.ct.slice(0, 10), client: client, id: p.id, ref: p.ext, admin: p.amount, banka: 0, result: 'In admin, not on Bank A', note: 'External id not found on the statement.' }); return; }
+    usedBankA[r.i] = 1;
+    var okAmt = Math.abs(p.amount - r.amt) <= tol, netOk = Math.abs(p.amount - (r.amt - r.fee)) <= tol;
+    var lagH = Math.round((fxMs_(p.ct) - (r.ms - off)) / 36e5), late = Math.abs(lagH) > C.LAG_HOURS;
+    res.payins.push({ date: p.ct.slice(0, 10), client: client, id: p.id, ref: p.ext, admin: p.amount, banka: r.amt, lagH: lagH, result: !(okAmt || netOk) ? 'Amount differs' : (late ? 'Timing: booked ' + Math.abs(lagH) + 'h ' + (lagH > 0 ? 'after' : 'before') + ' Bank A' : 'Matched'), note: (late ? 'Bank A credit ' + r.ts + ' (statement time), admin ' + p.ct + ' UTC. ' : '') + (okAmt ? '' : (netOk ? 'Admin books the amount net of Bank A fee.' : 'Admin ' + p.amount + ' vs Bank A ' + r.amt)) + (r.cat === 'Internal VA funding' ? ' · wallet → VA funding' : '') });
+  });
+  rows.forEach(function (r) {
+    if (!fxIsCredit_(r) || r.held || usedBankA[r.i] || !/VA/.test(r.type === 'vact_transfer' ? 'VA' : '')) return;
+    if (r.cat === 'Settlement partner pay-in' || r.cat === 'Own-account transfer in' || r.cat === 'Test / internal') return;
+    if (!/^(Client pay-in|Internal VA funding)/.test(r.cat)) return;
+    res.payins.push({ date: nday(r), client: r.client, id: '', ref: r.ref, admin: 0, banka: r.amt, result: 'On Bank A, not in admin', note: r.cat });
+  });
+
+  // (b) pass-through pay-ins (no external id): admin books the client payin when the settlement partner pays — day level vs the partner pay-ins
+  var pass = {}, partner = {};
+  A.payins.filter(function (p) { return !p.ext && p.status === 'SUCCESS'; }).forEach(function (p) { var d = p.ct.slice(0, 10), k = d; pass[k] = pass[k] || { admin: 0, clients: {} }; pass[k].admin += p.amount; pass[k].clients[p.merchant] = (pass[k].clients[p.merchant] || 0) + p.amount; });
+  var partnerOl = {};
+  rows.forEach(function (r) { if (r.cat === 'Settlement partner pay-in' && !r.held) { var d = nday(r); if (/(^|[^A-Z])OL:ST\d/.test(r.narr)) partnerOl[d] = (partnerOl[d] || 0) + r.amt; else partner[d] = (partner[d] || 0) + r.amt; } });
+  Object.keys(pass).concat(Object.keys(partner)).concat(Object.keys(partnerOl)).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().forEach(function (d) {
+    var a = fxR2_((pass[d] || {}).admin || 0), n = fxR2_(partner[d] || 0), cl = pass[d] ? Object.keys(pass[d].clients).map(function (c) { return c + ' ' + fxR2_(pass[d].clients[c]); }).join(', ') : '';
+    res.pass.push({ date: d, admin: a, banka: n, diff: fxR2_(n - a), clients: cl, ol: fxR2_(partnerOl[d] || 0), result: Math.abs(n - a) <= tol ? 'Matched' : 'Differs' });
+  });
+
+  // (c) payouts: day × client, admin SUCCESS payouts vs Bank A client payouts (a big payout is split into several transfers)
+  var po = {};
+  function cell(d, c) { var k = d + '|' + fxNorm_(c); return po[k] = po[k] || { date: d, client: c, admin: 0, banka: 0, na: 0, nn: 0, recips: {} }; }
+  A.payouts.filter(function (p) { return p.status === 'SUCCESS'; }).forEach(function (p) { var e = cell(p.cp.slice(0, 10), p.merchant); e.admin += p.amount; e.na++; if (p.recipient) e.recips[p.recipient] = 1; });
+  var recipMap = {};
+  A.payouts.filter(function (p) { return p.status === 'SUCCESS' && p.recipient; }).forEach(function (p) { recipMap[p.cp.slice(0, 10) + '|' + fxNorm_(p.recipient).slice(0, 8)] = p.merchant; });
+  rows.forEach(function (r) {
+    if (r.held) return;
+    if (/^Client payout/.test(r.cat) && r.status === 'SUCCESS') { var e = cell(nday(r), r.client); e.banka += -r.principal; e.nn++; }
+    else if (r.cat === 'Test / internal' && r.type === 'transfer' && r.status === 'SUCCESS') {
+      var who = recipMap[nday(r) + '|' + fxNorm_(r.dest).slice(0, 8)] || 'Test Account';   // a test-looking recipient that an admin payout names is attributed to that merchant
+      var t = cell(nday(r), who); t.banka += -r.principal; t.nn++;
+    }
+  });
+  var fundedBy = {}; rows.forEach(function (r) { if (r.cat === 'Internal VA funding' && r.type === 'transfer') { var d = nday(r); (fundedBy[d] = fundedBy[d] || []).push(r.client + ' ' + fxR2_(r.amt)); } });
+  Object.keys(po).sort().forEach(function (k) {
+    var e = po[k]; e.admin = fxR2_(e.admin); e.banka = fxR2_(e.banka); e.diff = fxR2_(e.banka - e.admin);
+    var note = '';
+    if (Math.abs(e.diff) > tol) {
+      note = e.banka === 0 ? 'Admin payout SUCCESS but no matching transfer on Bank A' : e.admin === 0 ? 'Bank A payout with no admin payout order' : (e.diff < 0 ? 'Admin paid out more than Bank A sent' : 'Bank A sent more than admin paid out');
+      if (fundedBy[e.date]) note += ' · same day wallet → client VA funding: ' + fundedBy[e.date].join(', ');
+    }
+    e.result = Math.abs(e.diff) <= tol ? 'Matched' : 'Differs'; e.note = note; e.recips = Object.keys(e.recips).join(', ');
+    res.payouts.push(e);
+  });
+
+  // (d) Convert Sell paid out through Bank A (and NGN Convert Buys): order ↔ Bank A movement
+  orders.forEach(function (o) {
+    var ctMs = fxMs_(o.ct) + 0, row = { id: o.id, type: o.type, status: o.status, merchant: o.merchant, ct: o.ct, amount: o.type === 'CONVERT_SELL' ? o.payout : o.from, ccy: 'NGN', result: '', ref: '', note: '' };
+    if (o.type === 'CONVERT_SELL') {
+      var best = rows.filter(function (r) { return !r.held && r.type === 'transfer' && r.status === 'SUCCESS' && (r.merchRef.indexOf(o.id) >= 0 || r.ref.indexOf(o.id) >= 0 || r.narr.indexOf(o.id) >= 0 || (Math.abs(r.amt - o.payout) <= tol && r.ms - off >= ctMs - 36e5 && r.ms - off <= ctMs + 72 * 36e5)); })
+        .sort(function (a, b) { return (b.merchRef.indexOf(o.id) >= 0) - (a.merchRef.indexOf(o.id) >= 0); })[0];
+      if (best) { row.ref = best.ts + ' · ' + best.dest; row.result = (o.status === 'SUCCESS' ? 'Matched' : (o.status === 'FAIL' ? 'FAILED order but money left Bank A' : 'Paid on Bank A, order ' + o.status)); row.note = best.cat; }
+      else row.result = o.status === 'SUCCESS' ? 'SUCCESS order, no Bank A transfer' : (o.status === 'PROCESSING' ? 'Processing, not paid on Bank A yet' : 'Failed, nothing paid');
+    } else {
+      var topups = rows.filter(function (r) { return !r.held && fxIsCredit_(r) && (r.narr.indexOf(o.id) >= 0 || r.merchRef.indexOf(o.id) >= 0); });
+      if (!topups.length) {
+        var byAmt = rows.filter(function (r) { return !r.held && r.type === 'vact_transfer' && Math.abs(r.amt - o.from) <= 1 && r.ms - off >= ctMs - 7 * 864e5 && r.ms - off <= ctMs + 864e5; })[0];
+        if (byAmt) { topups = [byAmt]; row.note = 'matched by amount + date (no order id on the credit) · '; }
+      }
+      if (topups.length) { var s = topups.reduce(function (a, r) { return a + r.amt; }, 0); row.ref = topups.length + ' credit(s) ' + fxR2_(s); row.result = Math.abs(s - o.from) <= 1 ? 'Matched' : 'Credit differs'; row.note += topups[0].cat + ' · ' + (topups[0].va || topups[0].sender); }
+      else row.result = o.status === 'SUCCESS' ? 'SUCCESS buy, no Bank A credit found by order id' : 'Not received on Bank A (' + o.status + ')';
+    }
+    res.orders.push(row);
+  });
+  return res;
+}
+
+/* ---------- admin client balance history (MerchantAccountBalanceHistory) ---------- */
+function fxIsBalHistory_(vals) {
+  if (!vals || !vals.length) return false;
+  var h = vals[0].map(function (x) { return fxStr_(x).replace(/^\uFEFF/, ''); });
+  return h.indexOf('Snapshot (UTC+0)') >= 0 && h.indexOf('Channel Code') >= 0 && h.indexOf('Available Balance') >= 0;
+}
+function fxParseBalHistory_(vals) {
+  var ix = fxHeaderIndex_(vals[0]), g = function (r, h) { return ix[h] === undefined ? '' : r[ix[h]]; }, rows = [];
+  vals.slice(1).forEach(function (r) {
+    var ts = fxTs_(g(r, 'Snapshot (UTC+0)')); if (!ts) return;
+    rows.push({ ts: ts, mid: fxStr_(g(r, 'Merchant ID')), name: fxStr_(g(r, 'Merchant Name')), wallet: fxStr_(g(r, 'Wallet')), wid: fxStr_(g(r, 'Wallet ID')),
+      ccy: fxStr_(g(r, 'Currency')), ch: fxStr_(g(r, 'Channel Code')), avail: fxNum_(g(r, 'Available Balance')) || 0, frozen: fxNum_(g(r, 'Frozen Balance')) || 0, usd: fxNum_(g(r, 'Available (USD)')) || 0 });
+  });
+  return rows;
+}
+// Bank A master vs client funds at each admin snapshot
+function fxMasterVsClient_(S, C, rows, anchor) {
+  var snaps = {}, bal = S.balances || [];
+  bal.forEach(function (b) { if (b.ch === 'BANK_A' && b.ccy === 'NGN') (snaps[b.ts] = snaps[b.ts] || []).push(b); });
+  var keys = Object.keys(snaps).sort(), res = [], off = C.STATEMENT_UTC_OFFSET * 36e5;
+  keys.forEach(function (ts) {
+    var snapMs = fxMs_(ts), last = null;
+    for (var i = 0; i < rows.length; i++) { if (rows[i].ms - off <= snapMs) last = rows[i]; else break; }
+    var avail = last ? last.balUsed : anchor, held = last ? last.heldPos : 0, sav = last ? last.savPos : 0;
+    var cl = 0, hw = 0, fr = 0, nClient = 0;
+    snaps[ts].forEach(function (b) { var isH = C.houseWallets.indexOf(b.name.toUpperCase()) >= 0 || C.houseWallets.indexOf(b.wallet.toUpperCase()) >= 0; if (isH) hw += b.avail; else { cl += b.avail; nClient++; } fr += b.frozen; });
+    var master = fxR2_(avail + held + sav);
+    res.push({ ts: ts, avail: avail, held: held, sav: sav, master: master, client: fxR2_(cl), house: fxR2_(hw), frozen: fxR2_(fr), houseFunds: fxR2_(master - cl - fr), unaccounted: fxR2_(master - cl - hw - fr), nClient: nClient, wallets: snaps[ts] });
+  });
+  return res;
+}
+
+/* ---------- tables ---------- */
+function fxTables_(out) {
+  var C = out.cfg, T = {};
+  var rc = FX.ROLL_COLS;
+  T.roll = { header: ['Date', 'Opening'].concat(rc, ['Expected closing', 'Statement closing', 'Difference', 'Held (not yet released)', 'Savings parked', 'Total funds', 'Rows', 'Row breaks']),
+    num: ['Opening'].concat(rc, ['Expected closing', 'Statement closing', 'Difference', 'Held (not yet released)', 'Savings parked', 'Total funds']),
+    rows: out.roll.slice().reverse().map(function (d) { return [d.date, d.opening].concat(rc.map(function (c) { return d.cols[c]; }), [d.expected, d.stmt, d.diff, d.held, d.savings, d.total, d.n, d.breaks]); }) };
+  T.ledger = { header: ['Date', 'Time', 'Type', 'Status', 'Category', 'Side', 'Counterparty', 'Client / VA', 'Reference', 'Amount', 'Fee', 'EMTL', 'VAT', 'Effect on balance', 'Statement balance', 'Check', 'Admin', 'Flags'],
+    num: ['Amount', 'Fee', 'EMTL', 'VAT', 'Effect on balance', 'Statement balance', 'Check'],
+    rows: out.rows.slice().reverse().map(function (r) { return [r.date, r.ts.slice(11), r.type, r.status + (r.held ? ' (held)' : r.released ? ' (released)' : ''), r.cat, r.side, r.type === 'transfer' ? r.dest : r.sender, r.client, r.ref, r.amt, r.fee, r.emtl === null ? '' : r.emtl, r.vat, r.effect, r.unverified ? '' : r.bal, r.unverified ? 'stale balance' : r.gap, r.admin || '', r.flags.join('; ')]; }) };
+  T.open = { header: ['Status', 'Severity', 'Type', 'Date', 'Amount', 'Party', 'Reference', 'Age (h)', 'Detail', 'Resolution Note'], num: ['Amount'],
+    rows: out.open.slice().sort(function (a, b) { var o = { Break: 0, Check: 1, 'In transit': 2, Info: 3 }; return (o[a.sev] - o[b.sev]) || (a.date < b.date ? 1 : -1); }).map(function (o) { return [o.status, o.sev, o.type, o.date, o.amount, o.party, o.ref, o.ageH, o.detail, o.resNote]; }) };
+  T.openKeys = out.open.slice().sort(function (a, b) { var o = { Break: 0, Check: 1, 'In transit': 2, Info: 3 }; return (o[a.sev] - o[b.sev]) || (a.date < b.date ? 1 : -1); }).map(function (o) { return o.key; });
+  T.clients = { header: ['Side', 'Client / counterparty', 'Category', 'Pay-ins', 'Payouts', 'Net', 'Charges', 'Rows'], num: ['Pay-ins', 'Payouts', 'Net', 'Charges'],
+    rows: out.clients.map(function (c) { return [c.side, c.name, c.cat, fxR2_(c.inn), fxR2_(c.out), fxR2_(c.inn - c.out), fxR2_(c.fees), c.n]; }) };
+  T.mvc = { header: ['Snapshot (UTC)', 'Bank A available', 'Held', 'Savings', 'Master funds', 'Client wallets', 'Frozen', 'House funds (master − clients)', 'Admin house / test wallets', 'Not in any admin wallet'], num: ['Bank A available', 'Held', 'Savings', 'Master funds', 'Client wallets', 'Frozen', 'House funds (master − clients)', 'Admin house / test wallets', 'Not in any admin wallet'],
+    rows: out.mvc.slice().reverse().map(function (m) { return [m.ts, m.avail, m.held, m.sav, m.master, m.client, m.frozen, m.houseFunds, m.house, m.unaccounted]; }) };
+  var lm = out.mvc[out.mvc.length - 1];
+  T.wallets = { header: ['Class', 'Merchant', 'Wallet', 'Available', 'Frozen'], num: ['Available', 'Frozen'],
+    rows: lm ? lm.wallets.slice().sort(function (a, b) { return b.avail - a.avail; }).map(function (b) { var isH = C.houseWallets.indexOf(b.name.toUpperCase()) >= 0 || C.houseWallets.indexOf(b.wallet.toUpperCase()) >= 0; return [isH ? 'House / test' : 'Client', b.name, b.wallet, b.avail, b.frozen]; }) : [] };
+  var tie = out.tie;
+  T.tiePayouts = { header: ['Date (UTC)', 'Client', 'Admin payouts (SUCCESS)', 'Admin orders', 'Bank A client payouts', 'Bank A transfers', 'Difference (Bank A − admin)', 'Result', 'Recipients (admin)', 'Note'], num: ['Admin payouts (SUCCESS)', 'Bank A client payouts', 'Difference (Bank A − admin)'],
+    rows: tie.payouts.slice().reverse().map(function (x) { return [x.date, x.client, x.admin, x.na, x.banka, x.nn, x.diff, x.result, x.recips, x.note]; }) };
+  T.tiePayins = { header: ['Date (UTC)', 'Client (VA)', 'Admin order', 'Reference', 'Admin amount', 'Bank A amount', 'Result', 'Note'], num: ['Admin amount', 'Bank A amount'],
+    rows: tie.payins.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).map(function (x) { return [x.date, x.client, x.id, x.ref, x.admin, x.banka, x.result, x.note]; }) };
+  T.tiePass = { header: ['Date (UTC)', 'Admin pass-through pay-ins (no external id)', 'Bank A settlement-partner pay-ins', 'Difference (Bank A − admin)', 'Result', 'Admin clients', 'Partner pay-ins tied to a Convert order (OL:…)'], num: ['Admin pass-through pay-ins (no external id)', 'Bank A settlement-partner pay-ins', 'Difference (Bank A − admin)', 'Partner pay-ins tied to a Convert order (OL:…)'],
+    rows: tie.pass.slice().reverse().map(function (x) { return [x.date, x.admin, x.banka, x.diff, x.result, x.clients, x.ol]; }) };
+  T.tieOrders = { header: ['Order', 'Type', 'Status', 'Merchant', 'Created (UTC)', 'Amount (NGN)', 'Result', 'Bank A movement', 'Note'], num: ['Amount (NGN)'],
+    rows: tie.orders.slice().sort(function (a, b) { return a.ct < b.ct ? 1 : -1; }).map(function (x) { return [x.id, x.type, x.status, x.merchant, x.ct, x.amount, x.result, x.ref, x.note]; }) };
+  T.accounts = { header: ['Account', 'Currency', 'Entity', 'Source', 'Status', 'Rows loaded', 'Closing balance'], num: [],
+    rows: FX.REGISTRY.map(function (a) { return [a.name, a.ccy, a.entity, a.source, a.status, a.id === 'banka' ? out.stats.rows : '', a.id === 'banka' ? out.stats.closing : '']; }) };
+  return T;
+}
+
+</script>
+<script id="sample">
+/* ---------- Sample data generator (synthetic, deterministic). Produces the same export files the tool normally receives. ---------- */
+function fxSampleFiles_() {
+  var seed = 20261210;
+  function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+  function pick(a) { return a[Math.floor(rnd() * a.length)]; }
+  function r2(n) { return Math.round(n * 100 + (n >= 0 ? 1e-9 : -1e-9)) / 100; }
+  function p(n, w) { var t = String(n); while (t.length < w) t = '0' + t; return t; }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], H = 36e5, MIN = 6e4;
+  function sts(ms) { var d = new Date(ms), h = d.getUTCHours(); return p(d.getUTCDate(), 2) + '-' + MON[d.getUTCMonth()] + '-' + d.getUTCFullYear() + ' ' + p(h % 12 || 12, 2) + ':' + p(d.getUTCMinutes(), 2) + ':' + p(d.getUTCSeconds(), 2) + (h >= 12 ? 'PM' : 'AM'); }
+  function its(ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); }
+  function dstr(ms) { return new Date(ms).toISOString().slice(0, 10).replace(/-/g, ''); }
+  function at(day, hh, mm, ss) { return Date.UTC(2026, 11, day, hh, mm, ss === undefined ? ri(0, 59) : ss); }   // statement clock (UTC+1) kept as plain fields
+  function csv(head, rows) { function q(v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; } return [head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n') + '\r\n'; }
+
+  var HOUSE0 = 0, VAT0 = Date.UTC(2026, 11, 14, 10, 40, 0), PF_IN = 0.006, PF_OUT = 150;
+  var MER = [
+    { n: 'Merchant 1', id: 'M-1001', w: 18500000, fz: 0 }, { n: 'Merchant 2', id: 'M-1002', w: 26200000, fz: 0 }, { n: 'Merchant 3', id: 'M-1003', w: 9800000, fz: 0 },
+    { n: 'Merchant 4', id: 'M-1004', w: 14100000, fz: 0 }, { n: 'Merchant 5', id: 'M-1005', w: 7300000, fz: 0 }, { n: 'Merchant 6', id: 'M-1006', w: 3600000, fz: 25000 }
+  ], M = {}; MER.forEach(function (m) { M[m.n] = m; });
+  var HW = [{ n: 'OTC_Revenue', id: 'H-0001', w: 1200000 }, { n: 'Test Account', id: 'H-0002', w: 85000 }];
+  var E = [], PI = [], PO = [], OR = [], WV = [], seq = 0, cnt = 0;
+  function ev(o) { o.seq = seq++; o.fee = o.fee || 0; E.push(o); return o; }
+  function wal(utc, name, d) { WV.push({ t: utc, m: name, d: d }); }
+  function payer() { return 'PAYER ' + p(ri(1, 60), 3); }
+  function feeCr(a) { return r2(Math.min(a * 0.005, 1075)); }
+  function feeTr(a) { return a <= 5000 ? 10.75 : a <= 50000 ? 26.88 : 53.75; }
+  function sess() { return '1100' + p(ri(0, 9999999), 7) + p(ri(0, 99999999), 8); }
+
+  // client VA pay-in: statement credit + admin pay-in order + wallet credit
+  function vaIn(ms, m, amt, o) {
+    o = o || {}; var ref = 'RF' + dstr(ms) + p(++cnt, 5), fee = feeCr(amt);
+    ev({ ms: ms, kind: 'credit', type: 'vact_transfer', status: 'SUCCESS', ref: ref, amt: amt, fee: fee, sender: o.sender || payer(), narr: 'Inward transfer from ' + (o.sender || 'payer'), va: 'CLIENT/' + m.n, session: sess() });
+    if (o.noAdmin) return ref;
+    var ct = ms - H + (o.lagH ? o.lagH * H : ri(60, 200) * 1000);
+    PI.push({ id: 'PI' + dstr(ms) + p(cnt, 6), ext: ref, m: m.n, amt: amt, ct: ct, cp: ct + 30000, payer: o.sender || 'PAYER' });
+    wal(ct + 30000, m.n, r2(amt - r2(amt * PF_IN)));
+    return ref;
+  }
+  function payout(ms, m, amt, recip, bank, o) {
+    o = o || {}; var id = 'VA' + dstr(ms) + p(++cnt, 6), fee = feeTr(amt);
+    var adm = o.adminAmt === undefined ? amt : o.adminAmt;
+    ev({ ms: ms, kind: 'debit', type: 'transfer', status: 'SUCCESS', ref: 'TR' + p(cnt, 8), amt: amt, fee: fee, emtl: 50, recv: recip, bank: bank, narr: 'Transfer To ' + recip, merchRef: id, session: sess(), adj: o.adj });
+    var cr = ms - H - ri(120, 240) * 1000;
+    PO.push({ id: id, m: m.n, amt: adm, ct: cr, cp: ms - H + 20000, recip: recip, bank: bank });
+    wal(cr, m.n, -r2(adm + PF_OUT));
+  }
+  function partnerIn(ms, narr, amt) { ev({ ms: ms, kind: 'credit', type: 'vact_transfer', status: 'SUCCESS', ref: 'PT' + dstr(ms) + p(++cnt, 5), amt: amt, fee: 0, sender: 'PARTNER ONE LTD', narr: narr, va: '', session: sess() }); }
+
+  var bAmt = 0, days = [10, 11, 12, 13, 14, 15, 16];
+  var weights = ['Merchant 1', 'Merchant 1', 'Merchant 2', 'Merchant 2', 'Merchant 2', 'Merchant 3', 'Merchant 4', 'Merchant 4', 'Merchant 5', 'Merchant 6'];
+  var recipOf = { 'Merchant 1': ['BENEF 101 ENTERPRISES', 'Bank D'], 'Merchant 2': ['PAYEE ALPHA LTD', 'Bank E'], 'Merchant 3': ['Merchant 3 Holdings', 'BANK C MFB'], 'Merchant 4': ['BENEF 204 TRADING', 'Bank D'], 'Merchant 5': ['BENEF 305 LOGISTICS', 'Bank F'] };
+  days.forEach(function (d) {
+    var i, n, m, amt, ms;
+    n = ri(5, 7);
+    for (i = 0; i < n; i++) {
+      m = M[pick(weights)]; amt = ri(15, 250) * 10000; ms = at(d, ri(8, 19), ri(6, 50));
+      if (d === 14 && i === 0) { m = M['Merchant 2']; amt = 1200000; ms = at(d, 9, 12, 33); vaIn(ms, m, amt, { lagH: 9 }); continue; }   // break: admin books 9h after the bank credit
+      vaIn(ms, m, amt, i === 1 ? { sender: 'PROVIDER B TECHNOLOGIES' } : {});
+    }
+    n = ri(5, 7);
+    for (i = 0; i < n; i++) {
+      var nm = pick(['Merchant 1', 'Merchant 2', 'Merchant 2', 'Merchant 3', 'Merchant 4', 'Merchant 5']);
+      var rc = recipOf[nm].slice(); if (nm === 'Merchant 2' && rnd() < 0.4) rc[0] = 'PAYEE BRAVO FC';
+      payout(at(d, ri(9, 19), ri(8, 50)), M[nm], ri(30, 320) * 10000, rc[0], rc[1]);
+    }
+    // pass-through pay-ins: the settlement partner pays, admin books the client pay-in
+    n = ri(1, 2);
+    for (i = 0; i < n; i++) {
+      m = M[pick(weights)]; amt = ri(60, 220) * 10000; ms = at(d, ri(9, 17), ri(6, 50));
+      partnerIn(ms, 'Settlement credit', amt);
+      var ct = ms - H + ri(60, 180) * 1000; PI.push({ id: 'PI' + dstr(ms) + p(++cnt, 6), ext: '', m: m.n, amt: amt, ct: ct, cp: ct + 20000, payer: 'PARTNER ONE LTD' });
+      wal(ct + 20000, m.n, amt);
+    }
+    // convert BUY: partner credit carries the order id (OL:...)
+    (function () {
+      var t = at(d, ri(9, 15), ri(6, 50)), id = 'ST' + dstr(t) + p(ri(90000, 150000), 6) + p(++cnt, 6), a = ri(5, 10) * 100000; bAmt = a;
+      partnerIn(t, 'OL:' + id + ' pay-in', a);
+      OR.push({ id: id, type: 'CONVERT_BUY', st: 'SUCCESS', m: pick(['Merchant 1', 'Merchant 3', 'Merchant 5']), ct: t - H - 2 * MIN, cp: t - H + MIN, from: a, fromC: 'NGN', to: r2(a / 1550), toC: 'USDT', pay: '', ch: '', ben: '', bank: '' });
+    })();
+    // convert SELL: paid out to the settlement partner, order id in the reference
+    (function () {
+      var t = at(d, ri(11, 18), ri(6, 50)), id = 'ST' + dstr(t) + p(ri(90000, 150000), 6) + p(++cnt, 6), a = bAmt - ri(0, 5) * 10000;
+      var st = 'SUCCESS'; if (d === 15) { st = 'FAIL'; }
+      ev({ ms: t, kind: 'debit', type: 'transfer', status: 'SUCCESS', ref: 'TR' + p(cnt, 8), amt: a, fee: feeTr(a), emtl: 50, recv: 'PARTNER ONE LTD', bank: 'Bank D', narr: 'Order ' + id + ' Transfer To PARTNER ONE LTD', merchRef: id, session: sess() });
+      OR.push({ id: id, type: 'CONVERT_SELL', st: st, m: pick(['Merchant 2', 'Merchant 4']), ct: t - H - 5 * MIN, cp: t - H, from: r2(a / 1550), fromC: 'USDT', to: a, toC: 'NGN', pay: a, ch: 'BANK_A', ben: 'PARTNER ONE LTD', bank: 'Bank D' });
+    })();
+  });
+  // a recent sell still processing (nothing paid yet) and two orders on other channels (filtered out by the tool)
+  OR.push({ id: 'ST20261216163000000900', type: 'CONVERT_SELL', st: 'PROCESSING', m: 'Merchant 4', ct: at(16, 15, 30, 0) - H, cp: '', from: 520, fromC: 'USDT', to: 806000, toC: 'NGN', pay: 806000, ch: 'BANK_A', ben: 'PARTNER ONE LTD', bank: 'Bank D' });
+  OR.push({ id: 'ST20261213101500000901', type: 'CONVERT_SELL', st: 'SUCCESS', m: 'Merchant 1', ct: at(13, 10, 15, 0) - H, cp: at(13, 10, 30, 0) - H, from: 300, fromC: 'USDT', to: 300, toC: 'USD', pay: 300, ch: 'PROVIDER_B', ben: 'X', bank: 'Y' });
+  OR.push({ id: 'ST20261213111500000902', type: 'CONVERT_BUY', st: 'SUCCESS', m: 'Merchant 1', ct: at(13, 11, 15, 0) - H, cp: at(13, 11, 30, 0) - H, from: 4000, fromC: 'USD', to: 4000, toC: 'USDT', pay: '', ch: '', ben: '', bank: '' });
+
+  // ---- deliberate exceptions and special events ----
+  // Dec 10: held credit for a fraud check, released ~2h later
+  (function () {
+    var t = at(10, 10, 15, 20), t2 = at(10, 12, 40, 5), a = 640000, fee = feeCr(a), ref = 'RF' + dstr(t) + p(++cnt, 5);
+    ev({ ms: t, kind: 'credit', held: true, type: 'vact_transfer', status: 'SUCCESS', note: 'HELD - fraud check', ref: ref, amt: a, fee: fee, sender: payer(), narr: 'Inward transfer', va: 'CLIENT/Merchant 4', session: sess() });
+    ev({ ms: t2, kind: 'credit', heldFrom: t, type: 'vact_transfer', status: 'SUCCESS', note: 'RELEASED - held credit from ' + sts(t), ref: ref, amt: a, fee: fee, sender: 'PAYER 044', narr: 'Inward transfer', va: 'CLIENT/Merchant 4', session: sess() });
+    var ct = t2 - H + 90000; PI.push({ id: 'PI' + dstr(t) + p(++cnt, 6), ext: ref, m: 'Merchant 4', amt: a, ct: ct, cp: ct + 20000, payer: 'PAYER 044' }); wal(ct + 20000, 'Merchant 4', r2(a - r2(a * PF_IN)));
+  })();
+  // Dec 11: savings deposit; transfer to the treasury account (other side not loaded)
+  ev({ ms: at(11, 15, 10, 12), kind: 'sdep', type: 'saving_deposit', status: 'SUCCESS', ref: 'SV' + p(++cnt, 6), amt: 2000000, narr: 'Savings deposit' });
+  ev({ ms: at(11, 16, 20, 44), kind: 'debit', type: 'transfer', status: 'SUCCESS', ref: 'TR' + p(++cnt, 8), amt: 600000, fee: 53.75, emtl: 50, recv: 'TREASURY ACCT TWO', bank: 'Bank G', narr: 'Transfer To TREASURY ACCT TWO', session: sess() });
+  // Dec 12: house funds a client VA (wallet -> VA, nets to zero on the statement) + a failed transfer that is refunded
+  (function () {
+    var t = at(12, 11, 25, 10), a = 750000, ref = 'RF' + dstr(t) + p(++cnt, 5);
+    ev({ ms: t, kind: 'debit', type: 'transfer', status: 'SUCCESS', ref: 'TR' + p(cnt, 8), amt: a, fee: 0, recv: 'CLIENT/Merchant 4', bank: 'BANKAHUB', narr: 'Transfer To CLIENT/Merchant 4', session: sess() });
+    ev({ ms: t + 4000, kind: 'credit', type: 'vact_transfer', status: 'SUCCESS', ref: ref, amt: a, fee: 0, sender: 'EXAMPLE ENTITY LTD', narr: 'Inward transfer from own account', va: 'CLIENT/Merchant 4', session: sess() });
+    var ct = t - H + 120000; PI.push({ id: 'PI' + dstr(t) + p(++cnt, 6), ext: ref, m: 'Merchant 4', amt: a, ct: ct, cp: ct + 20000, payer: 'EXAMPLE ENTITY LTD' }); wal(ct + 20000, 'Merchant 4', r2(a - r2(a * PF_IN)));
+    var f = at(12, 14, 5, 30), rf = 'TRF' + p(++cnt, 7);
+    ev({ ms: f, kind: 'debit', type: 'transfer', status: 'FAILED', ref: rf, amt: 320000, fee: 0, recv: 'BENEF 305 LOGISTICS', bank: 'Bank F', narr: 'Transfer To BENEF 305 LOGISTICS', session: sess() });
+    ev({ ms: at(12, 14, 50, 12), kind: 'refund', type: 'transfer', status: 'REFUND', ref: rf, amt: 320000, fee: 0, recv: 'BENEF 305 LOGISTICS', bank: 'Bank F', narr: 'Reversal To BENEF 305 LOGISTICS' });
+  })();
+  // Dec 13: unclassified pay-in, test transfer, failed transfer that is never refunded
+  ev({ ms: at(13, 9, 35, 8), kind: 'credit', type: 'wallet_topup', status: 'SUCCESS', ref: 'TP' + p(++cnt, 7), amt: 95000, fee: feeCr(95000), sender: 'UNKNOWN SENDER 77', narr: 'Wallet top-up', session: sess() });
+  ev({ ms: at(13, 11, 40, 51), kind: 'debit', type: 'transfer', status: 'SUCCESS', ref: 'TR' + p(++cnt, 8), amt: 100, fee: 10.75, emtl: 0, recv: 'TEST-ACCT 01', bank: 'Bank D', narr: 'Transfer To TEST-ACCT 01', session: sess() });
+  ev({ ms: at(13, 14, 20, 17), kind: 'debit', type: 'transfer', status: 'FAILED', ref: 'TRF' + p(++cnt, 7), amt: 85000, fee: 0, recv: 'BENEF 101 ENTERPRISES', bank: 'Bank D', narr: 'Transfer To BENEF 101 ENTERPRISES', session: sess() });
+  // Dec 14: a charge on a payout that the rules cannot explain (balance break), a held credit that is never released
+  payout(at(14, 11, 30, 21), M['Merchant 5'], 410000, 'BENEF 305 LOGISTICS', 'Bank F', { adj: -750 });
+  (function () {
+    var t = at(14, 18, 5, 40), a = 380000;
+    ev({ ms: t, kind: 'credit', held: true, type: 'vact_transfer', status: 'SUCCESS', note: 'HELD - fraud check', ref: 'RF' + dstr(t) + p(++cnt, 5), amt: a, fee: feeCr(a), sender: 'PAYER 058', narr: 'Inward transfer', va: 'CLIENT/Merchant 5', session: sess() });
+  })();
+  // Dec 15: payout sent 650,000 vs 600,000 ordered, own-account top-up, savings withdrawal, admin pay-in with no bank credit
+  payout(at(15, 15, 15, 9), M['Merchant 3'], 650000, 'Merchant 3 Holdings', 'BANK C MFB', { adminAmt: 600000 });
+  ev({ ms: at(15, 10, 5, 31), kind: 'credit', type: 'vact_transfer', status: 'SUCCESS', ref: 'OW' + p(++cnt, 6), amt: 400000, fee: 0, sender: 'EXAMPLE ENTITY LTD', narr: 'Inward transfer from own account', va: '', session: sess() });
+  ev({ ms: at(15, 10, 30, 18), kind: 'swd', type: 'saving_withdrawal', status: 'SUCCESS', ref: 'SV' + p(++cnt, 6), amt: 1200000, narr: 'Savings withdrawal' });
+  (function () {
+    var ct = Date.UTC(2026, 11, 15, 13, 20, 0); PI.push({ id: 'PI20261215' + p(++cnt, 6), ext: 'RF2026121500999', m: 'Merchant 5', amt: 1400000, ct: ct, cp: ct + 30000, payer: 'PAYER 031' }); wal(ct + 30000, 'Merchant 5', r2(1400000 - r2(1400000 * PF_IN)));
+  })();
+
+  // ---- statement: running balance using the statement's own rules ----
+  var anchor = r2(MER.reduce(function (a, m) { return a + m.w; }, 0) + HW.reduce(function (a, m) { return a + m.w; }, 0) + HOUSE0);
+  E.sort(function (a, b) { return a.ms - b.ms || a.seq - b.seq; });
+  var prev = anchor, rows = [];
+  E.forEach(function (e) {
+    var vat = e.fee > 0 && (e.heldFrom || e.ms) >= VAT0 ? r2(e.fee * 0.075) : 0, eff = 0;
+    if (e.kind === 'credit') eff = e.held ? 0 : r2(e.amt - e.fee - vat);
+    else if (e.kind === 'debit') eff = r2(-(e.amt + e.fee + (e.emtl || 0) + vat));
+    else if (e.kind === 'refund') eff = e.amt;
+    else if (e.kind === 'sdep') eff = -e.amt;
+    else if (e.kind === 'swd') eff = e.amt;
+    var bal = r2(prev + eff + (e.adj || 0)), shown = e.kind === 'swd' ? prev : bal;   // savings withdrawals show a stale balance
+    prev = bal;
+    rows.push([sts(e.ms), e.type, e.status, e.note || '', e.ref || '', e.amt.toFixed(2), e.fee ? e.fee.toFixed(2) : '0.00', e.emtl === undefined || e.kind !== 'debit' ? '' : e.emtl.toFixed(2),
+      e.kind === 'credit' && !e.held ? r2(e.amt - e.fee).toFixed(2) : '', shown.toFixed(2), shown.toFixed(2), e.sender || '', '', e.narr || '', e.recv || '', e.bank || '', e.va || '', '', e.merchRef || '', '', e.session || '']);
+  });
+  var SH = ['Date', 'Transaction Type', 'Status', 'Balance Note', 'Reference', 'Amount', 'Fee', 'EMTL', 'Settled Amount', 'Available Balance', 'Effective Balance', 'Sender', 'KTA Sender Name', 'Narration', 'Receiver', 'Bank Name', 'Virtual Account Name', 'Account Reference', 'Merchant Tx Ref', 'Merchant Reference', 'Session ID'];
+  var blank = function (note, bal) { var r = []; for (var i = 0; i < SH.length; i++) r.push(''); r[3] = note; r[9] = bal.toFixed(2); r[10] = bal.toFixed(2); return r; };
+  var stmt = csv(SH, [blank('OPENING BALANCE', anchor)].concat(rows, [blank('CLOSING BALANCE', prev)]));
+
+  // ---- admin exports (UTC) ----
+  var PIH = ['Order Id', 'External Order Id', 'Merchant Name', 'Sub Account', 'Channel', 'Currency', 'Amount', 'Fee', 'Order Status', 'Create Time', 'Complete Time', 'Payer account name'];
+  PI.sort(function (a, b) { return a.ct - b.ct; });
+  var payin = csv(PIH, PI.map(function (o) { return [o.id, o.ext, o.m, '', 'BANK_A', 'NGN', o.amt.toFixed(2), r2(o.amt * PF_IN).toFixed(2), 'SUCCESS', its(o.ct), its(o.cp), o.payer]; }));
+  var POH = ['Order Id', 'Merchant Name', 'Sub Account', 'Channel', 'Currency', 'Amount', 'Fee', 'Order Status', 'Create Time', 'Complete Time', 'Recipient account name', 'Recipient bank name', 'Payment method'];
+  PO.sort(function (a, b) { return a.ct - b.ct; });
+  var payoutF = csv(POH, PO.map(function (o) { return [o.id, o.m, '', 'BANK_A', 'NGN', o.amt.toFixed(2), PF_OUT.toFixed(2), 'SUCCESS', its(o.ct), its(o.cp), o.recip, o.bank, 'BANK_TRANSFER']; }));
+  var OH = ['Order Id', 'Transaction Type', 'Order Status', 'Merchant Name', 'Create Time', 'Complete Time', 'Amount From', 'Amount From Currency', 'Amount To', 'Amount To Currency', 'Actual Payout', 'Fiat Payout Channel', 'Beneficiary Name', 'Bank Name'];
+  OR.sort(function (a, b) { return a.ct - b.ct; });
+  var orders = csv(OH, OR.map(function (o) { return [o.id, o.type, o.st, o.m, its(o.ct), o.cp ? its(o.cp) : '', o.from, o.fromC, o.to, o.toC, o.pay, o.ch, o.ben, o.bank]; }));
+
+  // ---- hourly client wallet snapshots (UTC) ----
+  var BH = ['Snapshot (UTC+0)', 'Merchant ID', 'Merchant Name', 'Wallet', 'Wallet ID', 'Currency', 'Channel Code', 'Available Balance', 'Frozen Balance', 'Available (USD)'];
+  WV.sort(function (a, b) { return a.t - b.t; });
+  var cur = {}, k = 0, brows = [];
+  MER.forEach(function (m) { cur[m.n] = m.w; }); HW.forEach(function (m) { cur[m.n] = m.w; });
+  for (var T = Date.UTC(2026, 11, 10, 0, 0, 0); T <= Date.UTC(2026, 11, 16, 23, 0, 0); T += H) {
+    while (k < WV.length && WV[k].t <= T) { cur[WV[k].m] = r2(cur[WV[k].m] + WV[k].d); k++; }
+    MER.forEach(function (m) { brows.push([its(T), m.id, m.n, 'Main wallet', 'W-' + m.id.slice(2), 'NGN', 'BANK_A', cur[m.n].toFixed(2), m.fz.toFixed(2), r2(cur[m.n] / 1550).toFixed(2)]); });
+    HW.forEach(function (m) { brows.push([its(T), m.id, m.n, 'Main wallet', 'W-' + m.id.slice(2), 'NGN', 'BANK_A', cur[m.n].toFixed(2), '0.00', r2(cur[m.n] / 1550).toFixed(2)]); });
+    brows.push([its(T), 'M-1001', 'Merchant 1', 'USD wallet', 'W-1001U', 'USD', 'PROVIDER_B', '12000.00', '0.00', '12000.00']);
+  }
+  return [
+    { name: 'BankA_Statement_2026-12-10_to_2026-12-16.csv', text: stmt },
+    { name: 'MerchantAccountBalanceHistory_2026-12-10_to_2026-12-16.csv', text: csv(BH, brows) },
+    { name: 'PayInOrders_NGN_2026-12-10_to_2026-12-16.csv', text: payin },
+    { name: 'PayOutOrders_NGN_2026-12-10_to_2026-12-16.csv', text: payoutF },
+    { name: 'ConvertOrders_2026-12-10_to_2026-12-16.csv', text: orders }
+  ];
+}
+
+</script>
+<script id="csvxlsx">
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  var rows = [], row = [], f = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(function (r) { return r.length > 1 || (r[0] !== '' && r[0] !== undefined); });
+}
+/* ---------- XLSX reader (zip + xml, no libraries) ---------- */
+async function inflateRaw(u8) {
+  var ds = new DecompressionStream('deflate-raw');
+  var s = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function unzipIndex(buf) {
+  var u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), e = -1;
+  for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('not a valid .xlsx file');
+  var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), files = {};
+  for (var k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true),
+        nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] = { method: method, csize: csize, lho: lho };
+    p += 46 + nl + el + cl;
+  }
+  return { files: files, u8: u8, dv: dv };
+}
+async function zipText(z, name) {
+  var f = z.files[name]; if (!f) return null;
+  var nl = z.dv.getUint16(f.lho + 26, true), el = z.dv.getUint16(f.lho + 28, true), s = f.lho + 30 + nl + el;
+  var data = z.u8.subarray(s, s + f.csize);
+  return new TextDecoder().decode(f.method === 0 ? data : await inflateRaw(data));
+}
+function unesc(s) {
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }).replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&amp;/g, '&');
+}
+function colIdx(ref) { var n = 0; ref.replace(/\d+/g, '').split('').forEach(function (ch) { n = n * 26 + ch.charCodeAt(0) - 64; }); return n - 1; }
+async function xlsxSheetNames(buf) {
+  var z = unzipIndex(buf), wbx = await zipText(z, 'xl/workbook.xml'); if (!wbx) return [];
+  return Array.from(wbx.matchAll(/<sheet\b[^>]*?name="([^"]*)"/g)).map(function (m) { return unesc(m[1]); });
+}
+async function readXlsx(buf, sheetName) {
+  var z = unzipIndex(buf), shared = [];
+  var ss = await zipText(z, 'xl/sharedStrings.xml');
+  if (ss) for (const m of ss.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+    var t = ''; for (const x of m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) t += x[1];
+    shared.push(unesc(t));
+  }
+  var target = 'xl/worksheets/sheet1.xml';
+  var wbx = await zipText(z, 'xl/workbook.xml'), rel = await zipText(z, 'xl/_rels/workbook.xml.rels');
+  if (wbx && rel) {
+    var sh = sheetName
+      ? Array.from(wbx.matchAll(/<sheet\b[^>]*>/g)).map(function (m) { return m[0]; }).filter(function (s) { return s.indexOf('name="' + sheetName + '"') >= 0; }).map(function (s) { return /r:id="([^"]+)"/.exec(s); }).find(Boolean)
+      : /<sheet\b[^>]*?r:id="([^"]+)"/.exec(wbx);
+    if (sh) {
+      var rm0 = new RegExp('<Relationship\\b[^>]*?Id="' + sh[1] + '"[^>]*?>').exec(rel);
+      if (rm0) { var tm = /Target="([^"]+)"/.exec(rm0[0]); if (tm) target = tm[1].replace(/^\//, '').replace(/^(?!xl\/)/, 'xl/'); }
+    }
+  }
+  var xml = await zipText(z, target);
+  if (!xml) throw new Error('worksheet not found in .xlsx');
+  var rows = [];
+  for (const rm of xml.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    var rn = /\br="(\d+)"/.exec(rm[0]), r = [];
+    if (rm[1]) for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      var attrs = cm[1], body = cm[2] || '', ref = /\br="([A-Z]+\d+)"/.exec(attrs); if (!ref) continue;
+      var ty = (/\bt="([^"]+)"/.exec(attrs) || [])[1], val = '';
+      if (ty === 'inlineStr') { for (const x of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) val += unesc(x[1]); }
+      else { var v = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body); if (v) val = (ty === 's') ? shared[+v[1]] : unesc(v[1]); }
+      r[colIdx(ref[1])] = val === undefined ? '' : val;
+    }
+    for (var i = 0; i < r.length; i++) if (r[i] === undefined) r[i] = '';
+    rows[(rn ? +rn[1] : rows.length + 1) - 1] = r;
+  }
+  for (var j = 0; j < rows.length; j++) if (!rows[j]) rows[j] = [];
+  return rows.filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+}
+
+</script>
+<script id="ui">
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var memStore = (function () { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; })();
+var LS = { state: 'fiatRecon.state', cfg: 'fiatRecon.cfg', view: 'fiatRecon.view' };
+
+/* ---------- settings (parameters + counterparty rules) ---------- */
+function loadCfg() {
+  var kv = {}, rules = FX.RULES.map(function (r) { return r.slice(); });
+  FX.PARAMS.forEach(function (p) { kv[p[0]] = p[1]; });
+  try { var j = JSON.parse(memStore.getItem(LS.cfg) || 'null'); if (j) { Object.keys(j.kv || {}).forEach(function (k) { kv[k] = j.kv[k]; }); if (j.rules && j.rules.length) rules = j.rules; } } catch (e) {}
+  return { kv: kv, rules: rules };
+}
+var CFG = loadCfg();
+function saveCfg() { try { memStore.setItem(LS.cfg, JSON.stringify(CFG)); } catch (e) {} }
+
+/* ---------- state ---------- */
+var S = { banka: { rows: [], opening: null, closing: null }, admin: { payouts: {}, payins: {}, files: [] }, adminRows: { payouts: [], payins: [] }, orders: [], balances: [], notes: {}, savedAt: '' };
+var out = null, view = 'summary', asof = '', search = {}, log = '', saveWarn = '', TT = null;
+try { var v0 = JSON.parse(memStore.getItem(LS.view) || 'null'); if (v0 && v0.view) view = v0.view; } catch (e) {}
+function nowUtc() { return new Date().toISOString().slice(0, 19).replace('T', ' '); }
+function stateJson() { return JSON.stringify({ app: 'fiat-recon', version: 1, savedAt: nowUtc(), banka: S.banka, admin: S.admin, adminRows: S.adminRows, orders: S.orders, balances: S.balances, notes: S.notes }); }
+function loadState() {
+  try { var j = JSON.parse(memStore.getItem(LS.state) || 'null'); if (j && j.banka) { S.banka = j.banka; S.admin = j.admin || S.admin; S.adminRows = j.adminRows || S.adminRows; S.orders = j.orders || []; S.balances = j.balances || []; S.notes = j.notes || {}; S.savedAt = j.savedAt || ''; } } catch (e) {}
+}
+function saveState() {
+  try { memStore.setItem(LS.state, stateJson()); saveWarn = ''; }
+  catch (e) { saveWarn = 'Could not keep state in memory.'; }
+}
+function resetAll() { S = { banka: { rows: [], opening: null, closing: null }, admin: { payouts: {}, payins: {}, files: [] }, adminRows: { payouts: [], payins: [] }, orders: [], balances: [], notes: {}, savedAt: '' }; out = null; log = ''; asof = ''; var a = $('#asof'); if (a) a.value = ''; search = {}; }
+async function loadSample() {
+  resetAll();
+  var files = fxSampleFiles_().map(function (f) { return new File([f.text], f.name, { type: 'text/csv' }); });
+  await handleFiles(files);
+  view = 'summary'; render();
+}
+function rebuild() {
+  if (!S.banka.rows.length) { out = null; return; }
+  out = fxBuild_(S, CFG.kv, CFG.rules, asof);
+  saveState();
+}
+
+/* ---------- file handling ---------- */
+function readFileBuf(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsArrayBuffer(f); }); }
+function readFileText(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(f); }); }
+async function handleFiles(files) {
+  var lines = [];
+  for (var f of files) {
+    var name = f.name, lower = name.toLowerCase();
+    try {
+      if (/\.json$/.test(lower)) {
+        var j = JSON.parse(await readFileText(f));
+        if (!j || j.app !== 'fiat-recon') throw new Error('not a Fiat Recon state file');
+        if (S.banka.rows.length && !confirm('Replace the data loaded in this page (' + S.banka.rows.length + ' Bank A rows) with ' + name + ' (' + j.banka.rows.length + ' rows)?')) { lines.push('Skipped ' + name + ' (kept current history)'); continue; }
+        S.banka = j.banka; S.admin = j.admin || { payouts: {}, payins: {}, files: [] }; S.adminRows = j.adminRows || { payouts: [], payins: [] }; S.orders = j.orders || []; S.balances = j.balances || []; S.notes = j.notes || {};
+        lines.push('State file loaded: ' + name + ' — ' + S.banka.rows.length + ' Bank A rows'); continue;
+      }
+      var vals = /\.xlsx$/.test(lower) ? await readXlsx(await readFileBuf(f)) : parseCSV(await readFileText(f));
+      if (fxIsBankA_(vals)) {
+        var P = fxParseBankA_(vals, name), have = {}, added = 0, dup = 0, wasEmpty = !S.banka.rows.length;
+        S.banka.rows.forEach(function (r) { have[fxRowKey_(r)] = 1; });
+        var base = S.banka.rows.length ? Math.max.apply(null, S.banka.rows.map(function (r) { return r.seq; })) + 1 : 0;
+        P.rows.forEach(function (r) { var k = fxRowKey_(r); if (have[k]) { dup++; return; } have[k] = 1; r.seq = base + r.seq; S.banka.rows.push(r); added++; });
+        if (P.opening !== null && (S.banka.opening === null || S.banka.opening === undefined) && wasEmpty) S.banka.opening = P.opening;
+        if (P.closing !== null) S.banka.closing = P.closing;
+        lines.push('Bank A statement: ' + name + ' — ' + added + ' new rows, ' + dup + ' already loaded (' + P.from + ' → ' + P.to + ')' + (P.closing !== null ? ', statement closing ' + P.closing : ''));
+        continue;
+      }
+      if (fxIsBalHistory_(vals)) {
+        var B = fxParseBalHistory_(vals), bk = {};
+        S.balances.forEach(function (b) { bk[b.ts + '|' + b.wid + '|' + b.mid] = 1; });
+        var nb = 0; B.forEach(function (b) { var k = b.ts + '|' + b.wid + '|' + b.mid; if (!bk[k]) { bk[k] = 1; S.balances.push(b); nb++; } });
+        var snapN = {}; B.forEach(function (b) { snapN[b.ts] = 1; }); var sk = Object.keys(snapN).sort();
+        lines.push('Client balance history: ' + name + ' — ' + nb + ' new wallet snapshots (' + sk.length + ' snapshots, ' + sk[0] + ' → ' + sk[sk.length - 1] + ' UTC; Bank A wallets are used now, other channels are kept for later modules)');
+        continue;
+      }
+      var ak = fxDetectAdmin_(vals);
+      if (ak) {
+        var A = fxParseAdmin_(vals, ak);
+        var bucket = ak === 'payoutx' ? 'payouts' : 'payins', seenA = {};
+        S.adminRows[bucket].forEach(function (o) { seenA[o.id] = 1; });
+        Object.keys(A.map).forEach(function (k) { S.admin[bucket][k] = A.map[k]; });
+        var addedA = 0; A.list.forEach(function (o) { if (!seenA[o.id]) { S.adminRows[bucket].push(o); addedA++; } else { S.adminRows[bucket] = S.adminRows[bucket].map(function (x) { return x.id === o.id ? o : x; }); } });
+        S.admin.files = (S.admin.files || []).concat([name]);
+        lines.push((ak === 'payoutx' ? 'PayOut' : 'PayIn') + ': ' + name + ' — ' + A.n + ' NGN / BANK_A orders (' + addedA + ' new)'); continue;
+      }
+      if (fxIsConvertOrders_(vals)) {
+        var OL = fxParseConvertOrders_(vals), have2 = {}; S.orders.forEach(function (o) { have2[o.id] = 1; });
+        var nn = 0; OL.forEach(function (o) { if (!have2[o.id]) nn++; S.orders = S.orders.filter(function (x) { return x.id !== o.id; }); S.orders.push(o); });
+        lines.push('Convert orders: ' + name + ' — ' + OL.length + ' Bank A-related orders (NGN buys, sells paid through BANK_A), ' + nn + ' new'); continue;
+      }
+      lines.push('Skipped ' + name + ' (not a Bank A statement, balance history, PayIn, PayOut or ConvertOrders)');
+    } catch (e) { lines.push('✗ ' + name + ': ' + (e && e.message || e)); }
+  }
+  log = lines.join('\n');
+  try { rebuild(); } catch (e) { log += '\n✗ Rebuild failed: ' + (e && e.message || e); console.error(e); }
+  render();
+}
+
+/* ---------- rendering ---------- */
+var nfc = {};
+function fmt(v, dp) {
+  if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
+  nfc[dp] = nfc[dp] || new Intl.NumberFormat('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  return nfc[dp].format(v);
+}
+function pillClass(s) {
+  s = String(s);
+  if (/^(Matched|Resolved|Clean|Info)/.test(s)) return 'ok';
+  if (/^(Break|Open|Differs|In admin|On Bank A|Amount differs)/.test(s)) return 'bad';
+  if (/^Timing/.test(s)) return 'warn';
+  if (/^(Check|In transit|stale)/i.test(s)) return 'warn';
+  return 'info';
+}
+function renderTable(id, t, opts) {
+  opts = opts || {};
+  var q = (search[id] || '').toLowerCase(), idxs = [];
+  t.rows.forEach(function (r, i) { if (q && r.join('\u0001').toLowerCase().indexOf(q) < 0) return; idxs.push(i); });
+  var LIMIT = 1500, shown = idxs.slice(0, LIMIT), numSet = {}; (t.num || []).forEach(function (h) { numSet[h] = 1; });
+  var ed = opts.editors || {}, pillCols = opts.pills || [];
+  var h = '<div class="tools"><input type="text" placeholder="Filter rows…" data-search="' + id + '" value="' + esc(search[id] || '') + '" style="min-width:240px">' +
+    '<span class="muted small">' + idxs.length + ' of ' + t.rows.length + ' rows' + (idxs.length > LIMIT ? ' (showing first ' + LIMIT + ' — filter to narrow)' : '') + '</span>' +
+    '<button data-csv="' + id + '" style="margin-left:auto">⬇ CSV</button></div>';
+  if (!t.rows.length) return h + '<div class="note">Nothing to show.</div>';
+  h += '<div class="tw"><table><thead><tr>' + t.header.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  shown.forEach(function (ri) {
+    var r = t.rows[ri];
+    h += '<tr>' + t.header.map(function (c, i) {
+      var v = r[i];
+      if (ed[c]) {
+        var e = ed[c];
+        if (e.type === 'select') return '<td class="ed"><select data-ed="' + id + '|' + esc(c) + '|' + ri + '">' + e.options.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></td>';
+        return '<td class="ed"><input type="text" data-ed="' + id + '|' + esc(c) + '|' + ri + '" value="' + esc(v) + '"></td>';
+      }
+      if (pillCols.indexOf(c) >= 0) return '<td>' + (v !== '' && v !== null ? '<span class="pill ' + pillClass(v) + '">' + esc(v) + '</span>' : '') + '</td>';
+      if (typeof v === 'number') {
+        var isMoney = numSet[c];
+        return '<td class="n' + (v < 0 && isMoney ? ' neg' : '') + '">' + (isMoney ? fmt(v, 2) : fmt(v, 0)) + '</td>';
+      }
+      if (/Detail|Note|Flags/.test(c)) return '<td class="w">' + esc(v) + '</td>';
+      if (/^(Date|Time)$/.test(c)) return '<td class="ts">' + esc(v) + '</td>';
+      return '<td>' + esc(v) + '</td>';
+    }).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+var TABS = [['summary', 'Summary'], ['roll', 'Balance Roll-forward'], ['mvc', 'Master vs Client'], ['tie', 'Admin Tie-out'], ['open', 'Open Items'], ['clients', 'Clients & Partners'], ['ledger', 'Bank A Ledger'], ['accounts', 'Accounts'], ['settings', 'Settings'], ['help', 'How it works']];
+function metric(l, v, cls) { return '<div class="metric ' + (cls || '') + '"><div class="v">' + v + '</div><div class="l">' + esc(l) + '</div></div>'; }
+
+function summaryView() {
+  var st = out.stats, last = out.roll[out.roll.length - 1] || {}, rollDiffs = out.roll.filter(function (d) { return Math.abs(d.diff) > out.cfg.TOL; }).length;
+  var stmtOk = st.stmtClosing === null || st.stmtClosing === undefined || Math.abs(st.stmtClosing - st.closing) <= out.cfg.TOL;
+  var h = '<div class="card"><h2>Bank A (NGN) — as of ' + esc(out.asOf) + '</h2><div class="cards">' +
+    metric('Available balance (statement)', fmt(st.closing, 2), '') +
+    metric('Held credits, not yet released', fmt(st.held, 2), st.held ? 'warn' : 'ok') +
+    metric('Parked in savings', fmt(st.savings, 2), st.savings ? 'warn' : 'ok') +
+    metric('Total Bank A funds', fmt(st.closing + st.held + st.savings, 2), '') +
+    metric('Balance breaks (rows the rules cannot explain)', st.breaks, st.breaks ? 'bad' : 'ok') +
+    metric('Roll-forward differences (days)', rollDiffs, rollDiffs ? 'bad' : 'ok') +
+    metric('Open items (excl. info)', st.openCount, st.openCount ? 'warn' : 'ok') +
+    metric('Unclassified counterparties', st.unclassified, st.unclassified ? 'warn' : 'ok') +
+    '</div>' + (stmtOk ? '' : '<div class="banner bad" style="margin-top:12px">Statement closing balance ' + fmt(st.stmtClosing, 2) + ' differs from the last row (' + fmt(st.closing, 2) + ') — the file may be cut short.</div>') +
+    '<div class="note" style="margin-top:12px">' + st.rows + ' transactions, ' + esc(st.from) + ' → ' + esc(st.to) + ' (statement time). ' + (st.adminOn ? 'Admin PayIn / PayOut loaded.' : 'No admin files loaded — client payouts are not tied to PayOut yet.') + '</div></div>';
+  var m = out.mvc[out.mvc.length - 1];
+  if (!m) h += '<div class="card"><h2>Master vs client</h2><div class="banner info">Drop <code>MerchantAccountBalanceHistory</code> to split Bank A funds into client funds and house funds.</div></div>';
+  else h += '<div class="card"><h2>Master vs client — snapshot ' + esc(m.ts) + ' UTC</h2><div class="cards">' +
+    metric('Master funds (available + held + savings)', fmt(m.master, 2), '') +
+    metric('Client wallets in admin (' + m.nClient + ')', fmt(m.client, 2), '') +
+    metric('House funds = master − clients', fmt(m.houseFunds, 2), m.houseFunds < 0 ? 'bad' : 'ok') +
+    metric('Admin house / test wallets', fmt(m.house, 2), '') +
+    '</div><div class="note" style="margin-top:10px">Client funds are the admin wallet balances on the BANK_A channel (NGN), excluding the wallets listed under HOUSE_WALLETS in Settings. House funds should never be negative: a negative figure means clients are owed more than Bank A holds. “House funds” is derived (master − clients); an independent house ledger is not available yet, so this is a solvency check, not a tie-out. See the Master vs Client tab for every snapshot.</div></div>';
+  return h;
+}
+function view_(tab) {
+  var T = TT;
+  if (tab === 'summary') return summaryView();
+  if (tab === 'roll') return '<div class="card"><h2>Balance Roll-forward — Bank A NGN</h2><div class="note">Opening (= previous statement closing) + movements by category − fees, EMTL and VAT = expected closing, compared with the statement balance. Held credits and savings are shown separately because they are outside the available balance. Newest day first.</div>' + renderTable('roll', T.roll) + '</div>';
+  if (tab === 'mvc') return '<div class="card"><h2>Master vs Client — Bank A NGN</h2><div class="note">Each hourly admin snapshot (UTC) against the Bank A statement balance at that moment (shift with STATEMENT_UTC_OFFSET in Settings if the statement is not in UTC). House funds = master − client wallets − frozen. Newest first.</div>' + renderTable('mvc', T.mvc) + '<h3>Wallets at the latest snapshot</h3>' + renderTable('wallets', T.wallets, { pills: [] }) + '</div>';
+  if (tab === 'tie') return tieView();
+  if (tab === 'open') return '<div class="card"><h2>Open Items</h2><div class="note">Break = needs action · Check = review · In transit = held credit · Info = awaiting the other side of an own-account transfer. Set Status and add a note; notes are kept between runs.</div>' +
+    renderTable('open', T.open, { pills: ['Severity'], editors: { 'Status': { type: 'select', options: ['Open', 'Resolved'] }, 'Resolution Note': { type: 'text' } } }) + '</div>';
+  if (tab === 'clients') return '<div class="card"><h2>Clients &amp; Partners</h2><div class="note">Gross pay-ins and payouts per client VA or counterparty (before charges), with the charges Bank A took. “Client payout” names come from the PayOut admin file when loaded.</div>' + renderTable('clients', T.clients) + '</div>';
+  if (tab === 'ledger') return '<div class="card"><h2>Bank A Ledger</h2><div class="note">Every statement row with its category, charges and the effect on the available balance. <b>Check</b> is the difference between the statement balance and the previous balance plus the effect — it must be 0.</div>' + renderTable('ledger', T.ledger) + '</div>';
+  if (tab === 'accounts') return '<div class="card"><h2>Accounts</h2><div class="note">The account registry. Adding an account = one row here plus an adapter for its statement format. Only Bank A is live in this demo; the other rows show how further accounts would plug in.</div>' + renderTable('accounts', T.accounts) + '</div>';
+  return '';
+}
+function tieView() {
+  var tie = out.tie, T = TT;
+  if (!tie.on) return '<div class="card"><h2>Admin Tie-out</h2><div class="banner info">Drop the NGN <code>PayInOrderManagement</code>, <code>PayOutOrderManagement</code> and <code>ConvertOrders</code> exports (.xlsx or .csv) to tie the admin to the Bank A statement.</div></div>';
+  var real = function (a) { return a.filter(function (x) { return !/^TEST ACCOUNT$|^TEST-/i.test(x.client || x.merchant || ''); }); };
+  var bad = function (a) { return real(a).filter(function (x) { return x.result !== 'Matched'; }).length; };
+  return '<div class="card"><h2>Admin Tie-out — Bank A NGN</h2><div class="cards">' +
+    metric('Client payout days that differ (excl. test)', bad(tie.payouts) + ' of ' + real(tie.payouts).length, bad(tie.payouts) ? 'bad' : 'ok') +
+    metric('VA pay-ins not matched (excl. test)', bad(tie.payins) + ' of ' + real(tie.payins).length, bad(tie.payins) ? 'bad' : 'ok') +
+    metric('Pass-through days that differ', bad(tie.pass) + ' of ' + tie.pass.length, bad(tie.pass) ? 'warn' : 'ok') +
+    metric('Convert orders not tied', real(tie.orders).filter(function (x) { return !/^Matched|^Failed, nothing|^Processing|^Not received/.test(x.result); }).length + ' of ' + real(tie.orders).length, '') +
+    '</div><div class="note" style="margin-top:10px">Admin times are UTC and the statement is shifted by STATEMENT_UTC_OFFSET (Settings). A payout the admin books as one order is often split into several Bank A transfers, so payouts are tied per client per day.</div></div>' +
+    '<div class="card"><h3>Payouts — admin vs Bank A, per client per day</h3>' + renderTable('tiePayouts', T.tiePayouts, { pills: ['Result'] }) + '</div>' +
+    '<div class="card"><h3>Pass-through pay-ins — admin books the client pay-in when the settlement partner pays</h3><div class="note">Admin pay-ins with no external id against the settlement partner credits on Bank A (partner credits that carry a Convert order id are listed separately).</div>' + renderTable('tiePass', T.tiePass, { pills: ['Result'] }) + '</div>' +
+    '<div class="card"><h3>VA pay-ins — matched one to one on the Bank A reference</h3>' + renderTable('tiePayins', T.tiePayins, { pills: ['Result'] }) + '</div>' +
+    '<div class="card"><h3>Convert orders (NGN buys, sells paid through Bank A)</h3>' + renderTable('tieOrders', T.tieOrders, { pills: [] }) + '</div>';
+}
+function settingsView() {
+  var h = '<div class="card"><h2>Settings</h2><div class="note">Kept in memory for this session only. Bank A changes its charges from time to time — update the dates and rates here instead of the code.</div><table><tbody>' +
+    FX.PARAMS.map(function (d) { return '<tr><td><b>' + esc(d[0]) + '</b><div class="muted small">' + esc(d[2]) + '</div></td><td><input type="text" data-cfg="' + d[0] + '" value="' + esc(CFG.kv[d[0]]) + '" style="width:200px"></td></tr>'; }).join('') +
+    '</tbody></table></div><div class="card"><h2>Counterparty rules</h2><div class="note">First matching rule wins. Pattern is a case-insensitive regular expression tested against the sender (credits) or the recipient (transfers); “Look in” = <code>bank</code> tests the recipient bank instead. “Client name” assigns the client the money belongs to. Anything unmatched is shown as unclassified and raised as an open item.</div><table><thead><tr><th>Name</th><th>Pattern</th><th>Direction</th><th>Category</th><th>Side</th><th>Client name</th><th></th></tr></thead><tbody>' +
+    CFG.rules.map(function (r, i) {
+      return '<tr><td><input type="text" data-rule="' + i + '|0" value="' + esc(r[0]) + '" style="width:90px"><select data-rule="' + i + '|1">' + ['cp', 'bank'].map(function (o) { return '<option' + (o === r[1] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td><input type="text" data-rule="' + i + '|2" value="' + esc(r[2]) + '" style="width:300px"></td>' +
+        '<td><select data-rule="' + i + '|3">' + ['in', 'out', 'any'].map(function (o) { return '<option' + (o === r[3] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td>' +
+        '<td><select data-rule="' + i + '|4">' + FX.CATS.map(function (o) { return '<option' + (o === r[4] ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></td>' +
+        '<td><select data-rule="' + i + '|5">' + ['client', 'partner', 'house'].map(function (o) { return '<option' + (o === r[5] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td>' +
+        '<td><input type="text" data-rule="' + i + '|6" value="' + esc(r[6] || '') + '" style="width:180px" placeholder="(optional)"></td>' +
+        '<td><button data-delrule="' + i + '">✕</button></td></tr>';
+    }).join('') + '</tbody></table><div class="row" style="margin-top:10px"><button id="rule-add">+ Add rule</button><button class="primary" id="cfg-apply">Apply &amp; rebuild</button><button id="cfg-reset">Reset to defaults</button></div></div>';
+  return h;
+}
+function helpView() {
+  return '<div class="card"><h2>How it works</h2>' +
+    '<p><b>Scope:</b> one local-currency (NGN) bank account at master level. Further accounts are in the registry and would be added as modules; the same in/out categories apply to all of them.</p>' +
+    '<p><b>Daily:</b> download the bank transactions CSV (any range, overlapping rows are skipped) and drop it here. Optionally drop the PayOut / PayIn order exports and the wallet balance history so payouts are tied to the admin order and funds are split into client and house money.</p>' +
+    '<p><b>What the statement hides:</b> transfers are debited <i>amount + fee + EMTL (50) + VAT on the fee</i>; credits are credited <i>amount − fee − VAT</i>; VAT is not shown in the file (in the sample it starts on 14 Dec 2026 at 10:40). Held credits do not move the available balance until released. Savings movements leave the available balance. A failed transfer is debited first and refunded later. The engine models all of this, so every statement balance is reproduced to the cent; a row that is not reproduced is a Balance break.</p>' +
+    '<p><b>Categories:</b> client pay-ins (VA), settlement partner pay-ins / payouts, client payouts (to a client VA or a client bank account), own-account transfers, internal VA funding (a transfer from the wallet to a client VA that returns as a VA credit, so it nets to zero), savings, failed transfers (net of refund), test / internal. Edit the counterparty rules in Settings.</p>' +
+    '<p><b>Open items</b> are generated every run: balance breaks, failed transfers not refunded, held credits not released, unclassified counterparties, own-account transfers awaiting the other account, and admin mismatches.</p>' +
+    '<p><b>This demo:</b> everything is generated sample data held in memory only. Export state downloads a file; nothing is stored in your browser. The tool itself is one readable file with no libraries and a Content-Security-Policy that blocks all network access.</p></div>';
+}
+function render() {
+  $('#loadlog').textContent = log;
+  $('#keepmsg').textContent = (saveWarn ? saveWarn + ' · ' : '') + 'Loaded in this page (memory only): ' + S.banka.rows.length + ' Bank A rows' + (S.savedAt ? ' · state saved ' + S.savedAt : '');
+  var show = out || view === 'settings' || view === 'help' || view === 'accounts';
+  $('#out').classList.toggle('hide', !show);
+  if (!show) return;
+  $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-tab="' + t[0] + '"' + (t[0] === view ? ' class="on"' : '') + '>' + t[1] + (t[0] === 'open' && out ? ' (' + out.stats.openCount + ')' : '') + '</button>'; }).join('');
+  var el = $('#view'), sx = window.scrollY;
+  if (view === 'settings') el.innerHTML = settingsView();
+  else if (view === 'help') el.innerHTML = helpView();
+  else if (!out && view !== 'accounts') el.innerHTML = '<div class="banner info">Drop the Bank A transactions CSV to begin.</div>';
+  else { TT = out ? fxTables_(out) : { accounts: { header: ['Account', 'Currency', 'Entity', 'Source', 'Status'], num: [], rows: FX.REGISTRY.map(function (a) { return [a.name, a.ccy, a.entity, a.source, a.status]; }) } }; el.innerHTML = view_(view); }
+  window.scrollTo(0, sx);
+}
+function csvOf(t) {
+  function q(v) { v = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  return [t.header].concat(t.rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+}
+function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { view = b.dataset.tab; try { memStore.setItem(LS.view, JSON.stringify({ view: view })); } catch (x) {} render(); return; }
+  if (b.dataset.csv) { var id = b.dataset.csv; if (TT && TT[id]) download(new Blob(['﻿' + csvOf(TT[id])], { type: 'text/csv' }), 'Fiat Recon ' + id + ' ' + (out ? out.asOf : '') + '.csv'); return; }
+  if (b.id === 'theme') { var r = document.documentElement; var dark = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches); r.dataset.theme = dark ? 'light' : 'dark'; return; }
+  if (b.id === 'b-export') { if (!S.banka.rows.length) { alert('Nothing to export yet.'); return; } download(new Blob([stateJson()], { type: 'application/json' }), 'Fiat Recon state - ' + (out ? out.asOf : 'empty') + '.json'); return; }
+  if (b.id === 'b-clear') { if (confirm('Reset the demo and clear everything loaded in this page?')) { resetAll(); render(); } return; }
+  if (b.id === 'b-sample') { loadSample(); return; }
+  if (b.id === 'cfg-apply') {
+    document.querySelectorAll('[data-cfg]').forEach(function (i) { CFG.kv[i.dataset.cfg] = i.value; });
+    document.querySelectorAll('[data-rule]').forEach(function (i) { var p = i.dataset.rule.split('|'); CFG.rules[+p[0]][+p[1]] = i.value; });
+    saveCfg(); rebuild(); render(); return;
+  }
+  if (b.id === 'cfg-reset') { CFG = { kv: {}, rules: FX.RULES.map(function (r) { return r.slice(); }) }; FX.PARAMS.forEach(function (p) { CFG.kv[p[0]] = p[1]; }); try { memStore.removeItem(LS.cfg); } catch (x) {} rebuild(); render(); return; }
+  if (b.id === 'rule-add') { CFG.rules.push(['NEW', 'cp', '', 'any', FX.CATS[0], 'client', '']); saveCfg(); render(); return; }
+  if (b.dataset.delrule !== undefined) { CFG.rules.splice(+b.dataset.delrule, 1); saveCfg(); rebuild(); render(); return; }
+});
+document.addEventListener('input', function (e) {
+  var t = e.target;
+  if (t.dataset.search) { search[t.dataset.search] = t.value; var pos = t.selectionStart; render(); var n = document.querySelector('[data-search="' + t.dataset.search + '"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.id === 'asof') { asof = t.value; rebuild(); render(); return; }
+  if (t.dataset.ed) {
+    var p = t.dataset.ed.split('|'), id = p[0], col = p[1], i = +p[2], val = t.value;
+    if (id === 'open') { var key = TT.openKeys[i], n = S.notes[key] || { status: 'Open', note: '' }; if (col === 'Status') n.status = val; else n.note = val; S.notes[key] = n; }
+    try { rebuild(); } catch (x) { log = '✗ ' + x.message; }
+    render();
+  }
+});
+var drop = $('#drop'), pickEl = $('#pick');
+drop.addEventListener('click', function () { pickEl.click(); });
+drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') pickEl.click(); });
+pickEl.addEventListener('change', function () { handleFiles(Array.from(pickEl.files)); pickEl.value = ''; });
+['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function (e) { handleFiles(Array.from(e.dataTransfer.files)); });
+window.addEventListener('dragover', function (e) { e.preventDefault(); });
+window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+window.__fiat = { handleFiles: handleFiles, S: function () { return S; }, out: function () { return out; } };
+loadState();
+try { rebuild(); } catch (e) { log = '✗ Could not rebuild saved history: ' + e.message; }
+render();
+})();
+
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("b-sample");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

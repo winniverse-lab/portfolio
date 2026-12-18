@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USD Payout Flow Design — Demo</title>
+<style>
+:root{
+  --bg:#f4f6f9;--surface:#fff;--ink:#16223a;--muted:#5b6678;--line:#d9dee7;--accent:#1d5c8f;--accent-soft:#e3edf6;
+  --client:#dbe8fb;--client-b:#2f72d6;--bank:#eaeae4;--bank-b:#85857a;--income:#dff0df;--income-b:#4a9a4a;
+  --node:#fff;--node-b:#b4b4a6;--leg:#6b6b5f;--ok:#1f7a35;--ok-bg:#e2f1e3;--warn:#8a5a00;--warn-bg:#fbf1cc;--bad:#b42318;--bad-bg:#fde8e6;--info:#1d5c8f;--info-bg:#e3edf6;
+  --zone:#f6f6f1;--badge:#1b1b1b;--badge-t:#fff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1520;--surface:#172030;--ink:#e6ebf2;--muted:#9aa5b8;--line:#2a3547;--accent:#7db4e3;--accent-soft:#1d3047;
+  --client:#1c3558;--client-b:#6ea4ee;--bank:#2a2d2b;--bank-b:#9a9a8c;--income:#1c3a22;--income-b:#6fc26f;
+  --node:#1b2536;--node-b:#4a566a;--leg:#a7b0c0;--ok:#8fd39a;--ok-bg:#1a3320;--warn:#f0d36a;--warn-bg:#352e12;--bad:#ff9b90;--bad-bg:#3d1d1b;--info:#7db4e3;--info-bg:#1d3047;
+  --zone:#1a2231;--badge:#e6ebf2;--badge-t:#10151f;
+  color-scheme:dark;}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.demo-bar{background:var(--warn-bg);color:var(--warn);font-size:13px;padding:8px 16px;text-align:center;border-bottom:1px solid var(--line)}
+.demo-bar a{color:inherit;font-weight:600;margin-left:8px}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 56px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+h1{margin:0;font-size:26px;line-height:1.2}
+h2{margin:0 0 8px;font-size:17px}
+.hint{margin:6px 0 0;color:var(--muted);max-width:80ch}
+.hint b{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg{flex-wrap:wrap}.seg button{border:0;background:var(--surface);padding:7px 12px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.seg button+button{border-left:1px solid var(--line)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.field{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.field input,.field select{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--ink)}
+.field input[type=number]{width:110px}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.diagram{padding:8px}
+svg{width:100%;height:auto;display:block}
+svg text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;fill:var(--ink)}
+.nodebox{fill:var(--node);stroke:var(--node-b);stroke-width:2}
+.node.client .nodebox{fill:var(--client);stroke:var(--client-b)}
+.node.bank .nodebox{fill:var(--bank);stroke:var(--bank-b)}
+.node.income .nodebox{fill:var(--income);stroke:var(--income-b)}
+.node .t{font-size:16px;font-weight:700}
+.node .s{font-size:12px;fill:var(--muted)}
+.node .v{font-size:13px;font-weight:600}
+.zone{fill:var(--zone);stroke:var(--node-b);stroke-width:2}
+.zone2{fill:var(--surface);stroke:var(--node-b);stroke-width:2}
+.zl{font-size:13px;font-weight:600;fill:var(--muted)}
+.leg{fill:none;stroke:var(--leg);stroke-width:3;opacity:.35;transition:opacity .25s}
+.leg.green{stroke:var(--income-b)}.leg.blue{stroke:var(--client-b)}
+.leg.on{opacity:1}
+.leg.done{opacity:.8}
+.leg.on{stroke-dasharray:10 7;animation:flow 0.9s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-34}}
+@media (prefers-reduced-motion:reduce){.leg.on{animation:none;stroke-dasharray:none}}
+.ret{fill:none;stroke:var(--leg);stroke-width:2.5;stroke-dasharray:9 7;opacity:.4}
+.lbl{font-size:12.5px;fill:var(--muted);opacity:.0;transition:opacity .25s}
+.lbl.show{opacity:1;fill:var(--ink);font-weight:600}
+.lbl.static{opacity:1;fill:var(--muted);font-weight:400}
+.badge{cursor:pointer}
+.badge circle{fill:var(--badge);stroke:var(--surface);stroke-width:2}
+.badge text{fill:var(--badge-t);font-size:14px;font-weight:700;text-anchor:middle}
+.badge.g circle{fill:var(--income-b)}.badge.b circle{fill:var(--client-b)}
+.badge.active circle{stroke:var(--accent);stroke-width:4}
+.badge:focus-visible circle{stroke:var(--accent);stroke-width:4}
+.node.hot .nodebox{stroke-width:4;stroke:var(--accent)}
+.chip{display:inline-block;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;padding:4px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:2px 4px 2px 0}
+.chip.req{background:var(--warn-bg);color:var(--warn)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.steps button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:13px}
+.steps button[aria-current="step"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.steps button.seen{border-color:var(--accent)}
+.stepcard h2{display:flex;gap:8px;align-items:center}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--badge);color:var(--badge-t);font-size:14px}
+.stepcard p{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.break{background:var(--bad-bg);color:var(--bad)}
+.pill.wait{background:var(--line);color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.tablewrap{overflow-x:auto}
+.cmp .bar{display:flex;height:22px;border-radius:5px;overflow:hidden;border:1px solid var(--line);margin:4px 0 2px}
+.cmp .bar span{display:block;height:100%}
+.b-cash{background:var(--bank-b)}.b-owed{background:var(--warn)}.b-unc{background:var(--bad)}
+.legend{font-size:12.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+details summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:20px}
+details li{margin:4px 0}
+.note{font-size:13px;color:var(--muted)}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<div class="wrap">
+  <header>
+    <h1>USD Payout Flow Design</h1>
+    <p class="hint"><b>What this demo shows:</b> step through a client USDC-to-USD convert-sell and payout, see the matching keys and balances at each leg, and compare same-day vs next-working-day FX settlement at day end.</p>
+  </header>
+
+  <section class="card controls" aria-label="Controls">
+    <div class="field" id="modeField"><span id="modeLbl">FX settlement:</span>
+      <div class="seg" role="group" aria-labelledby="modeLbl">
+        <button type="button" id="mSame" aria-pressed="true">Same day</button>
+        <button type="button" id="mNext" aria-pressed="false">Next working day</button>
+      </div>
+    </div>
+    <label class="field">Amount sold (USDC) <input type="number" id="amt" value="500000" min="10000" max="2000000" step="10000"></label>
+    <label class="field">Payouts <select id="npay"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <label class="field"><input type="checkbox" id="unc"> What if: a prefund with no deposit</label>
+  </section>
+
+  <div class="grid">
+    <section class="card diagram" aria-label="Money flow diagram">
+      <svg id="svg" viewBox="0 0 960 590" role="img" aria-labelledby="svgT svgD">
+        <title id="svgT">USD payout money flow</title>
+        <desc id="svgD">Client deposits USDC to a receiving wallet. Fees go to a revenue wallet, the rest is forwarded to an FX provider, which pays USD into the bank account. The bank account prefunds the client virtual account, which pays the beneficiary.</desc>
+        <!-- zones -->
+        <rect class="zone" x="20" y="330" width="920" height="245" rx="14"/>
+        <text class="zl" x="925" y="356" text-anchor="end">Bank A (same pattern for other channels)</text>
+        <rect class="zone2" x="50" y="372" width="620" height="180" rx="12"/>
+        <text class="zl" x="655" y="394" text-anchor="end" id="pooledLbl">Pooled account: holds all client VA money</text>
+        <!-- legs -->
+        <path id="leg2" class="leg" d="M200 100 H298" marker-end="url(#ah)"/>
+        <path id="leg3" class="leg green" d="M405 140 V198" marker-end="url(#ahg)"/>
+        <path id="leg4" class="leg" d="M510 100 H698" marker-end="url(#ah)"/>
+        <path id="leg5" class="leg blue" d="M310 470 H398" marker-end="url(#ahb)"/>
+        <path id="leg6" class="leg blue" d="M620 470 H728" marker-end="url(#ahb)"/>
+        <path id="leg7" class="leg" d="M795 140 V300 H190 V410" marker-end="url(#ah)"/>
+        <path id="legR" class="ret" d="M820 515 Q 680 585 510 512" marker-end="url(#ahr)"/>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--leg)"/></marker>
+          <marker id="ahg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--income-b)"/></marker>
+          <marker id="ahb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--client-b)"/></marker>
+          <marker id="ahr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--leg)"/></marker>
+        </defs>
+        <text class="lbl static" x="640" y="575" text-anchor="end" font-size="12">return (later): the house bears the SWIFT fee and makes the VA whole</text>
+        <!-- nodes -->
+        <g class="node client" id="nClient"><rect class="nodebox" x="30" y="60" width="170" height="80" rx="10"/>
+          <text class="t" x="115" y="88" text-anchor="middle">Client</text><text class="s" x="115" y="107" text-anchor="middle">books USDC to USD</text><text class="s" x="115" y="123" text-anchor="middle">convert-sell (trade ID)</text></g>
+        <g class="node" id="nRecv"><rect class="nodebox" x="300" y="60" width="210" height="80" rx="10"/>
+          <text class="t" x="405" y="86" text-anchor="middle">Receiving wallet</text><text class="s" x="405" y="104" text-anchor="middle">USDC deposit: sold + our fees</text><text class="v" id="vRecv" x="405" y="125" text-anchor="middle"></text></g>
+        <g class="node" id="nFx"><rect class="nodebox" x="700" y="60" width="190" height="80" rx="10"/>
+          <text class="t" x="795" y="86" text-anchor="middle">FX provider</text><text class="s" x="795" y="104" text-anchor="middle">buys the USDC, settles USD</text><text class="v" id="vFx" x="795" y="125" text-anchor="middle"></text></g>
+        <g class="node income" id="nRev"><rect class="nodebox" x="300" y="200" width="210" height="72" rx="10"/>
+          <text class="t" x="405" y="226" text-anchor="middle">Revenue wallet</text><text class="s" x="405" y="244" text-anchor="middle">service + SWIFT fees (USDC)</text><text class="v" id="vRev" x="405" y="262" text-anchor="middle"></text></g>
+        <g class="node bank" id="nBank"><rect class="nodebox" x="80" y="410" width="230" height="120" rx="10"/>
+          <text class="t" x="195" y="438" text-anchor="middle">Bank account</text><text class="s" x="195" y="457" text-anchor="middle">prefund float + SWIFT fee prefund</text>
+          <text class="s" x="195" y="486" text-anchor="middle">pooled balance</text><text class="v" id="vPool" x="195" y="504" text-anchor="middle"></text></g>
+        <g class="node client" id="nVa"><rect class="nodebox" x="400" y="410" width="220" height="120" rx="10"/>
+          <text class="t" x="510" y="438" text-anchor="middle">Client virtual account</text><text class="s" x="510" y="457" text-anchor="middle">trade USD only, empty at day end</text>
+          <text class="s" x="510" y="486" text-anchor="middle">VA balance</text><text class="v" id="vVa" x="510" y="504" text-anchor="middle"></text></g>
+        <g class="node" id="nBen"><rect class="nodebox" x="730" y="420" width="190" height="100" rx="10"/>
+          <text class="t" x="825" y="452" text-anchor="middle">Beneficiary</text><text class="s" x="825" y="472" text-anchor="middle">bank payout</text><text class="s" x="825" y="488" text-anchor="middle">(request ID)</text></g>
+        <!-- labels -->
+        <text class="lbl" id="l2" x="250" y="122" text-anchor="middle"></text>
+        <text class="lbl" id="l3" x="418" y="176"></text>
+        <text class="lbl" id="l4" x="604" y="122" text-anchor="middle"></text>
+        <text class="lbl" id="l5" x="354" y="492" text-anchor="middle"></text>
+        <text class="lbl" id="l6" x="674" y="492" text-anchor="middle"></text>
+        <text class="lbl" id="l7" x="500" y="290" text-anchor="middle"></text>
+        <text class="lbl" id="l1" x="115" y="160" text-anchor="middle"></text>
+        <!-- badges -->
+        <g class="badge" id="b1" tabindex="0" role="button" aria-label="Step 1: trade"><circle cx="38" cy="66" r="15"/><text x="38" y="71">1</text></g>
+        <g class="badge" id="b2" tabindex="0" role="button" aria-label="Step 2: deposit"><circle cx="250" cy="76" r="15"/><text x="250" y="81">2</text></g>
+        <g class="badge g" id="b3" tabindex="0" role="button" aria-label="Step 3: fees kept"><circle cx="405" cy="170" r="15" transform="translate(-30 0)"/><text x="375" y="175">3</text></g>
+        <g class="badge" id="b4" tabindex="0" role="button" aria-label="Step 4: forward to FX provider"><circle cx="604" cy="76" r="15"/><text x="604" y="81">4</text></g>
+        <g class="badge b" id="b5" tabindex="0" role="button" aria-label="Step 5: prefund"><circle cx="354" cy="448" r="15"/><text x="354" y="453">5</text></g>
+        <g class="badge b" id="b6" tabindex="0" role="button" aria-label="Step 6: payout"><circle cx="674" cy="448" r="15"/><text x="674" y="453">6</text></g>
+        <g class="badge" id="b7" tabindex="0" role="button" aria-label="Step 7: FX settlement"><circle cx="795" cy="240" r="15"/><text x="795" y="245">7</text></g>
+        <text class="lbl static" x="30" y="575" font-size="12" id="clock" style="display:none"></text>
+      </svg>
+      <p class="note" style="margin:4px 8px 0">Dashed = matched by a key, animated = money moving in the current step. Click a numbered badge to jump to that step.</p>
+    </section>
+
+    <aside style="display:grid;gap:16px;grid-template-columns:minmax(0,1fr)">
+      <section class="card stepcard" aria-live="polite">
+        <div class="controls" style="margin-bottom:10px">
+          <button class="btn" id="prev" type="button">← Back</button>
+          <button class="btn primary" id="next" type="button">Next step →</button>
+          <button class="btn" id="play" type="button">▶ Play</button>
+          <button class="btn" id="reset" type="button">Restart</button>
+        </div>
+        <ol class="steps" id="stepNav" aria-label="Steps"></ol>
+        <h2 id="stTitle" style="margin-top:12px"></h2>
+        <div id="stBody"></div>
+      </section>
+      <section class="card">
+        <h2>Matching keys on this step</h2>
+        <div class="tablewrap"><table id="ledger"><thead><tr><th>Record</th><th>Key</th><th class="n">Amount</th><th>State</th></tr></thead><tbody></tbody></table></div>
+        <p class="note" style="margin:8px 0 0"><span class="chip">trade ID</span> links the deposit, the FX provider confirmation and the prefund. <span class="chip req">request ID</span> links the request, the API call and the bank payout.</p>
+      </section>
+    </aside>
+  </div>
+
+  <div class="two">
+    <section class="card cmp" aria-label="Day-end comparison">
+      <h2>Day-end pooled account: same day vs next working day</h2>
+      <p class="note" style="margin-top:0">Same trade, same payouts. Only the timing of step 7 changes. Own funds tie in both cases, but the cash we can use to prefund is very different.</p>
+      <div id="cmp"></div>
+    </section>
+    <section class="card" aria-label="Reconciliation checks">
+      <h2>Reconciliation checks (end of day, <span id="chkMode"></span>)</h2>
+      <div class="tablewrap"><table id="checks"><thead><tr><th>Check</th><th>Sum</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Other checks the design defines</h2>
+    <p class="note" style="margin-top:0">Summarised in my own words. Every break opens a case with an owner, evidence and an audit trail; the module reports and never moves money.</p>
+    <details open><summary>Matching and controls</summary><ul>
+      <li>Each trade needs a unique trade ID and each payout request a unique request ID, with each request tied to exactly one trade. The request ID doubles as the API idempotency key and the bank payment reference.</li>
+      <li>Every request must match its API instruction and bank payout one-to-one on amount, currency, beneficiary and VA. A retry after a timeout must never produce a second payout.</li>
+      <li>Three-way trade match: what was sold, what the client deposited (by transaction hash), and the USD prefunded must agree after the rate and fees.</li>
+      <li>Each request may draw only on its own trade's prefund, and never beyond the VA balance. Any other leftover amount is a stray balance.</li>
+      <li>Pre-payout gates (balance, complete beneficiary, screening, new-beneficiary hold, limits, duplicate and exposure flags) must all pass before the API call. A payout sent without them is a critical break.</li>
+    </ul></details>
+    <details><summary>Exposure, income and returns</summary><ul>
+      <li>A prefund with no crypto after about an hour (threshold to be confirmed by Treasury) alerts Treasury; still uncovered at day end it escalates and blocks further prefunds for that client.</li>
+      <li>Available funds must stay above a Treasury floor per channel. Below zero means client money is not fully covered.</li>
+      <li>The service spread and SWIFT fees are kept as USDC by forwarding only what the FX provider needs, then moved to the revenue wallet. A shortfall from the provider is covered from there.</li>
+      <li>Returned payouts are matched to the original by request ID. The return lands on the VA and is tracked until refunded or paid again.</li>
+      <li>Rates are compared with a reference price at booking, each payout's channel with the routing rule, and every scheduled run is logged so a missed run or missing statement raises a case.</li>
+    </ul></details>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+const FX=0.9975, SPREAD=0.0004, SWIFT=20, POOL0=5000000, REV0=120000, SWPRE0=100000, FLOOR=4500000;
+const $=id=>document.getElementById(id);
+const f0=n=>Math.round(n).toLocaleString('en-US');
+let mode='same', step=0, timer=null;
+
+function params(){
+  let sold=parseFloat($('amt').value); if(!(sold>=10000)) sold=500000; sold=Math.min(sold,2000000);
+  const n=parseInt($('npay').value,10)||2;
+  const clientRate=FX-SPREAD;
+  const gross=sold*clientRate, swift=n*SWIFT, tradeUsd=Math.round(gross-swift);
+  const fwd=Math.ceil(tradeUsd/FX), rev=sold-fwd, bps=rev-swift;
+  const unc=$('unc').checked?300000:0;
+  return {sold,n,clientRate,gross,swift,tradeUsd,fwd,rev,bps,unc};
+}
+// state of every balance after a given step in a given mode
+function state(s,m,p){
+  const st={recv:0,revW:REV0,pool:POOL0,va:0,owed:0,unconf:0,swpre:SWPRE0,paidByFx:0};
+  if(s>=2) st.recv+=p.sold;
+  if(s>=3){st.recv-=p.rev;st.revW+=p.rev;}
+  if(s>=4) st.recv-=p.fwd;
+  if(s>=5){st.va+=p.tradeUsd+p.unc;st.owed+=p.tradeUsd;st.unconf+=p.unc;}
+  if(s>=6){st.va-=p.tradeUsd+p.unc;st.pool-=p.tradeUsd+p.unc;}
+  if(s>=7&&m==='same'){st.pool+=p.tradeUsd;st.owed-=p.tradeUsd;st.paidByFx=p.tradeUsd;}
+  if(s>=8){st.pool-=p.swift;st.swpre-=p.swift;}
+  st.cash=st.pool-st.va;
+  return st;
+}
+function dayEnd(m,p){
+  const st=state(8,m,p);
+  const target=(POOL0-100000)+st.swpre; // prefund float + SWIFT fee prefund
+  st.target=target; st.avail=st.cash-st.swpre;
+  st.fund=st.cash+st.owed+st.unconf;
+  return st;
+}
+
+const STEPS=[
+ null,
+ {t:'Client books the trade',legs:[],nodes:['nClient'],lbl:{l1:p=>'trade ID T-001'},
+  body:p=>`<p>The client books a USDC to USD convert-sell: <b>${f0(p.sold)} USDC</b>. The rate shown is the FX provider's rate ${FX} less our 4 bps service spread, so <b>${p.clientRate.toFixed(4)}</b>.</p>
+  <table><tr><td>${f0(p.sold)} × ${p.clientRate.toFixed(4)}</td><td class="n">${f0(p.gross)} USD</td></tr>
+  <tr><td>SWIFT fee, ${p.n} payout${p.n>1?'s':''} × ${SWIFT}</td><td class="n">− ${f0(p.swift)} USD</td></tr>
+  <tr><th>Trade USD the client receives</th><th class="n">${f0(p.tradeUsd)} USD</th></tr></table>
+  <p class="note">Nothing moves yet. The trade ID is created here and every later record must carry it.</p>`,
+  led:p=>[['Trade booked','trade ID T-001',f0(p.sold)+' USDC','ok']]},
+ {t:'Client deposits the USDC',legs:['leg2'],nodes:['nRecv'],lbl:{l2:p=>f0(p.sold)+' USDC'},
+  body:p=>`<p>The client deposits exactly the USDC it sold into the receiving wallet: <b>${f0(p.sold)} USDC</b>, which already includes our fees. The deposit is matched to the trade by its transaction hash and amount.</p>
+  <p class="note">A deposit with no trade, a trade with no deposit, or a deposit that differs from the amount sold plus fees is a break.</p>`,
+  led:p=>[['USDC deposit','trade ID T-001 + tx hash',f0(p.sold)+' USDC','ok']]},
+ {t:'Fees and spread are kept',legs:['leg3'],nodes:['nRev'],lbl:{l3:p=>f0(p.rev)+' USDC'},
+  body:p=>`<p>We do not forward the whole deposit. The part that is ours is moved to the revenue wallet in USDC, so it never touches client money or the bank.</p>
+  <table><tr><td>Service spread (4 bps)</td><td class="n">${f0(p.bps)} USDC</td></tr>
+  <tr><td>SWIFT fees (${p.n} × ${SWIFT})</td><td class="n">${f0(p.swift)} USDC</td></tr>
+  <tr><th>Moved to revenue wallet</th><th class="n">${f0(p.rev)} USDC</th></tr></table>`,
+  led:p=>[['Move to revenue wallet','trade ID T-001',f0(p.rev)+' USDC','ok']]},
+ {t:'Forward only what is needed',legs:['leg4'],nodes:['nFx'],lbl:{l4:p=>f0(p.fwd)+' USDC'},
+  body:p=>`<p>Only the USDC needed to cover the trade USD at the provider's rate is forwarded: ${f0(p.tradeUsd)} ÷ ${FX} rounded up = <b>${f0(p.fwd)} USDC</b>. The provider sends a confirmation for that trade.</p>
+  <p>Receiving wallet roll-forward: ${f0(p.sold)} deposited − ${f0(p.fwd)} forwarded − ${f0(p.rev)} moved = <b>${f0(p.sold-p.fwd-p.rev)}</b>.</p>`,
+  led:p=>[['Forward to FX provider','trade ID T-001 + tx hash',f0(p.fwd)+' USDC','ok'],['Provider confirmation','trade ID T-001',f0(p.tradeUsd)+' USD','ok']]},
+ {t:'Prefund the client account',legs:['leg5'],nodes:['nVa','nBank'],lbl:{l5:p=>f0(p.tradeUsd)+' USD'},
+  body:(p,m)=>`<p>We credit the client's virtual account with the trade USD by a book transfer, often before the crypto or the FX provider's USD has arrived. It is an internal transfer, so the <b>pooled balance does not change</b>, but our own cash drops by ${f0(p.tradeUsd)} and the provider now owes us the same.</p>
+  ${p.unc?`<p class="note" style="color:var(--bad)">What if: a second prefund of ${f0(p.unc)} USD is booked for a client who never deposits. It has no provider confirmation behind it.</p>`:''}`,
+  led:p=>{const r=[['Prefund book transfer','trade ID T-001',f0(p.tradeUsd)+' USD','ok']];if(p.unc)r.push(['Prefund, no deposit','trade ID T-002',f0(p.unc)+' USD','break']);return r;}},
+ {t:'Payout by API',legs:['leg6'],nodes:['nVa'],lbl:{l6:p=>p.n+' payout'+(p.n>1?'s':'')+' of '+f0(p.tradeUsd/p.n)},
+  body:p=>`<p>The client submits ${p.n} payout request${p.n>1?'s':''}. After the pre-payout checks pass, each is sent to the bank by API automatically. The request ID is the idempotency key and appears on the bank payout, so request, API call and bank debit match one-to-one.</p>
+  <p>Client virtual account: ${f0(p.tradeUsd)} prefund − ${f0(p.tradeUsd)} payouts = <b>0</b>.</p>`,
+  led:p=>{const r=[];for(let i=1;i<=p.n;i++){r.push(['Request / API / bank payout #'+i,'request ID REQ-00'+i,f0(p.tradeUsd/p.n)+' USD','ok']);}return r;}},
+ {t:'FX provider settles the USD',legs:['leg7'],nodes:['nFx','nBank'],lbl:{l7:(p,m)=>f0(p.tradeUsd)+' USD · '+(m==='same'?'within minutes (same day)':'next working day')},
+  body:(p,m)=>m==='same'
+   ?`<p>The provider pays <b>${f0(p.tradeUsd)} USD</b> into the pooled account within minutes of receiving the crypto. Because we forwarded only what was needed, this equals what we credited.</p><p>Own cash is back to where it started and nothing is left unsettled at day end.</p>`
+   :`<p>This provider setting pays <b>${f0(p.tradeUsd)} USD on the next working day</b>. The payout in step 6 has already left the bank, so at day end the pooled account is down by that amount and the provider still owes it.</p><p class="note">That is not a break by itself, but it must be backed by a confirmation, and it eats into the cash we can use for new prefunds.</p>`,
+  led:(p,m)=>[['Provider USD received','trade ID T-001',f0(p.tradeUsd)+' USD',m==='same'?'ok':'wait']]},
+ {t:'Day-end proof',legs:[],nodes:['nBank'],lbl:{},
+  body:(p,m)=>{const e=dayEnd(m,p);return `<p>SWIFT fees of <b>${f0(p.swift)}</b> are charged by the bank. Now the day is proven: see the checks below. Pooled account at day end: <b>${f0(e.pool)} USD</b> (${m==='same'?'same day':'next working day'}).</p>
+  <p>Own cash ${f0(e.cash)} + owed by provider ${f0(e.owed+e.unconf)} = <b>${f0(e.fund)}</b> against a target of ${f0(e.target)}.</p>`;},
+  led:(p)=>[['Bank SWIFT fee charge','per transaction',f0(p.swift)+' USD','ok'],['Bank statement','pooled ending','agrees','ok']]}
+];
+
+function checksFor(m,p){
+  const e=dayEnd(m,p), c=[];
+  c.push(['1. Each customer',`0 + ${f0(p.tradeUsd+p.unc)} prefund − ${f0(p.tradeUsd+p.unc)} payouts = ${f0(e.va)}`,e.va===0?['ok','VA is empty']:['break','Stray balance']]);
+  const paid=m==='same'?p.tradeUsd:0;
+  c.push(['2. Pooled account',`${f0(POOL0)} + ${f0(paid)} from provider − ${f0(p.tradeUsd+p.unc)} payouts − ${f0(p.swift)} fees = ${f0(e.pool)}`,['ok','Matches the bank']]);
+  const tie=Math.abs(e.fund-e.target)<1;
+  c.push(['3. Own funds',`Own cash ${f0(e.cash)} + owed ${f0(e.owed+e.unconf)} = ${f0(e.fund)} (target ${f0(e.target)})`,!tie?['break','Does not tie']:(e.unconf?['break',f0(e.unconf)+' owed with no confirmation']:['ok','Ties to target'])]);
+  c.push(['4. Available funds',`Own cash ${f0(e.cash)} − SWIFT prefund ${f0(e.swpre)} = ${f0(e.avail)} (floor ${f0(FLOOR)})`,e.avail<0?['break','Client money not covered']:e.avail<FLOOR?['warn','Below floor: alert Treasury']:['ok','Above floor']]);
+  c.push(['5. Provider unsettled',`Credited ${f0(p.tradeUsd+p.unc)} − paid ${f0(paid)} = ${f0(e.owed+e.unconf)}`,e.unconf?['break','Prefund with no crypto']:(e.owed?['info','Timing, backed by confirmation']:['ok','Nothing owed'])]);
+  c.push(['6. Income',`Revenue wallet ${f0(REV0)} + ${f0(p.rev)} = ${f0(REV0+p.rev)} USDC; receiving wallet ${f0(p.sold)} − ${f0(p.fwd)} − ${f0(p.rev)} = ${f0(p.sold-p.fwd-p.rev)}`,['ok','Matches wallet records']]);
+  return c;
+}
+
+function render(){
+  const p=params(), st=state(step,mode,p), S=STEPS[step]||null;
+  // diagram
+  ['leg2','leg3','leg4','leg5','leg6','leg7'].forEach((id,i)=>{
+    const n=[2,3,4,5,6,7][i];
+    const el=$(id); el.classList.toggle('on',!!S&&S.legs.indexOf(id)>=0);
+    el.classList.toggle('done',step>n||(S&&step===n&&false));
+  });
+  $('leg7').style.opacity='';
+  $('legR').style.opacity=step>=6?'.7':'';
+  document.querySelectorAll('.node').forEach(n=>n.classList.toggle('hot',!!S&&S.nodes.indexOf(n.id)>=0));
+  ['l1','l2','l3','l4','l5','l6','l7'].forEach(id=>{const el=$(id);const fn=S&&S.lbl[id];el.textContent=fn?fn(p,mode):'';el.classList.toggle('show',!!fn);});
+  for(let i=1;i<=7;i++)$('b'+i).classList.toggle('active',step===i);
+  $('vRecv').textContent=f0(st.recv)+' USDC';
+  $('vFx').textContent=st.owed+st.unconf>0?'owes us '+f0(st.owed+st.unconf)+' USD':'owes us 0';
+  $('vRev').textContent=f0(st.revW)+' USDC';
+  $('vPool').textContent=f0(st.pool)+' USD';
+  $('vVa').textContent=f0(st.va)+' USD';
+  // nav
+  document.querySelectorAll('#stepNav button').forEach((b,i)=>{b.classList.toggle('seen',i+1<step);if(i+1===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+  $('prev').disabled=step<=1;$('next').disabled=step>=8;
+  // step card
+  if(!S){
+    $('stTitle').innerHTML='Press <i>Next step</i> to start';
+    $('stBody').innerHTML=`<p>Eight steps from the trade to the day-end proof. Opening position: pooled account ${f0(POOL0)} USD, all ours; revenue wallet ${f0(REV0)} USDC; SWIFT fee prefund ${f0(SWPRE0)} USD.</p>`;
+    $('ledger').tBodies[0].innerHTML='<tr><td colspan="4" class="note">No records yet.</td></tr>';
+  } else {
+    $('stTitle').innerHTML=`<span class="num">${step===8?'✓':step}</span> ${S.t}`;
+    $('stBody').innerHTML=S.body(p,mode)+balTable(st);
+    let rows=[];for(let i=1;i<=step;i++){const r=STEPS[i].led(p,mode);rows=rows.concat(r.map(x=>x.concat(i===step)));}
+    $('ledger').tBodies[0].innerHTML=rows.map(r=>{
+      const cls=r[3]==='ok'?'ok':r[3]==='break'?'break':'wait';
+      const lbl=r[3]==='ok'?'matched':r[3]==='break'?'unsupported':'expected next day';
+      const key=r[1].indexOf('request')===0?`<span class="chip req">${r[1]}</span>`:`<span class="chip">${r[1]}</span>`;
+      return `<tr${r[4]?' style="font-weight:600"':''}><td>${r[0]}</td><td>${key}</td><td class="n">${r[2]}</td><td><span class="pill ${cls}">${lbl}</span></td></tr>`;}).join('');
+  }
+  // comparison + checks (day end)
+  const a=dayEnd('same',p), b=dayEnd('next',p);
+  $('cmp').innerHTML=[['Same day',a,'same'],['Next working day',b,'next']].map(([n,e,k])=>{
+    const tot=Math.max(a.pool,b.pool,POOL0)+1; const w=x=>(Math.max(x,0)/POOL0*100).toFixed(2);
+    return `<div style="margin:10px 0"><b>${n}</b>${k===mode?' <span class="pill info">selected</span>':''}
+    <div class="bar" role="img" aria-label="${n}: own cash ${f0(e.cash)}, owed by provider ${f0(e.owed+e.unconf)}"><span class="b-cash" style="width:${w(e.cash)}%"></span><span class="b-owed" style="width:${w(e.owed)}%"></span><span class="b-unc" style="width:${w(e.unconf)}%"></span></div>
+    <div class="tablewrap"><table><tr><td>Pooled account at day end</td><td class="n"><b>${f0(e.pool)}</b></td></tr>
+    <tr><td>Own cash (pooled − client balances)</td><td class="n">${f0(e.cash)}</td></tr>
+    <tr><td>Owed by FX provider</td><td class="n">${f0(e.owed+e.unconf)}</td></tr>
+    <tr><td>Own funds (cash + owed)</td><td class="n">${f0(e.fund)}</td></tr>
+    <tr><td>Available to prefund (floor ${f0(FLOOR)})</td><td class="n"><b>${f0(e.avail)}</b> ${e.avail<FLOOR?'<span class="pill warn">below floor</span>':'<span class="pill ok">ok</span>'}</td></tr></table></div></div>`;}).join('')
+    +'<div class="legend"><span><i class="b-cash"></i>own cash</span><span><i class="b-owed"></i>owed by provider</span><span><i class="b-unc"></i>owed, no confirmation</span></div>';
+  $('chkMode').textContent=mode==='same'?'same-day settlement':'next-working-day settlement';
+  $('checks').tBodies[0].innerHTML=checksFor(mode,p).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><span class="pill ${r[2][0]}">${r[2][1]}</span></td></tr>`).join('');
+  $('mSame').setAttribute('aria-pressed',mode==='same');$('mNext').setAttribute('aria-pressed',mode==='next');
+}
+function balTable(st){
+  return `<div class="tablewrap"><table style="margin-top:8px"><thead><tr><th>Balances now</th><th class="n">Amount</th></tr></thead>
+  <tr><td>Pooled account</td><td class="n">${f0(st.pool)} USD</td></tr><tr><td>Client VA</td><td class="n">${f0(st.va)} USD</td></tr>
+  <tr><td>Own cash</td><td class="n">${f0(st.cash)} USD</td></tr><tr><td>Owed by FX provider</td><td class="n">${f0(st.owed+st.unconf)} USD</td></tr></table></div>`;
+}
+function go(n){step=Math.max(0,Math.min(8,n));render();}
+function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ Play';}}
+$('next').onclick=()=>{stop();go(step+1);};
+$('prev').onclick=()=>{stop();go(step-1);};
+$('reset').onclick=()=>{stop();go(0);};
+$('play').onclick=()=>{
+  if(timer){stop();return;}
+  if(step>=8)go(0);
+  $('play').textContent='⏸ Pause';
+  go(step+1);
+  timer=setInterval(()=>{if(step>=8){stop();return;}go(step+1);},2600);
+};
+$('mSame').onclick=()=>{mode='same';render();};
+$('mNext').onclick=()=>{mode='next';render();};
+['amt','npay','unc'].forEach(id=>$(id).addEventListener('input',render));
+for(let i=1;i<=7;i++){const b=$('b'+i);b.addEventListener('click',()=>{stop();go(i);});b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stop();go(i);}});}
+const nav=$('stepNav');
+for(let i=1;i<=8;i++){const li=document.createElement('li');const b=document.createElement('button');b.type='button';b.textContent=i===8?'Day end':'Step '+i;b.onclick=()=>{stop();go(i);};li.appendChild(b);nav.appendChild(li);}
+window.__demo={go,setMode:m=>{mode=m;render();},state:()=>({step,mode}),checks:()=>checksFor(mode,params())};
+render();
+})();
+</script>
+</body>
+</html>

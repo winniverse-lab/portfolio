@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- SECURITY: this policy blocks ALL network access (no fetch, XHR, images, fonts, frames, forms, third-party scripts). Your files are read and processed inside this page only. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Settlement Reconciliation &amp; Settle Planner — Demo</title>
+<style>
+
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1b2430; --muted:#5b6675; --line:#dfe3ea; --head:#1f3864; --headink:#ffffff;
+  --accent:#2e75b6; --ok-bg:#d9f2e1; --ok:#14683a; --warn-bg:#fff0c2; --warn:#8a5a00; --bad-bg:#fbd5d8; --bad:#a1141f;
+  --info-bg:#e3ebf7; --info:#1f3864; --zebra:#fafbfc;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161c; --card:#1b212b; --ink:#e7ebf1; --muted:#9aa6b6; --line:#2d3644; --head:#2a3d63; --headink:#fff;
+    --accent:#6aa9e6; --ok-bg:#16402a; --ok:#7fe0a5; --warn-bg:#4a3a0c; --warn:#ffd56b; --bad-bg:#4c1a20; --bad:#ff9aa3;
+    --info-bg:#22324d; --info:#a9c8f2; --zebra:#1f2631;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161c; --card:#1b212b; --ink:#e7ebf1; --muted:#9aa6b6; --line:#2d3644; --head:#2a3d63; --headink:#fff;
+  --accent:#6aa9e6; --ok-bg:#16402a; --ok:#7fe0a5; --warn-bg:#4a3a0c; --warn:#ffd56b; --bad-bg:#4c1a20; --bad:#ff9aa3;
+  --info-bg:#22324d; --info:#a9c8f2; --zebra:#1f2631;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--head);color:var(--headink);padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:650}
+header .sub{opacity:.85;font-size:12.5px}
+.lock{margin-left:auto;background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px;font-size:12.5px;white-space:nowrap}
+.wrap{max-width:1500px;margin:0 auto;padding:16px 20px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}
+h3{font-size:14px;margin:18px 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;cursor:pointer;transition:.15s}
+#drop.over{border-color:var(--accent);background:var(--info-bg)}
+#drop strong{font-size:15px}
+button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=number],input[type=date],select{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px;margin-top:14px}
+.f{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.f .dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:var(--line)}
+.f.have .dot{background:#2fa86a}
+.f.need .dot{background:#d9534f}
+.f .t{font-weight:600}
+.f .n{font-size:12px;color:var(--muted);word-break:break-all}
+.tag{font-size:11px;border-radius:4px;padding:1px 6px;margin-left:6px;background:var(--info-bg);color:var(--info);font-weight:600}
+nav#tabs{display:flex;gap:4px;flex-wrap:wrap;margin:14px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
+nav#tabs button{border-radius:999px;padding:6px 14px}
+nav#tabs button.on{background:var(--head);color:#fff;border-color:var(--head)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.metric{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.metric .v{font-size:22px;font-weight:700}
+.metric .l{color:var(--muted);font-size:12.5px}
+.metric.ok{border-left:5px solid #2fa86a}.metric.warn{border-left:5px solid #e0a100}.metric.bad{border-left:5px solid #d9534f}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:640px;margin-bottom:6px}
+table{border-collapse:collapse;width:100%;font-size:12.8px}
+th{background:var(--head);color:var(--headink);position:sticky;top:0;text-align:left;padding:7px 9px;font-weight:600;white-space:nowrap;z-index:1}
+td{padding:5px 9px;border-top:1px solid var(--line);vertical-align:top}
+tbody tr:nth-child(even){background:var(--zebra)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.neg{color:var(--bad)}
+td.ts{white-space:nowrap;font-variant-numeric:tabular-nums}
+td.w{min-width:260px}
+tr.tot td{font-weight:700;border-top:2px solid var(--line);background:var(--zebra)}
+.ids{max-height:150px;overflow:auto;min-width:310px;font-size:12px;line-height:1.5}
+.ids code{user-select:all;background:transparent;padding:0;font-size:11.5px}
+.ids .tag{margin:0 4px 0 0}
+td.w{white-space:pre-line}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-weight:650;font-size:11.5px;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.info{background:var(--info-bg);color:var(--info)}
+.note{font-size:12.5px;color:var(--muted);margin:4px 0 14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hide{display:none}
+.banner{padding:10px 14px;border-radius:8px;margin:0 0 12px;border:1px solid var(--line)}
+.banner.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.banner.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.banner.info{background:var(--info-bg);color:var(--info);border-color:transparent}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+code{background:var(--info-bg);padding:1px 5px;border-radius:4px}
+details{margin:8px 0}
+summary{cursor:pointer;font-weight:600}
+
+td input[type=text],td select{width:100%;min-width:110px;font-size:12px;padding:3px 5px}
+td.ed{background:var(--warn-bg)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+
+.demo-bar{background:#fef7e0;color:#8a5a00;font-size:13px;padding:8px 16px;text-align:center;border-bottom:1px solid var(--line)}
+.demo-bar a{color:inherit;font-weight:650;margin-left:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .demo-bar{background:#3a3217;color:#fdd663}}
+:root[data-theme="dark"] .demo-bar{background:#3a3217;color:#fdd663}
+button:focus-visible,#drop:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){header{padding:12px}.wrap{padding:12px 10px 50px}.lock{margin-left:0;white-space:normal}}
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<header>
+  <div>
+    <h1>Settlement Reconciliation &amp; Settle Planner</h1>
+    <div class="sub">Provider ledger statements ↔ order export ↔ stablecoin transfers · daily reconciliation · prefunded float and settle planner (all times UTC)</div>
+  </div>
+  <div class="lock" title="A Content-Security-Policy in this file blocks every network request. Nothing you drop here is uploaded.">🔒 Runs only in this browser · no uploads · no network</div>
+  <button id="theme" title="Toggle light / dark">◐</button>
+</header>
+
+<div class="wrap">
+  <div class="banner info" id="hint"><b>What this demo shows:</b> a prefunded provider ledger reconciled order by order (local currency leg, USD leg, stablecoin transfer, payout), with continuity checks on every balance, plus a <b>Settle planner</b> (USD Recon tab) where you pick a UTC cut-off and see what would settle versus stay as float. Press <b>Load sample data</b>: six generated files, a handful of deliberate breaks.</div>
+  <div class="card" id="loader">
+    <div id="drop" tabindex="0">
+      <strong>Drop the day's files here</strong> <span class="muted">(or click to choose files)</span><br>
+      <span class="muted">Provider statement CSV per currency (USD, NGN, ZAR, KES, GHS) + OrderManagement export · .csv / .xlsx · overlapping ranges are fine, rows already loaded are skipped</span><br>
+      <span class="muted small">Drag-and-drop works with your own files too. They are read in this page only.</span>
+      <input id="pick" type="file" multiple accept=".csv,.xlsx,.json" class="hide">
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="b-sample" style="font-weight:650;padding:8px 18px">▶ Load sample data</button>
+      <label>As-of date (UTC) <input type="date" id="asof"></label>
+      <span class="muted small">blank = latest date in the data</span>
+      <span style="margin-left:auto" class="row">
+        <button id="b-export">⬇ Export state</button>
+        <button id="b-clear">Reset demo</button>
+      </span>
+    </div>
+    <div class="note" id="loadlog" style="white-space:pre-line"></div>
+    <div class="muted small" id="keepmsg"></div>
+  </div>
+
+  <div id="out" class="hide">
+    <nav id="tabs"></nav>
+    <div id="view"></div>
+  </div>
+</div>
+
+<script id="engine">
+var FR = {
+  TABS: {
+    SUMMARY: 'Daily Summary', OPEN: 'Open Items', MATCH: 'Order Match', ROLL: 'Balance Roll-forward',
+    USD: 'USD Settlement', FLOWS: 'Flows', LEDGER: 'Provider B Ledger', ORDERS: 'OM Orders', CONFIG: 'Config'
+  },
+  CCYS: ['USD', 'NGN', 'ZAR', 'KES', 'GHS'],
+  GAP_CAT: 'Statement gap (not provided)',
+
+  // [sheet header, field]
+  LEDGER_COLS: [
+    ['Key', 'key'], ['Provider B ID', 'fid'], ['Date (UTC)', 'date'], ['Time (UTC)', 'ts'], ['Currency', 'ccy'],
+    ['Reason', 'reason'], ['Amount', 'amt'], ['Txn Amount', 'txn'], ['Fee', 'fee'], ['Reference', 'ref'],
+    ['Merchant Description', 'desc'], ['Ledger Before', 'before'], ['Ledger After', 'after'], ['Category', 'cat'],
+    ['Order Id', 'orderId'], ['Merchant', 'merchant'], ['Flow', 'flow'], ['Recon Status', 'status'], ['Note', 'note'],
+    ['Source', 'source'], ['Imported (UTC)', 'imported']
+  ],
+  LEDGER_NUM: ['amt', 'txn', 'fee', 'before', 'after'],
+
+  // [sheet header, OM export header, field]
+  ORDER_COLS: [
+    ['Order Id', 'Order Id', 'id'], ['Type', 'Transaction Type', 'type'], ['Status', 'Order Status', 'status'],
+    ['User Id', 'User Id', 'userId'], ['Merchant Name', 'Merchant Name', 'merchant'],
+    ['Create Time (UTC)', 'Create Time', 'created'], ['Complete Time (UTC)', 'Complete Time', 'completed'],
+    ['Amount From', 'Amount From', 'amtFrom'], ['From Ccy', 'Amount From Currency', 'fromCcy'],
+    ['Amount To', 'Amount To', 'amtTo'], ['To Ccy', 'Amount To Currency', 'toCcy'],
+    ['Actual Get Amount', 'Actual Get Amount', 'getAmt'], ['Actual Get Ccy', 'Actual Get Amount Currency', 'getCcy'],
+    ['Our Fee', 'Our Fee', 'fee'], ['Our Fee Ccy', 'Our Fee Currency', 'feeCcy'],
+    ['Provider', 'Exchange Liquidity Provider', 'provider'],
+    ['Actual Amount', 'Actual Amount', 'actualAmt'], ['Actual Amount Ccy', 'Actual Amount Currency', 'actualCcy'],
+    ['Sub-wallet Transfer Status', 'Transfer to Sub-wallet Order Status', 'subStatus'],
+    ['Sub-wallet Name', 'Institution Sub-wallet Name', 'subName'],
+    ['USDT From Wallet', 'Deduct from Wallet Name', 'dedFrom'], ['USDT To Wallet', 'Deduct to Wallet Name', 'dedTo'],
+    ['USDT Transfer Amount', 'Deduct Amount', 'dedAmt'], ['USDT Transfer Ccy', 'Deduct Amount Currency', 'dedCcy'],
+    ['USDT Transfer Status', 'Transfer Status', 'dedStatus'], ['USDT Transfer Order ID', 'Transaction Order ID', 'dedTxnId'],
+    ['Received Crypto Amount', 'Transfer Amount.1', 'rcvAmt'], ['Received Crypto Ccy', 'Transfer Amount Currency.1', 'rcvCcy'],
+    ['Received Crypto Status', 'Transfer Status.1', 'rcvStatus'],
+    ['Channel Fiat Amount', 'Channel Fiat Amount', 'chFiat'],
+    ['Fiat Payout Channel', 'Fiat Payout Channel', 'payoutChannel'], ['Actual Payout', 'Actual Payout', 'payoutAmt'],
+    ['Payout Ccy', 'Actual Payout Currency', 'payoutCcy'],
+    ['Source', '', 'source'], ['Imported (UTC)', '', 'imported']
+  ],
+  ORDER_NUM: ['amtFrom', 'amtTo', 'getAmt', 'fee', 'actualAmt', 'dedAmt', 'rcvAmt', 'chFiat', 'payoutAmt'],
+
+  // Ledger categories that need a person to look at them unless linked or explained
+  REVIEW_CATS: [
+    'Conversion – order not in OM', 'Conversion – order not in export', 'Conversion – manual, no order',
+    'Payout – client ref', 'Payout – OTC', 'Payout – other', 'USD withdrawal', 'Provider B admin debit',
+    'Top-up / refund (check)', 'Capital top-up', 'Refund / reversal', 'Pay-in (OTC)', 'Statement gap (not provided)', 'Other'
+  ],
+
+  CONFIG_DEFAULTS: [
+    ['ROLLFORWARD_START', '2026-12-01', 'First date shown in Daily Summary and Balance Roll-forward (YYYY-MM-DD)'],
+    ['TOL_LOCAL', 0.01, 'Tolerance for the local-currency leg (OM Amount From vs Provider B conversion debit)'],
+    ['TOL_USD', 0.01, 'Tolerance for the USD leg (OM Actual Get Amount vs Provider B USD credit)'],
+    ['TOL_USDT', 0.01, 'Tolerance for the USDT leg (OM Amount To vs USDT transfer amount)'],
+    ['OTC_PAYIN_VAS', 'VA-ZAR-OTC-01', 'Comma-separated VA codes whose large pay-ins are OTC trades'],
+    ['OTC_PAYIN_MIN', 1000000, 'Minimum pay-in into an OTC VA to be treated as an OTC trade'],
+    ['OTC_MERCHANTS', 'OTC Client', 'Comma-separated merchant short names whose orders settle via OTC (no Provider B conversion expected)'],
+    ['TEST_USER_IDS', '90000000004', 'Comma-separated user ids treated as Test Account'],
+    ['MERCHANT_SHORT', 'Merchant 1=Merchant 1; Merchant 2=Merchant 2; Merchant 3=Merchant 3; Merchant 4=Merchant 4; OTC Client=OTC Client', 'text in Merchant Name = short name, separated by ;'],
+    ['PAYOUT_MATCH_DAYS', 3, 'Days after a SELL conversion (or OTC pay-in) to look for its Provider B payout'],
+    ['PAYOUT_FEE_TOL', 100, 'SELL payout leg: Provider B may charge a payout fee — net outflow may exceed Actual Payout by up to this (payout currency)']
+  ]
+};
+function frNum_(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number') return isNaN(v) ? null : v;
+  var s = String(v).replace(/,/g, '').trim();
+  if (s === '' || s.toLowerCase() === 'nan' || s === '-') return null;
+  var n = Number(s);
+  return isNaN(n) ? null : n;
+}
+function frR2_(n) { return Math.round((n || 0) * 100 + (n >= 0 ? 1e-9 : -1e-9)) / 100; }
+function frR4_(n) { return Math.round((n || 0) * 10000 + (n >= 0 ? 1e-9 : -1e-9)) / 10000; }
+function frStr_(v) { return v === null || v === undefined ? '' : String(v).trim(); }
+function frTs_(v, tz) {
+  if (v instanceof Date) return frFmtDateObj_(v, tz);
+  if ((typeof v === 'number' || /^\d{5}(\.\d+)?$/.test(String(v).trim())) && +v > 30000 && +v < 80000) return new Date(Math.round((+v - 25569) * 86400000)).toISOString().slice(0, 19).replace('T', ' ');
+  var s = frStr_(v);
+  if (!s) return '';
+  s = s.replace('T', ' ').replace(/Z$/, '').replace(/\.\d+$/, '');
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(s)) s += ':00';
+  return s.slice(0, 19);
+}
+function frFmtDateObj_(d, tz) {
+  if (typeof Utilities !== 'undefined') return Utilities.formatDate(d, tz || 'UTC', 'yyyy-MM-dd HH:mm:ss');
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+function frIsoDate_(ymd) { return ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8); }
+function frDayNum_(isoDate) { var p = isoDate.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; }
+function frDayStr_(n) { return new Date(n * 86400000).toISOString().slice(0, 10); }
+function frFmtNum_(n, dp) {
+  dp = dp === undefined ? 2 : dp;
+  var x = Number(n || 0).toFixed(dp).split('.');
+  return x[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (x[1] ? '.' + x[1] : '');
+}
+function frLedgerKey_(r) { return r.ccy + '|' + r.ts + '|' + Number(r.after).toFixed(2) + '|' + Number(r.amt).toFixed(2); }
+function frList_(s) { return frStr_(s).split(',').map(function (x) { return x.trim(); }).filter(String); }
+function frGroup_(cat) {
+  if (cat.indexOf('Pay-in') === 0) return 'payins';
+  if (cat.indexOf('Conversion') === 0) return 'conv';
+  if (cat.indexOf('Payout') === 0 || cat === 'USD withdrawal') return 'payouts';
+  if (cat === 'Capital top-up' || cat.indexOf('Top-up') === 0 || cat.indexOf('Refund') === 0) return 'topups';
+  if (cat === 'Provider B admin debit') return 'admin';
+  return 'other';
+}
+
+/** Header index that names repeated headers like pandas: X, X.1, X.2 … */
+function frHeaderIndex_(header) {
+  var seen = {}, idx = {};
+  header.forEach(function (h, i) {
+    h = frStr_(h).replace(/^﻿/, '');
+    var name = h;
+    if (seen[h] !== undefined) { seen[h]++; name = h + '.' + seen[h]; } else seen[h] = 0;
+    idx[name] = i;
+  });
+  return idx;
+}
+
+function frDetectKind_(name, vals) {
+  if (!vals || !vals.length) return '';
+  var h = vals[0].map(function (x) { return frStr_(x).replace(/^﻿/, ''); });
+  if (h.indexOf('Ledger Balance Before') >= 0 && h.indexOf('Ledger Balance After') >= 0) return 'providerb';
+  if (h.indexOf('Order Id') >= 0 && h.indexOf('Exchange Liquidity Provider') >= 0) return 'om';
+  if (/ordermanagement/i.test(name) && h.indexOf('Order Id') >= 0) return 'om';
+  return '';
+}
+
+/** Provider B statement (CSV values) → ledger rows (only rows that change the ledger balance). */
+function frParseStatement_(vals, src, tz) {
+  var ix = frHeaderIndex_(vals[0]), out = [];
+  function g(row, h) { return ix[h] === undefined ? '' : row[ix[h]]; }
+  for (var i = 1; i < vals.length; i++) {
+    var row = vals[i];
+    if (!row || row.join('').trim() === '') continue;
+    var before = frNum_(g(row, 'Ledger Balance Before')), after = frNum_(g(row, 'Ledger Balance After'));
+    if (before === null || after === null) continue;
+    var amt = frR4_(after - before);   // GHS balances carry 4 decimals
+    if (Math.abs(amt) < 0.005) continue;
+    var txn = frNum_(g(row, 'Transaction Amount'));
+    var fee = txn === null ? (frNum_(g(row, 'Commission')) || 0) : frR2_(Math.abs(amt) - txn);
+    if (Math.abs(fee) < 0.005) fee = 0;
+    var ts = frTs_(g(row, 'Transaction Date'), tz);
+    var r = {
+      fid: frStr_(g(row, 'ID')), date: ts.slice(0, 10), ts: ts, ccy: frStr_(g(row, 'Currency')).toUpperCase(),
+      reason: frStr_(g(row, 'Reason')), amt: amt, txn: txn, fee: fee, ref: frStr_(g(row, 'Reference')),
+      desc: frStr_(g(row, 'Merchant Description')), before: before, after: after,
+      cat: '', orderId: '', merchant: '', flow: '', status: '', note: '', source: src, imported: ''
+    };
+    r.key = frLedgerKey_(r);
+    out.push(r);
+  }
+  return out;
+}
+
+/** OrderManagement export values → order objects. */
+function frParseOM_(vals, src, tz) {
+  var ix = frHeaderIndex_(vals[0]), out = [];
+  for (var i = 1; i < vals.length; i++) {
+    var row = vals[i];
+    if (!row || row.join('').trim() === '') continue;
+    var o = {};
+    FR.ORDER_COLS.forEach(function (c) {
+      if (!c[1]) return;
+      var v = ix[c[1]] === undefined ? '' : row[ix[c[1]]];
+      if (FR.ORDER_NUM.indexOf(c[2]) >= 0) o[c[2]] = frNum_(v);
+      else if (c[2] === 'created' || c[2] === 'completed') o[c[2]] = frTs_(v, tz);
+      else o[c[2]] = frStr_(v);
+    });
+    if (!o.id) continue;
+    o.source = src;
+    out.push(o);
+  }
+  return out;
+}
+
+/** Merge new statement rows and OM rows into state. */
+function frImport_(state, stmt, om, cfg, nowTs) {
+  var have = {}, res = { newRows: 0, dupRows: 0, byCcy: {}, newOrders: 0, updOrders: 0, skippedOrders: 0 };
+  state.ledger.forEach(function (r) { if (!r.key) r.key = frLedgerKey_(r); have[r.key] = true; });
+  stmt.forEach(function (r) {
+    if (have[r.key]) { res.dupRows++; return; }
+    have[r.key] = true;
+    r.imported = nowTs;
+    state.ledger.push(r);
+    res.newRows++;
+    res.byCcy[r.ccy] = (res.byCcy[r.ccy] || 0) + 1;
+  });
+  var stIds = {};
+  state.ledger.forEach(function (r) { var m = r.desc.match(/ST\d{20,}/); if (m) stIds[m[0]] = true; });
+  var byId = {};
+  state.orders.forEach(function (o, i) { byId[o.id] = i; });
+  om.forEach(function (o) {
+    var providerb = /PROVIDER_B/i.test(o.provider) || /PROVIDER_B/i.test(o.payoutChannel);
+    if (!providerb && !stIds[o.id]) { res.skippedOrders++; return; }
+    o.imported = nowTs;
+    if (byId[o.id] !== undefined) { state.orders[byId[o.id]] = o; res.updOrders++; }
+    else { byId[o.id] = state.orders.length; state.orders.push(o); res.newOrders++; }
+  });
+  return res;
+}
+
+function frShort_(name, cfg) {
+  var n = frStr_(name);
+  if (!n) return '';
+  for (var i = 0; i < cfg.merchantShort.length; i++) {
+    if (n.toUpperCase().indexOf(cfg.merchantShort[i][0].toUpperCase()) >= 0) return cfg.merchantShort[i][1];
+  }
+  return n.length > 24 ? n.slice(0, 24) : n;
+}
+function frOrderShort_(o, cfg) {
+  if (cfg.testUsers.indexOf(frStr_(o.userId).replace(/\.0+$/, '')) >= 0) return 'Test Account';
+  return frShort_(o.merchant, cfg);
+}
+
+/** Categorise one ledger row (only called for rows with no category yet). */
+function frClassify_(r, ordersById, cfg) {
+  var d = r.desc, rs = r.reason.toLowerCase(), c = r.ccy;
+  var m = d.match(/ST\d{20,}/), oid = m ? m[0] : '';
+  var o = oid ? ordersById[oid] : null;
+  if (rs === 'conversion') {
+    if (o) {
+      var sell = o.type === 'CONVERT_SELL', lc = sell ? o.toCcy : o.fromCcy, sh = frOrderShort_(o, cfg);
+      r.cat = sell ? 'Conversion – SELL order' : 'Conversion – BUY order';
+      r.orderId = oid; r.merchant = sh;
+      r.flow = sh === 'Test Account' ? 'Tests / manual' : sh + ' ' + lc + (sell ? ' sells' : '');
+    } else if (oid) { r.cat = 'Conversion – order not in OM'; r.orderId = oid; r.flow = 'Unmatched'; }
+    else { r.cat = 'Conversion – manual, no order'; r.flow = 'Manual / OTC'; }
+  } else if (/collection|topup successful/.test(rs)) {
+    if (cfg.otcVas.indexOf(d) >= 0 && r.amt >= cfg.otcMin) { r.cat = 'Pay-in (OTC)'; r.flow = c + ' OTC'; }
+    else { r.cat = 'Pay-in'; r.flow = c + ' merchant pay-ins (unattributed)'; }
+  } else if (rs === 'payout' || rs === 'payout successful') {
+    if (c === 'USD') { r.cat = 'USD withdrawal'; r.flow = 'USD withdrawal / OTC'; }
+    else if (/^VA20/.test(d)) { r.cat = 'Payout – client ref'; r.flow = 'Client-ref payouts'; }
+    else if (/otc/i.test(d)) { r.cat = 'Payout – OTC'; r.flow = c + ' OTC'; }
+    else { r.cat = 'Payout – other'; r.flow = c + ' payouts – other'; }
+  } else if (rs === 'manual debit') { r.cat = 'Provider B admin debit'; r.flow = 'Provider B admin debits'; }
+  else if (rs === 'wallet top up' || rs === 'top up') { r.cat = 'Top-up / refund (check)'; r.flow = 'Top-ups & refunds'; }
+  else if (/revers|refund/.test(rs)) { r.cat = 'Refund / reversal'; r.flow = 'Top-ups & refunds'; }
+  else { r.cat = 'Other'; r.flow = 'Other'; }
+}
+
+/** Main build: classify, link, match, roll-forward, summary, open items, USD settlement, flows. */
+function frBuildAll_(state, cfg, asOf) {
+  var ledger = state.ledger, orders = state.orders;
+  var ordersById = {};
+  orders.forEach(function (o) { ordersById[o.id] = o; });
+
+  // 1. classify new rows; re-link conversions whose order has since arrived
+  ledger.forEach(function (r) {
+    if (!r.key) r.key = frLedgerKey_(r);
+    if (!r.date) r.date = r.ts.slice(0, 10);
+    if (!r.cat || ((r.cat === 'Conversion – order not in OM' || r.cat === 'Conversion – order not in export') && ordersById[r.orderId])) {
+      r.cat = ''; frClassify_(r, ordersById, cfg);
+    }
+  });
+
+  // 2. sort by currency then time (stable), and keep the balance chain order within the same second
+  var ccyOrder = {};
+  FR.CCYS.forEach(function (c, i) { ccyOrder[c] = i; });
+  ledger.forEach(function (r, i) { r._i = i; });
+  ledger.sort(function (a, b) {
+    var ca = ccyOrder[a.ccy] === undefined ? 99 : ccyOrder[a.ccy], cb = ccyOrder[b.ccy] === undefined ? 99 : ccyOrder[b.ccy];
+    if (ca !== cb) return ca - cb || (a.ccy < b.ccy ? -1 : 1);
+    if (a.ts !== b.ts) return a.ts < b.ts ? -1 : 1;
+    return a._i - b._i;
+  });
+  frFixSameSecondChains_(ledger);
+
+  // 3. coverage and continuity per currency
+  var byCcy = {}, cov = {}, contBreaks = [];
+  ledger.forEach(function (r) { (byCcy[r.ccy] = byCcy[r.ccy] || []).push(r); });
+  Object.keys(byCcy).forEach(function (c) {
+    var rows = byCcy[c], gaps = [];
+    for (var i = 0; i < rows.length; i++) {
+      rows[i]._brk = 0;
+      if (i > 0) {
+        var d = frR2_(rows[i].before - rows[i - 1].after);
+        if (Math.abs(d) > 0.005) {
+          rows[i]._brk = d;
+          contBreaks.push({ ccy: c, from: rows[i - 1].ts, to: rows[i].ts, amt: d });
+          gaps.push([rows[i - 1].ts, rows[i].ts]);
+        }
+        if (rows[i].cat === FR.GAP_CAT) gaps.push([rows[i - 1].ts, rows[i].ts]);
+      }
+    }
+    cov[c] = { first: rows[0].ts, last: rows[rows.length - 1].ts, gaps: gaps };
+  });
+
+  // 4. link SELL payouts and pair OTC pay-ins with their payouts
+  frLinkSellPayouts_(orders, byCcy, cfg);
+  frPairOtc_(byCcy, cfg);
+
+  // 5. order match
+  var match = frMatchOrders_(orders, ledger, cov, cfg, state.matchKeep || {});
+
+  // 6. roll-forward, summary
+  var lastTs = ledger.reduce(function (m, r) { return r.ts > m ? r.ts : m; }, '');
+  orders.forEach(function (o) { if (o.created > lastTs) lastTs = o.created; });
+  if (!asOf) asOf = lastTs.slice(0, 10);
+  var roll = frRollForward_(byCcy, cfg, asOf);
+  var summary = frDailySummary_(match, roll, contBreaks, cfg, asOf);
+
+  // 7. open items
+  var open = frOpenItems_(state.open || [], match, byCcy, contBreaks, cfg, asOf);
+  summary.rows.forEach(function (r) { if (r.date === asOf) r.open = open.openCount; });
+
+  // 8. USD settlement and flows
+  var usd = frUsdSettlement_(byCcy.USD || []);
+  var flows = frFlows_(ledger);
+
+  var results = {};
+  match.forEach(function (m) { results[m.result] = (results[m.result] || 0) + 1; });
+  var closing = {};
+  Object.keys(byCcy).forEach(function (c) { closing[c] = byCcy[c][byCcy[c].length - 1].after; });
+  return {
+    ledger: ledger, orders: orders, match: match, roll: roll, summary: summary.rows, open: open.items,
+    usd: usd, flows: flows, asOf: asOf,
+    stats: {
+      results: results, closing: closing, contBreaks: contBreaks.length,
+      rollDiffs: roll.filter(function (x) { return Math.abs(x.diff) > 0.005; }).length,
+      openCount: open.openCount, openNew: open.newCount
+    }
+  };
+}
+
+/** Within the same second, order rows so each row's "before" equals the previous row's "after". */
+function frFixSameSecondChains_(ledger) {
+  for (var i = 1; i < ledger.length; i++) {
+    var a = ledger[i - 1], b = ledger[i];
+    if (a.ccy === b.ccy && a.ts === b.ts && Math.abs(b.before - a.after) > 0.005 && Math.abs(a.before - b.after) <= 0.005) {
+      ledger[i - 1] = b; ledger[i] = a;
+      if (i > 1) i -= 2;
+    }
+  }
+}
+
+function frLinkSellPayouts_(orders, byCcy, cfg) {
+  orders.forEach(function (o) {
+    if (o.type !== 'CONVERT_SELL' || o.status !== 'SUCCESS' || !o.payoutAmt) return;
+    var rows = byCcy[o.toCcy] || [];
+    if (rows.some(function (r) { return r.orderId === o.id && frGroup_(r.cat) === 'payouts'; })) return;
+    var conv = rows.filter(function (r) { return r.orderId === o.id && frGroup_(r.cat) === 'conv'; })[0];
+    var start = conv ? conv.ts : o.created;
+    var endN = frDayNum_(start.slice(0, 10)) + cfg.payoutDays;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.orderId || r.ts < start || frDayNum_(r.date) > endN) continue;
+      if (r.cat !== 'Payout – other' && r.cat !== 'Payout – client ref') continue;
+      if (r.status === 'Explained') continue;
+      var gross = r.txn !== null && r.txn !== undefined ? r.txn : Math.abs(r.amt);
+      if (Math.abs(gross - o.payoutAmt) <= 0.01) {
+        r.orderId = o.id; r.cat = 'Payout – SELL order'; r.merchant = frOrderShort_(o, cfg);
+        r.flow = r.merchant + ' ' + o.toCcy + ' sells';
+        r.note = r.note || 'Auto-linked to SELL order ' + o.id;
+        return;
+      }
+    }
+  });
+}
+
+function frPairOtc_(byCcy, cfg) {
+  Object.keys(byCcy).forEach(function (c) {
+    var rows = byCcy[c];
+    rows.forEach(function (p, i) {
+      if (p.cat !== 'Pay-in (OTC)' || p.status === 'Explained' || p.status === 'Explained (auto)') return;
+      var endN = frDayNum_(p.date) + cfg.payoutDays, cands = [];
+      for (var j = i + 1; j < rows.length; j++) {
+        var r = rows[j];
+        if (frDayNum_(r.date) > endN) break;
+        if ((r.cat === 'Payout – OTC' || r.cat === 'Payout – other') && !r.status) cands.push(r);
+      }
+      var hit = null;
+      cands.forEach(function (a) { if (!hit && Math.abs(-a.amt - p.amt) <= 0.01) hit = [a]; });
+      for (var x = 0; !hit && x < cands.length; x++)
+        for (var y = x + 1; !hit && y < cands.length; y++)
+          if (Math.abs(-(cands[x].amt + cands[y].amt) - p.amt) <= 0.01) hit = [cands[x], cands[y]];
+      if (hit) {
+        p.status = 'Explained (auto)';
+        p.note = p.note || 'Paid out OTC: ' + hit.map(function (h) { return h.desc + ' ' + frFmtNum_(-h.amt); }).join(' + ');
+        hit.forEach(function (h) { h.status = 'Explained (auto)'; h.note = h.note || 'OTC payout of the ' + p.date + ' pay-in ' + frFmtNum_(p.amt); });
+      }
+    });
+  });
+}
+
+function frLegCheck_(exp, act, n, tol, ccy, created, cov, label) {
+  if (exp === null || exp === undefined) return { state: 'na', exp: null, act: null, diff: null };
+  if (!n) {
+    var c = cov[ccy], st = 'missing', txt = label + ' missing';
+    if (!c || created < c.first) { st = 'before'; txt = label + ' before statements start'; }
+    else if (created > c.last) { st = 'pending'; txt = label + ' not on statements yet'; }
+    else if (c.gaps.some(function (g) { return created > g[0] && created <= g[1]; })) { st = 'gap'; txt = label + ' in statement gap'; }
+    return { state: st, exp: exp, act: null, diff: null, text: txt };
+  }
+  var d = frR2_(act - exp);
+  return Math.abs(d) <= tol ? { state: 'ok', exp: exp, act: act, diff: d }
+    : { state: 'diff', exp: exp, act: act, diff: d, text: label + ' differs by ' + frFmtNum_(d) };
+}
+
+function frMatchOrders_(orders, ledger, cov, cfg, keep) {
+  var legs = {};
+  ledger.forEach(function (r) {
+    if (!r.orderId) return;
+    var L = legs[r.orderId] = legs[r.orderId] || { loc: {}, usd: 0, usdN: 0, pay: 0, payN: 0, any: 0 };
+    L.any++;
+    var g = frGroup_(r.cat);
+    if (g === 'conv') {
+      if (r.ccy === 'USD') { L.usd += r.amt; L.usdN++; }
+      else { L.loc[r.ccy] = L.loc[r.ccy] || { s: 0, n: 0 }; L.loc[r.ccy].s += r.amt; L.loc[r.ccy].n++; }
+    } else if (g === 'payouts') {
+      L.pay -= r.amt; L.payN++;            // net outflow incl. Provider B payout fee
+    } else if (g === 'topups') {
+      L.pay -= r.amt;                      // refund of a failed payout linked to the order
+    }
+  });
+  var out = [];
+  orders.forEach(function (o) {
+    var L = legs[o.id] || { loc: {}, usd: 0, usdN: 0, pay: 0, payN: 0, any: 0 };
+    var sell = o.type === 'CONVERT_SELL';
+    var lc = sell ? o.toCcy : o.fromCcy;
+    var sh = frOrderShort_(o, cfg);
+    var locLeg = L.loc[lc] || { s: 0, n: 0 };
+    var m = {
+      date: o.created.slice(0, 10), id: o.id, type: sell ? 'SELL' : 'BUY', merchant: sh, omStatus: o.status, lc: lc,
+      cryptoCcy: sell ? o.fromCcy : o.toCcy
+    };
+    var created = o.created;
+    if (!sell) {
+      m.loc = frLegCheck_(-(o.amtFrom || 0), locLeg.s, locLeg.n, cfg.tolLocal, lc, created, cov, lc + ' leg');
+      m.usd = frLegCheck_(o.getAmt, L.usd, L.usdN, cfg.tolUsd, 'USD', created, cov, 'USD leg');
+      var st = (o.dedStatus || o.subStatus || '').toUpperCase();
+      m.usdtStatus = st;
+      m.usdt = !st ? { state: 'missing', exp: o.amtTo, act: null, diff: null, text: 'USDT transfer not recorded' }
+        : st !== 'SUCCESS' ? { state: 'diff', exp: o.amtTo, act: o.dedAmt, diff: null, text: 'USDT transfer ' + st }
+        : frLegCheck_(o.amtTo, o.dedAmt, 1, cfg.tolUsdt, '', created, cov, 'USDT transfer');
+      m.pay = { state: 'na', exp: null, act: null, diff: null };
+      m.spread = (o.getAmt || 0) - (o.amtTo || 0);
+    } else {
+      var expLoc = o.getAmt !== null && o.getAmt !== undefined ? o.getAmt : o.amtTo;
+      var expUsdSold = o.actualAmt !== null && o.actualAmt !== undefined ? o.actualAmt : o.amtFrom;
+      m.loc = frLegCheck_(expLoc, locLeg.s, locLeg.n, cfg.tolLocal, lc, created, cov, lc + ' leg');
+      m.usd = frLegCheck_(expUsdSold === null || expUsdSold === undefined ? null : -expUsdSold, L.usd, L.usdN, cfg.tolUsd, 'USD', created, cov, 'USD leg');
+      var rs = (o.rcvStatus || '').toUpperCase();
+      m.usdtStatus = rs;
+      m.usdt = !rs ? { state: 'missing', exp: o.amtFrom, act: null, diff: null, text: 'Crypto receipt not recorded' }
+        : rs !== 'SUCCESS' ? { state: 'diff', exp: o.amtFrom, act: o.rcvAmt, diff: null, text: 'Crypto receipt ' + rs }
+        : frLegCheck_(o.amtFrom, o.rcvAmt, 1, cfg.tolUsdt, '', created, cov, 'Crypto receipt');
+      m.pay = o.payoutAmt ? frLegCheck_(o.payoutAmt, L.pay, L.payN, cfg.tolLocal, lc, created, cov, lc + ' payout')
+        : { state: 'na', exp: null, act: null, diff: null };
+      if (m.pay.state === 'diff' && m.pay.diff >= -cfg.tolLocal && m.pay.diff <= cfg.payoutFeeTol) {
+        m.pay.state = 'ok'; m.pay.text = undefined;   // difference is the Provider B payout fee
+      }
+      if (m.pay.act !== null && m.pay.act !== undefined) m.pay.act = frR2_(m.pay.act);
+      m.spread = (o.amtFrom || 0) - (o.actualAmt || 0);
+    }
+    var legsArr = [m.loc, m.usd, m.usdt, m.pay];
+    var states = legsArr.map(function (x) { return x.state; });
+    var otc = cfg.otcMerchants.indexOf(sh) >= 0;
+    if (o.status === 'FAIL' || o.status === 'FAILED') {
+      m.result = L.any ? 'Break' : 'Failed – no movement';
+      m.detail = L.any ? 'Failed order has Provider B movements' : '';
+    } else if (o.status !== 'SUCCESS') {
+      m.result = 'In progress'; m.detail = 'OM status ' + o.status;
+    } else if (otc && !locLeg.n && !L.usdN) {
+      m.result = 'OTC-settled'; m.detail = 'Settled via ' + lc + ' OTC — no Provider B conversion expected';
+    } else if (states.indexOf('missing') >= 0 || states.indexOf('diff') >= 0) {
+      m.result = 'Break';
+    } else if (states.indexOf('gap') >= 0 || states.indexOf('pending') >= 0) {
+      m.result = 'Pending statement';
+    } else if (states.indexOf('before') >= 0) {
+      m.result = 'Before statements';
+    } else m.result = 'Matched';
+    if (m.detail === undefined) m.detail = legsArr.filter(function (x) { return x.text; }).map(function (x) { return x.text; }).join('; ');
+    var k = keep[o.id] || {};
+    m.reconStatus = k.status || '';
+    m.note = k.note || '';
+    out.push(m);
+  });
+  out.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1); });
+  return out;
+}
+
+function frRollForward_(byCcy, cfg, asOf) {
+  var out = [], startN = frDayNum_(cfg.rollStart), endN = frDayNum_(asOf);
+  FR.CCYS.concat(Object.keys(byCcy).filter(function (c) { return FR.CCYS.indexOf(c) < 0; })).forEach(function (c) {
+    var rows = byCcy[c];
+    if (!rows || !rows.length) return;
+    var i = 0, closing = null, lastMove = '';
+    while (i < rows.length && frDayNum_(rows[i].date) < startN) { closing = rows[i].after; lastMove = rows[i].ts; i++; }
+    if (closing === null) closing = rows[0].before;
+    for (var d = startN; d <= endN; d++) {
+      var day = frDayStr_(d), x = {
+        date: day, ccy: c, opening: closing, payins: 0, conv: 0, payouts: 0, topups: 0, admin: 0, other: 0,
+        rows: 0, brk: 0
+      };
+      while (i < rows.length && rows[i].date === day) {
+        var r = rows[i];
+        x[frGroup_(r.cat)] += r.amt; x.rows++;
+        if (r._brk) x.brk++;
+        closing = r.after; lastMove = r.ts; i++;
+      }
+      x.expected = frR2_(x.opening + x.payins + x.conv + x.payouts + x.topups + x.admin + x.other);
+      x.closing = closing;
+      x.diff = frR2_(x.expected - x.closing);
+      x.lastMove = lastMove;
+      ['payins', 'conv', 'payouts', 'topups', 'admin', 'other'].forEach(function (k) { x[k] = frR2_(x[k]); });
+      out.push(x);
+    }
+  });
+  return out;
+}
+
+function frDailySummary_(match, roll, contBreaks, cfg, asOf) {
+  var startN = frDayNum_(cfg.rollStart), endN = frDayNum_(asOf), byDate = {};
+  for (var d = startN; d <= endN; d++) {
+    var day = frDayStr_(d);
+    byDate[day] = {
+      date: day, orders: 0, buys: 0, sells: 0, matched: 0, breaks: 0, pending: 0, otherRes: 0,
+      omUsd: 0, fxUsd: 0, omUsdt: 0, usdtSent: 0, spread: 0, closing: {}, rollDiff: 0, brk: 0, open: ''
+    };
+  }
+  match.forEach(function (m) {
+    var s = byDate[m.date];
+    if (!s) return;
+    if (m.result === 'Failed – no movement') return;
+    s.orders++;
+    if (m.type === 'BUY') s.buys++; else s.sells++;
+    if (m.result === 'Matched') s.matched++;
+    else if (m.result === 'Break') s.breaks++;
+    else if (m.result === 'Pending statement') s.pending++;
+    else s.otherRes++;
+    if (m.type === 'BUY' && m.omStatus === 'SUCCESS' && m.result !== 'OTC-settled') {
+      s.omUsd += m.usd.exp || 0; s.fxUsd += m.usd.act || 0;
+      s.omUsdt += m.usdt.exp || 0;
+      if (m.usdtStatus === 'SUCCESS') s.usdtSent += m.usdt.act || 0;
+      s.spread += m.spread || 0;
+    }
+  });
+  roll.forEach(function (x) {
+    var s = byDate[x.date];
+    if (!s) return;
+    s.closing[x.ccy] = x.closing; s.rollDiff += Math.abs(x.diff); s.brk += x.brk;
+  });
+  var rows = Object.keys(byDate).sort().reverse().map(function (k) {
+    var s = byDate[k];
+    s.dUsd = frR2_(s.fxUsd - s.omUsd); s.dUsdt = frR2_(s.usdtSent - s.omUsdt);
+    ['omUsd', 'fxUsd', 'omUsdt', 'usdtSent', 'spread', 'rollDiff'].forEach(function (f) { s[f] = frR2_(s[f]); });
+    var issues = s.breaks + (Math.abs(s.rollDiff) > 0.005 ? 1 : 0) + s.brk + (Math.abs(s.dUsd) > 0.005 ? 1 : 0) + (Math.abs(s.dUsdt) > 0.005 ? 1 : 0);
+    s.statusText = issues ? 'Check' : (s.pending ? 'Clean (pending statements)' : 'Clean');
+    return s;
+  });
+  return { rows: rows };
+}
+
+function frAgeBucket_(d) { return d <= 1 ? '0–1 days' : d <= 7 ? '2–7 days' : d <= 30 ? '8–30 days' : '>30 days'; }
+
+function frOpenItems_(existing, match, byCcy, contBreaks, cfg, asOf) {
+  var asOfN = frDayNum_(asOf), gen = [];
+  // a) order-level breaks / pending
+  match.forEach(function (m) {
+    if (m.reconStatus === 'Explained') return;
+    if (['Break', 'Pending statement', 'In progress'].indexOf(m.result) < 0) return;
+    gen.push({
+      key: 'ORD|' + m.id, type: 'Order – ' + m.result, date: m.date, ccy: m.lc,
+      amount: m.type === 'BUY' ? -(m.loc.exp || 0) : (m.loc.exp || 0), ref: m.id, merchant: m.merchant,
+      detail: m.type + ' · ' + m.detail + (m.note ? ' · Note: ' + m.note : '')
+    });
+  });
+  // b) Provider B entries that need a look
+  Object.keys(byCcy).forEach(function (c) {
+    byCcy[c].forEach(function (r) {
+      if (FR.REVIEW_CATS.indexOf(r.cat) < 0) return;
+      if (r.status === 'Explained' || r.status === 'Explained (auto)') return;
+      gen.push({
+        key: 'FIN|' + r.key, type: r.cat, date: r.date, ccy: c, amount: r.amt, ref: r.desc || r.ref,
+        merchant: r.merchant || '', detail: r.reason + (r.desc ? ' · ' + r.desc : '') + (r.note ? ' · ' + r.note : '')
+      });
+    });
+  });
+  // c) pay-ins received since the last conversion (not yet on an order)
+  Object.keys(byCcy).forEach(function (c) {
+    if (c === 'USD') return;
+    var rows = byCcy[c].filter(function (r) { return r.date <= asOf; });
+    var lastConv = -1;
+    rows.forEach(function (r, i) { if (frGroup_(r.cat) === 'conv') lastConv = i; });
+    var pend = rows.slice(lastConv + 1).filter(function (r) { return r.cat === 'Pay-in'; });
+    if (!pend.length) return;
+    var sum = frR2_(pend.reduce(function (a, r) { return a + r.amt; }, 0));
+    gen.push({
+      key: 'UNCONV|' + c + '|' + pend[0].ts, type: 'Pay-ins not yet converted', date: pend[0].date, ccy: c, amount: sum,
+      ref: pend.length + ' pay-ins', merchant: '',
+      detail: pend.length + ' pay-ins since the last ' + c + ' conversion' + (lastConv >= 0 ? ' (' + rows[lastConv].ts + ')' : '') + '; no order yet'
+    });
+  });
+  // d) continuity breaks (missing statement rows)
+  contBreaks.forEach(function (b) {
+    gen.push({
+      key: 'CONT|' + b.ccy + '|' + b.to, type: 'Statement rows missing', date: b.to.slice(0, 10), ccy: b.ccy, amount: b.amt,
+      ref: b.from + ' → ' + b.to, merchant: '', detail: 'Ledger balance jumps by ' + frFmtNum_(b.amt) + ' between these rows — load the missing statement'
+    });
+  });
+
+  var old = {};
+  existing.forEach(function (e) { old[e.key] = e; });
+  var seen = {}, items = [], newCount = 0, openCount = 0;
+  gen.forEach(function (g) {
+    var e = old[g.key];
+    seen[g.key] = true;
+    g.days = Math.max(0, asOfN - frDayNum_(g.date));
+    g.ageing = frAgeBucket_(g.days);
+    if (e) {
+      g.status = e.status === 'Auto-resolved' || !e.status ? 'Open' : e.status;
+      g.resNote = e.resNote || '';
+      g.firstSeen = e.firstSeen || asOf;
+      g.resolvedDate = g.status === 'Resolved' ? (e.resolvedDate || asOf) : '';
+    } else {
+      g.status = 'Open'; g.resNote = ''; g.firstSeen = asOf; g.resolvedDate = ''; newCount++;
+    }
+    g.lastSeen = asOf;
+    if (g.status === 'Open') openCount++;
+    items.push(g);
+  });
+  existing.forEach(function (e) {
+    if (seen[e.key]) return;
+    if (e.status === 'Open') { e.status = 'Auto-resolved'; e.resolvedDate = asOf; }
+    items.push(e);
+  });
+  var rank = { 'Open': 0, 'Resolved': 1, 'Auto-resolved': 2 };
+  items.sort(function (a, b) {
+    var ra = rank[a.status] === undefined ? 1 : rank[a.status], rb = rank[b.status] === undefined ? 1 : rank[b.status];
+    if (ra !== rb) return ra - rb;
+    return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.key < b.key ? -1 : 1);
+  });
+  return { items: items, openCount: openCount, newCount: newCount };
+}
+
+function frUsdSettlement_(rows) {
+  var months = {}, merchants = {};
+  rows.forEach(function (r) {
+    var m = r.date.slice(0, 7);
+    var x = months[m] = months[m] || { month: m, opening: null, buy: 0, sell: 0, manual: 0, topups: 0, withdrawals: 0, admin: 0, other: 0, closing: 0, byM: {} };
+    if (x.opening === null) x.opening = r.before;
+    var g = frGroup_(r.cat);
+    if (g === 'conv') {
+      if (r.cat === 'Conversion – manual, no order') x.manual += r.amt;
+      else if (r.amt > 0) {
+        x.buy += r.amt;
+        var mk = r.merchant || 'Unlinked';
+        x.byM[mk] = (x.byM[mk] || 0) + r.amt; merchants[mk] = true;
+      } else x.sell += r.amt;
+    } else if (g === 'topups') x.topups += r.amt;
+    else if (g === 'payouts') x.withdrawals += r.amt;
+    else if (g === 'admin') x.admin += r.amt;
+    else x.other += r.amt;
+    x.closing = r.after;
+  });
+  var keys = Object.keys(months).sort();
+  var list = keys.map(function (k) { return months[k]; });
+  list.forEach(function (x) {
+    x.net = x.buy + x.sell;
+    x.check = frR2_(x.opening + x.net + x.manual + x.topups + x.withdrawals + x.admin + x.other - x.closing);
+  });
+  return { months: list, merchants: Object.keys(merchants).sort() };
+}
+
+function frFlows_(ledger) {
+  var f = {};
+  ledger.forEach(function (r) {
+    var k = r.flow || '(none)';
+    var x = f[k] = f[k] || { flow: k, by: {}, rows: 0, first: r.ts, last: r.ts };
+    x.by[r.ccy] = (x.by[r.ccy] || 0) + r.amt; x.rows++;
+    if (r.ts < x.first) x.first = r.ts;
+    if (r.ts > x.last) x.last = r.ts;
+  });
+  return Object.keys(f).sort().map(function (k) { return f[k]; });
+}
+
+/* =====================================================================
+ *  TABLE BUILDERS (objects → 2D arrays) — shared by the script and the starter workbook
+ * ===================================================================== */
+
+function frTables_(out) {
+  var T = {};
+  T.ledger = {
+    header: FR.LEDGER_COLS.map(function (c) { return c[0]; }),
+    rows: out.ledger.map(function (r) {
+      return FR.LEDGER_COLS.map(function (c) {
+        var v = r[c[1]];
+        return v === null || v === undefined ? '' : v;
+      });
+    }),
+    text: ['Key', 'Provider B ID', 'Date (UTC)', 'Time (UTC)', 'Reference', 'Merchant Description', 'Order Id', 'Imported (UTC)'],
+    num: ['Amount', 'Txn Amount', 'Fee', 'Ledger Before', 'Ledger After']
+  };
+  T.orders = {
+    header: FR.ORDER_COLS.map(function (c) { return c[0]; }),
+    rows: out.orders.slice().sort(function (a, b) { return a.created < b.created ? 1 : -1; }).map(function (o) {
+      return FR.ORDER_COLS.map(function (c) { var v = o[c[2]]; return v === null || v === undefined ? '' : v; });
+    }),
+    text: ['Order Id', 'User Id', 'Create Time (UTC)', 'Complete Time (UTC)', 'USDT Transfer Order ID', 'Imported (UTC)'],
+    num: ['Amount From', 'Amount To', 'Actual Get Amount', 'Our Fee', 'Actual Amount', 'USDT Transfer Amount', 'Received Crypto Amount', 'Channel Fiat Amount', 'Actual Payout']
+  };
+  function v(x) { return x === null || x === undefined ? '' : x; }
+  T.match = {
+    header: ['Date (UTC)', 'Order Id', 'Type', 'Merchant', 'OM Status', 'Local Ccy',
+      'OM Local', 'Provider B Local', 'Δ Local',
+      'OM USD', 'Provider B USD', 'Δ USD',
+      'Crypto Ccy', 'OM Crypto', 'Crypto Transfer', 'Transfer Status', 'Δ Crypto',
+      'OM Payout (sells)', 'Provider B Payout', 'Δ Payout',
+      'Spread USD', 'Result', 'Detail', 'Recon Status', 'Note'],
+    rows: out.match.map(function (m) {
+      return [m.date, m.id, m.type, m.merchant, m.omStatus, m.lc,
+        v(m.loc.exp), v(m.loc.act), v(m.loc.diff),
+        v(m.usd.exp), v(m.usd.act), v(m.usd.diff),
+        m.cryptoCcy, v(m.usdt.exp), v(m.usdt.act), m.usdtStatus, v(m.usdt.diff),
+        v(m.pay.exp), v(m.pay.act), v(m.pay.diff),
+        frR2_(m.spread), m.result, m.detail, m.reconStatus, m.note];
+    }),
+    text: ['Date (UTC)', 'Order Id'],
+    num: ['OM Local', 'Provider B Local', 'Δ Local', 'OM USD', 'Provider B USD', 'Δ USD', 'OM Crypto', 'Crypto Transfer', 'Δ Crypto', 'OM Payout (sells)', 'Provider B Payout', 'Δ Payout', 'Spread USD'],
+    statusCol: 'Result'
+  };
+  T.roll = {
+    header: ['Date (UTC)', 'Currency', 'Opening', 'Pay-ins', 'Conversions', 'Payouts', 'Top-ups & refunds', 'Provider B admin debits', 'Other / gaps',
+      'Expected closing', 'Provider B closing', 'Difference', 'Rows', 'Continuity breaks', 'Last movement (UTC)'],
+    rows: out.roll.slice().sort(function (a, b) {
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : FR.CCYS.indexOf(a.ccy) - FR.CCYS.indexOf(b.ccy);
+    }).map(function (x) {
+      return [x.date, x.ccy, x.opening, x.payins, x.conv, x.payouts, x.topups, x.admin, x.other, x.expected, x.closing, x.diff, x.rows, x.brk, x.lastMove];
+    }),
+    text: ['Date (UTC)', 'Last movement (UTC)'],
+    num: ['Opening', 'Pay-ins', 'Conversions', 'Payouts', 'Top-ups & refunds', 'Provider B admin debits', 'Other / gaps', 'Expected closing', 'Provider B closing', 'Difference']
+  };
+  var ccys = FR.CCYS;
+  T.summary = {
+    header: ['Date (UTC)', 'Status', 'Orders', 'BUY', 'SELL', 'Matched', 'Breaks', 'Pending statement', 'Other (OTC / tests)',
+      'OM USD (Actual Get)', 'Provider B USD credited', 'Δ USD', 'OM USDT owed', 'USDT transferred', 'Δ USDT', 'Spread USD']
+      .concat(ccys.map(function (c) { return c + ' closing'; }))
+      .concat(['Roll-forward Δ', 'Continuity breaks', 'Open items']),
+    rows: out.summary.map(function (s) {
+      return [s.date, s.statusText, s.orders, s.buys, s.sells, s.matched, s.breaks, s.pending, s.otherRes,
+        s.omUsd, s.fxUsd, s.dUsd, s.omUsdt, s.usdtSent, s.dUsdt, s.spread]
+        .concat(ccys.map(function (c) { return v(s.closing[c]); }))
+        .concat([s.rollDiff, s.brk, s.open]);
+    }),
+    text: ['Date (UTC)'],
+    num: ['OM USD (Actual Get)', 'Provider B USD credited', 'Δ USD', 'OM USDT owed', 'USDT transferred', 'Δ USDT', 'Spread USD', 'Roll-forward Δ']
+      .concat(ccys.map(function (c) { return c + ' closing'; })),
+    statusCol: 'Status'
+  };
+  T.open = {
+    header: ['Key', 'Type', 'Date (UTC)', 'Currency', 'Amount', 'Reference', 'Merchant', 'Detail', 'Days Outstanding', 'Ageing',
+      'Status', 'Resolution Note', 'First Seen', 'Last Seen', 'Resolved Date'],
+    rows: out.open.map(function (g) {
+      return [g.key, g.type, g.date, g.ccy, v(g.amount), g.ref, g.merchant, g.detail, v(g.days), g.ageing,
+        g.status, g.resNote, g.firstSeen, g.lastSeen, g.resolvedDate];
+    }),
+    text: ['Key', 'Date (UTC)', 'Reference', 'First Seen', 'Last Seen', 'Resolved Date'],
+    num: ['Amount'],
+    statusCol: 'Status'
+  };
+  var ms = out.usd.merchants;
+  var tot = { buy: 0, sell: 0, net: 0, manual: 0, topups: 0, withdrawals: 0, admin: 0, other: 0, byM: {} };
+  T.usd = {
+    header: ['Month', 'Opening USD', 'Convert Buy', 'Convert Sell', 'Net settlements (Buy − Sell)', 'Manual conversions', 'Top-ups & refunds',
+      'Withdrawals / OTC payouts', 'Provider B admin debits', 'Other', 'Closing USD', 'Check'].concat(ms.map(function (m) { return 'Buy – ' + m; })),
+    rows: out.usd.months.map(function (x) {
+      ['buy', 'sell', 'net', 'manual', 'topups', 'withdrawals', 'admin', 'other'].forEach(function (k) { tot[k] += x[k]; });
+      ms.forEach(function (m) { tot.byM[m] = (tot.byM[m] || 0) + (x.byM[m] || 0); });
+      return [x.month, frR2_(x.opening), frR2_(x.buy), frR2_(x.sell), frR2_(x.net), frR2_(x.manual), frR2_(x.topups), frR2_(x.withdrawals),
+        frR2_(x.admin), frR2_(x.other), frR2_(x.closing), x.check].concat(ms.map(function (m) { return frR2_(x.byM[m] || 0); }));
+    }),
+    text: ['Month'],
+    num: ['Opening USD', 'Convert Buy', 'Convert Sell', 'Net settlements (Buy − Sell)', 'Manual conversions', 'Top-ups & refunds',
+      'Withdrawals / OTC payouts', 'Provider B admin debits', 'Other', 'Closing USD', 'Check'].concat(ms.map(function (m) { return 'Buy – ' + m; }))
+  };
+  if (out.usd.months.length) {
+    var first = out.usd.months[0], last = out.usd.months[out.usd.months.length - 1];
+    T.usd.rows.push(['Total', frR2_(first.opening), frR2_(tot.buy), frR2_(tot.sell), frR2_(tot.net), frR2_(tot.manual), frR2_(tot.topups),
+      frR2_(tot.withdrawals), frR2_(tot.admin), frR2_(tot.other), frR2_(last.closing),
+      frR2_(first.opening + tot.net + tot.manual + tot.topups + tot.withdrawals + tot.admin + tot.other - last.closing)]
+      .concat(ms.map(function (m) { return frR2_(tot.byM[m] || 0); })));
+  }
+  T.flows = {
+    header: ['Flow'].concat(ccys).concat(['Rows', 'First (UTC)', 'Last (UTC)']),
+    rows: out.flows.map(function (f) {
+      return [f.flow].concat(ccys.map(function (c) { return f.by[c] === undefined ? '' : frR2_(f.by[c]); })).concat([f.rows, f.first, f.last]);
+    }),
+    text: ['First (UTC)', 'Last (UTC)'],
+    num: ccys
+  };
+  return T;
+}
+function frConfigFromKv_(kv) {
+  function n(k, d) { var x = frNum_(kv[k]); return x === null ? d : x; }
+  var rs = kv.ROLLFORWARD_START;
+  if (rs instanceof Date) rs = Utilities.formatDate(rs, 'UTC', 'yyyy-MM-dd');
+  return {
+    parentId: frStr_(kv.PARENT_FOLDER_ID),
+    rollStart: frStr_(rs) || '2026-12-01',
+    tolLocal: n('TOL_LOCAL', 0.01), tolUsd: n('TOL_USD', 0.01), tolUsdt: n('TOL_USDT', 0.01),
+    otcVas: frList_(kv.OTC_PAYIN_VAS), otcMin: n('OTC_PAYIN_MIN', 1000000),
+    otcMerchants: frList_(kv.OTC_MERCHANTS),
+    testUsers: frList_(kv.TEST_USER_IDS).map(function (x) { return x.replace(/\.0+$/, ''); }),
+    merchantShort: frStr_(kv.MERCHANT_SHORT || '').split(';').map(function (p) {
+      var a = p.split('='); return [frStr_(a[0]), frStr_(a[1] || a[0])];
+    }).filter(function (p) { return p[0]; }),
+    payoutDays: n('PAYOUT_MATCH_DAYS', 3), payoutFeeTol: n('PAYOUT_FEE_TOL', 100),
+    archive: String(kv.ARCHIVE_FILES === undefined ? 'TRUE' : kv.ARCHIVE_FILES).toUpperCase() === 'TRUE'
+  };
+}
+</script>
+
+<script id="sample">
+/* ---------- Sample data generator (synthetic, deterministic). Produces the same export files the tool normally receives. ---------- */
+function frSampleFiles_() {
+  var seed = 20261201;
+  function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+  function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+  function r2(n) { return Math.round(n * 100 + (n >= 0 ? 1e-9 : -1e-9)) / 100; }
+  function p(n, w) { var t = String(n); while (t.length < w) t = '0' + t; return t; }
+  var H = 36e5, MIN = 6e4;
+  function at(d, h, m, s) { return Date.UTC(2026, 11, d, h, m, s === undefined ? ri(0, 59) : s); }
+  function iso(ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); }
+  function isoZ(ms) { return new Date(ms).toISOString(); }
+  function tstr(ms) { return new Date(ms).toISOString().slice(0, 19).replace(/[-T:]/g, ''); }
+  function csv(head, rows) { function q(v) { v = v === null || v === undefined ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; } return [head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n') + '\r\n'; }
+
+  var CC = ['USD', 'NGN', 'ZAR', 'KES', 'GHS'];
+  var OPEN = { USD: 150000, NGN: 3500000, ZAR: 400000, KES: 2200000, GHS: 150000 };
+  var RATE = { NGN: 1550, ZAR: 18.1, KES: 129, GHS: 15.8 };
+  var USDT = { NGN: [25000, 45000], ZAR: [15000, 30000], KES: [10000, 25000], GHS: [8000, 18000] };
+  var MER = { NGN: ['Merchant 1', '10000000001'], ZAR: ['Merchant 2', '10000000002'], KES: ['Merchant 3', '10000000003'], GHS: ['Merchant 4', '10000000004'] };
+  var L = [], OM = [], seq = 0, cnt = 0;
+  function led(t, ccy, reason, amt, desc, o) { o = o || {}; var e = { t: t, ccy: ccy, reason: reason, amt: amt, desc: desc, ref: o.ref || '', fee: o.fee || 0, txn: o.txn, settle: o.settle, keep: o.keep, drop: o.drop, seq: seq++ }; L.push(e); return e; }
+  function oid(t) { return 'ST' + tstr(t) + p(++cnt, 6); }
+  function om(o) { o.provider = o.provider || 'PROVIDER_B'; OM.push(o); }
+
+  // ---- a BUY: merchant pays local currency, we convert to USD and send USDT to the merchant sub-wallet ----
+  function buy(t, ccy, loc, rate, opt) {
+    opt = opt || {}; var id = opt.id || oid(t), usd = r2(loc / rate), usdt = r2(usd * 0.996), mer = opt.mer || MER[ccy];
+    if (!opt.noLedger) { led(t, ccy, 'Conversion', -loc, 'Conversion ' + id); led(t + 1000, 'USD', 'Conversion', usd, 'Conversion ' + id); }
+    if (!opt.noOm) om({ id: id, type: 'CONVERT_BUY', st: opt.st || 'SUCCESS', uid: opt.uid || mer[1], m: (opt.mname || mer[0] + ' Trading Ltd'), ct: t - 4 * MIN, cp: t + 2 * MIN, from: loc, fromC: ccy, to: usdt, toC: 'USDT', get: usd, getC: 'USD', fee: r2(usd - usdt), feeC: 'USD', actual: '', actualC: '',
+      sub: opt.st && opt.st !== 'SUCCESS' ? '' : 'SUCCESS', subName: mer[0] + ' sub-wallet', dedFrom: 'Treasury Wallet', dedTo: mer[0] + ' sub-wallet', ded: opt.dedAmt === undefined ? usdt : opt.dedAmt, dedC: 'USDT', dedSt: opt.st && opt.st !== 'SUCCESS' ? '' : 'SUCCESS', dedId: 'TX' + id, rcv: '', rcvC: '', rcvSt: '', chFiat: '', ch: '', pay: '', payC: '' });
+    return id;
+  }
+  // ---- a SELL: merchant sends USDT, we sell USD for local currency and pay the merchant out ----
+  function sell(t, ccy, usdtAmt, rate, opt) {
+    opt = opt || {}; var id = oid(t), actual = r2(usdtAmt * 0.997), loc = r2(actual * rate), pay = Math.floor(loc * 0.998), fee = 30, mer = MER[ccy];
+    led(t, 'USD', 'Conversion', -actual, 'Conversion ' + id); led(t + 1000, ccy, 'Conversion', loc, 'Conversion ' + id);
+    if (!opt.noPayout) led(t + ri(2, 5) * H, ccy, 'Payout', -(pay + fee), 'VA' + tstr(t).slice(0, 8) + p(++cnt, 6), { fee: fee, txn: pay });
+    om({ id: id, type: 'CONVERT_SELL', st: 'SUCCESS', uid: mer[1], m: mer[0] + ' Trading Ltd', ct: t - 6 * MIN, cp: t + 2 * MIN, from: usdtAmt, fromC: 'USDT', to: loc, toC: ccy, get: loc, getC: ccy, fee: r2(usdtAmt - actual), feeC: 'USDT', actual: actual, actualC: 'USD',
+      sub: '', subName: '', dedFrom: '', dedTo: '', ded: '', dedC: '', dedSt: '', dedId: '', rcv: usdtAmt, rcvC: 'USDT', rcvSt: 'SUCCESS', chFiat: pay, ch: 'PROVIDER_B', pay: pay, payC: ccy });
+    return id;
+  }
+
+  for (var d = 1; d <= 16; d++) {
+    ['NGN', 'ZAR', 'KES', 'GHS'].forEach(function (c) {
+      var rate = RATE[c] * (1 + (rnd() - 0.5) * 0.01), usdT = ri(USDT[c][0], USDT[c][1]), P = Math.round(usdT * rate / 100) * 100, a1 = Math.round(P * 0.55 / 100) * 100, a2 = P - a1, va = 'VA-' + c + '-000' + ri(1, 3);
+      var drop = (c === 'NGN' && d === 9);
+      led(at(d, ri(5, 8), ri(0, 59)), c, 'Collection', a1, va, { ref: 'COL' + p(++cnt, 8), drop: drop });
+      led(at(d, ri(9, 12), ri(0, 59)), c, 'Collection', a2, va, { ref: 'COL' + p(++cnt, 8) });
+      var t = at(d, ri(14, 16), ri(0, 59));
+      if (c === 'KES' && d === 11) buy(t, c, P, rate, { dedAmt: r2(r2(r2(P / rate) * 0.996) - 100) });            // break: USDT transfer short by 100
+      else if (c === 'ZAR' && d === 13) buy(t, c, P, rate, { noOm: true });                                     // break: conversion with no order in the export
+      else buy(t, c, P, rate);
+      if (d === 16) led(at(16, 18, ri(0, 59), 5), c, 'Collection', Math.round(P * 0.3 / 100) * 100, va, { ref: 'COL' + p(++cnt, 8) });   // arrives after the last conversion
+      // sells on some days
+      if ((c === 'NGN' && d % 3 === 0) || (c === 'KES' && d % 4 === 2)) {
+        var st = at(d, ri(9, 11), ri(0, 59));
+        sell(st, c, ri(2000, 6000), rate, c === 'NGN' && d === 12 ? { noPayout: true } : {});          // break (d=12): SUCCESS order, payout never appears in the statement
+      }
+    });
+  }
+  // test account order, OTC flows, admin debit, in-progress order, orders from other providers
+  buy(at(4, 11, 20, 0), 'NGN', 155000, RATE.NGN, { uid: '90000000004', mname: 'Test Account', mer: ['Test Account', '90000000004'] });
+  led(at(8, 10, 12, 0), 'ZAR', 'Collection', 2500000, 'VA-ZAR-OTC-01', { ref: 'COL' + p(++cnt, 8) });
+  led(at(9, 11, 5, 0), 'ZAR', 'Payout', -1400000, 'OTC payout to Counterparty 1', { txn: 1400000 });
+  led(at(9, 15, 40, 0), 'ZAR', 'Payout', -1100000, 'OTC payout to Counterparty 2', { txn: 1100000 });
+  led(at(14, 9, 30, 0), 'ZAR', 'Collection', 1800000, 'VA-ZAR-OTC-01', { ref: 'COL' + p(++cnt, 8) });
+  led(at(15, 10, 15, 0), 'ZAR', 'Payout', -1000000, 'OTC payout to Counterparty 1', { txn: 1000000 });   // break: only 1.0m of the 1.8m has gone out
+  [[7, 8], [12, 9]].forEach(function (x) { om({ id: oid(at(x[0], x[1], 0, 0)), type: 'CONVERT_BUY', st: 'SUCCESS', uid: '10000000005', m: 'OTC Client Ltd', ct: at(x[0], x[1], 0, 0), cp: at(x[0], x[1], 20, 0), from: 1250000, fromC: 'ZAR', to: 68000, toC: 'USDT', get: 69000, getC: 'USD', fee: 1000, feeC: 'USD', actual: '', actualC: '', sub: 'SUCCESS', subName: 'OTC Client sub-wallet', dedFrom: 'Treasury Wallet', dedTo: 'OTC Client sub-wallet', ded: 68000, dedC: 'USDT', dedSt: 'SUCCESS', dedId: 'TXOTC' + x[0], rcv: '', rcvC: '', rcvSt: '', chFiat: '', ch: '', pay: '', payC: '' }); });
+  led(at(14, 13, 45, 0), 'USD', 'Manual Debit', -125, 'Admin adjustment', { ref: 'ADJ0001' });
+  om({ id: oid(at(16, 19, 10, 0)), type: 'CONVERT_BUY', st: 'PROCESSING', uid: '10000000002', m: 'Merchant 2 Trading Ltd', ct: at(16, 19, 10, 0), cp: '', from: 410000, fromC: 'ZAR', to: 22500, toC: 'USDT', get: '', getC: '', fee: '', feeC: '', actual: '', actualC: '', sub: '', subName: '', dedFrom: '', dedTo: '', ded: '', dedC: '', dedSt: '', dedId: '', rcv: '', rcvC: '', rcvSt: '', chFiat: '', ch: '', pay: '', payC: '' });
+  [[3, 'NGN'], [6, 'KES'], [10, 'GHS']].forEach(function (x) { om({ provider: 'PROVIDER_X', id: oid(at(x[0], 13, 0, 0)), type: 'CONVERT_BUY', st: 'SUCCESS', uid: '10000000009', m: 'Merchant 9 Ltd', ct: at(x[0], 13, 0, 0), cp: at(x[0], 13, 10, 0), from: 90000, fromC: x[1], to: 700, toC: 'USDT', get: 705, getC: 'USD', fee: 5, feeC: 'USD', actual: '', actualC: '', sub: 'SUCCESS', subName: 'x', dedFrom: '', dedTo: '', ded: 700, dedC: 'USDT', dedSt: 'SUCCESS', dedId: 'TXX' + x[0], rcv: '', rcvC: '', rcvSt: '', chFiat: '', ch: 'PROVIDER_X', pay: '', payC: '' }); });
+
+  // ---- USD settlements to treasury (amount = balance at that moment minus the float kept) and one small ops withdrawal ----
+  led(at(5, 18, 0, 0), 'USD', 'Payout', 0, 'Settlement to treasury', { settle: true, keep: 60000 });
+  led(at(7, 12, 0, 0), 'USD', 'Payout', -8500, 'Ops funding', { txn: 8500 });
+  led(at(10, 18, 0, 0), 'USD', 'Payout', 0, 'Settlement to treasury', { settle: true, keep: 60000 });
+  led(at(15, 14, 30, 0), 'USD', 'Payout', 0, 'Settlement to treasury', { settle: true, keep: 75000 });
+
+  // ---- balances per currency, chronological ----
+  L.sort(function (a, b) { return a.t - b.t || a.seq - b.seq; });
+  var bal = {}, rows = {}; CC.forEach(function (c) { bal[c] = OPEN[c]; rows[c] = []; });
+  L.forEach(function (e) {
+    if (e.settle) { e.amt = -Math.floor((bal.USD - e.keep) / 100) * 100; e.txn = -e.amt; }
+    var before = bal[e.ccy], after = r2(before + e.amt); bal[e.ccy] = after;
+    var txn = e.txn !== undefined ? e.txn : Math.abs(e.amt), comm = e.amt < 0 ? r2(Math.abs(e.amt) - txn) : 0;
+    if (!e.drop) rows[e.ccy].push(['FT' + p(e.seq + 1, 9), isoZ(e.t), e.ccy, e.reason, txn.toFixed(2), comm.toFixed(2), e.ref, e.desc, before.toFixed(2), after.toFixed(2)]);
+  });
+  var SH = ['ID', 'Transaction Date', 'Currency', 'Reason', 'Transaction Amount', 'Commission', 'Reference', 'Merchant Description', 'Ledger Balance Before', 'Ledger Balance After'];
+  var files = CC.map(function (c) { return { name: 'ProviderB_Statement_' + c + '_2026-12-01_to_2026-12-16.csv', text: csv(SH, rows[c]) }; });
+
+  var OH = ['Order Id', 'Transaction Type', 'Order Status', 'User Id', 'Merchant Name', 'Create Time', 'Complete Time', 'Amount From', 'Amount From Currency', 'Amount To', 'Amount To Currency', 'Actual Get Amount', 'Actual Get Amount Currency', 'Our Fee', 'Our Fee Currency', 'Exchange Liquidity Provider', 'Actual Amount', 'Actual Amount Currency',
+    'Transfer to Sub-wallet Order Status', 'Institution Sub-wallet Name', 'Deduct from Wallet Name', 'Deduct to Wallet Name', 'Deduct Amount', 'Deduct Amount Currency', 'Transfer Amount', 'Transfer Amount Currency', 'Transfer Status', 'Transaction Order ID', 'Transfer Amount', 'Transfer Amount Currency', 'Transfer Status', 'Channel Fiat Amount', 'Fiat Payout Channel', 'Actual Payout', 'Actual Payout Currency'];
+  OM.sort(function (a, b) { return a.ct - b.ct; });
+  files.push({ name: 'OrderManagement_2026-12-01_to_2026-12-16.csv', text: csv(OH, OM.map(function (o) {
+    return [o.id, o.type, o.st, o.uid, o.m, iso(o.ct), o.cp ? iso(o.cp) : '', o.from, o.fromC, o.to, o.toC, o.get, o.getC, o.fee, o.feeC, o.provider, o.actual, o.actualC, o.sub, o.subName, o.dedFrom, o.dedTo, o.ded, o.dedC, '', '', o.dedSt, o.dedId, o.rcv, o.rcvC, o.rcvSt, o.chFiat, o.ch, o.pay, o.payC];
+  })) });
+  return files;
+}
+
+</script>
+<script id="csvxlsx">
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  var rows = [], row = [], f = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(function (r) { return r.length > 1 || (r[0] !== '' && r[0] !== undefined); });
+}
+/* ---------- XLSX reader (zip + xml, no libraries) ---------- */
+async function inflateRaw(u8) {
+  var ds = new DecompressionStream('deflate-raw');
+  var s = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function unzipIndex(buf) {
+  var u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), e = -1;
+  for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('not a valid .xlsx file');
+  var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true), files = {};
+  for (var k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    var method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true),
+        nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] = { method: method, csize: csize, lho: lho };
+    p += 46 + nl + el + cl;
+  }
+  return { files: files, u8: u8, dv: dv };
+}
+async function zipText(z, name) {
+  var f = z.files[name]; if (!f) return null;
+  var nl = z.dv.getUint16(f.lho + 26, true), el = z.dv.getUint16(f.lho + 28, true), s = f.lho + 30 + nl + el;
+  var data = z.u8.subarray(s, s + f.csize);
+  return new TextDecoder().decode(f.method === 0 ? data : await inflateRaw(data));
+}
+function unesc(s) {
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }).replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); }).replace(/&amp;/g, '&');
+}
+function colIdx(ref) { var n = 0; ref.replace(/\d+/g, '').split('').forEach(function (ch) { n = n * 26 + ch.charCodeAt(0) - 64; }); return n - 1; }
+async function xlsxSheetNames(buf) {
+  var z = unzipIndex(buf), wbx = await zipText(z, 'xl/workbook.xml'); if (!wbx) return [];
+  return Array.from(wbx.matchAll(/<sheet\b[^>]*?name="([^"]*)"/g)).map(function (m) { return unesc(m[1]); });
+}
+async function readXlsx(buf, sheetName) {
+  var z = unzipIndex(buf), shared = [];
+  var ss = await zipText(z, 'xl/sharedStrings.xml');
+  if (ss) for (const m of ss.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+    var t = ''; for (const x of m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) t += x[1];
+    shared.push(unesc(t));
+  }
+  var target = 'xl/worksheets/sheet1.xml';
+  var wbx = await zipText(z, 'xl/workbook.xml'), rel = await zipText(z, 'xl/_rels/workbook.xml.rels');
+  if (wbx && rel) {
+    var sh = sheetName
+      ? Array.from(wbx.matchAll(/<sheet\b[^>]*>/g)).map(function (m) { return m[0]; }).filter(function (s) { return s.indexOf('name="' + sheetName + '"') >= 0; }).map(function (s) { return /r:id="([^"]+)"/.exec(s); }).find(Boolean)
+      : /<sheet\b[^>]*?r:id="([^"]+)"/.exec(wbx);
+    if (sh) {
+      var rm0 = new RegExp('<Relationship\\b[^>]*?Id="' + sh[1] + '"[^>]*?>').exec(rel);
+      if (rm0) { var tm = /Target="([^"]+)"/.exec(rm0[0]); if (tm) target = tm[1].replace(/^\//, '').replace(/^(?!xl\/)/, 'xl/'); }
+    }
+  }
+  var xml = await zipText(z, target);
+  if (!xml) throw new Error('worksheet not found in .xlsx');
+  var rows = [];
+  for (const rm of xml.matchAll(/<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    var rn = /\br="(\d+)"/.exec(rm[0]), r = [];
+    if (rm[1]) for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      var attrs = cm[1], body = cm[2] || '', ref = /\br="([A-Z]+\d+)"/.exec(attrs); if (!ref) continue;
+      var ty = (/\bt="([^"]+)"/.exec(attrs) || [])[1], val = '';
+      if (ty === 'inlineStr') { for (const x of body.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)) val += unesc(x[1]); }
+      else { var v = /<v\b[^>]*>([\s\S]*?)<\/v>/.exec(body); if (v) val = (ty === 's') ? shared[+v[1]] : unesc(v[1]); }
+      r[colIdx(ref[1])] = val === undefined ? '' : val;
+    }
+    for (var i = 0; i < r.length; i++) if (r[i] === undefined) r[i] = '';
+    rows[(rn ? +rn[1] : rows.length + 1) - 1] = r;
+  }
+  for (var j = 0; j < rows.length; j++) if (!rows[j]) rows[j] = [];
+  return rows.filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+}
+</script>
+
+<script id="ui">
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var memStore = (function () { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; } }; })();
+var LS = { state: 'providerbRecon.state', cfg: 'providerbRecon.cfg', view: 'providerbRecon.view' };
+
+/* ---------- config ---------- */
+var CFG_KEYS = FR.CONFIG_DEFAULTS.slice();
+function loadKv() {
+  var kv = {}; FR.CONFIG_DEFAULTS.forEach(function (d) { kv[d[0]] = d[1]; });
+  try { var j = JSON.parse(memStore.getItem(LS.cfg) || 'null'); if (j) Object.keys(j).forEach(function (k) { kv[k] = j[k]; }); } catch (e) {}
+  return kv;
+}
+var kv = loadKv();
+function cfg() { return frConfigFromKv_(kv); }
+
+/* ---------- state ---------- */
+var S = { ledger: [], orders: [], matchKeep: {}, open: [], savedAt: '' };
+var out = null, view = 'summary', asof = '', search = {}, hideOk = {}, log = '', saveWarn = '';
+try { var v0 = JSON.parse(memStore.getItem(LS.view) || 'null'); if (v0 && v0.view) view = v0.view; } catch (e) {}
+function loadState() {
+  try { var j = JSON.parse(memStore.getItem(LS.state) || 'null'); if (j && j.ledger) { S.ledger = j.ledger; S.orders = j.orders || []; S.matchKeep = j.matchKeep || {}; S.open = j.open || []; S.savedAt = j.savedAt || ''; } } catch (e) {}
+}
+function stateJson() {
+  return JSON.stringify({ app: 'providerb-recon', version: 1, savedAt: frNowUtc(), ledger: S.ledger, orders: S.orders, matchKeep: S.matchKeep, open: S.open });
+}
+function frNowUtc() { return new Date().toISOString().slice(0, 19).replace('T', ' '); }
+function saveState() {
+  try { memStore.setItem(LS.state, stateJson()); saveWarn = ''; }
+  catch (e) { saveWarn = 'Could not keep state in memory.'; }
+}
+function resetAll() { S = { ledger: [], orders: [], matchKeep: {}, open: [], savedAt: '' }; out = null; log = ''; asof = ''; search = {}; hideOk = {}; plan.date = ''; plan.time = '23:59:59'; var a = $('#asof'); if (a) a.value = ''; }
+async function loadSample() {
+  resetAll();
+  var files = frSampleFiles_().map(function (f) { return new File([f.text], f.name, { type: 'text/csv' }); });
+  await handleFiles(files);
+  // the planned settlements are already explained, so Open Items shows only real exceptions
+  S.ledger.forEach(function (r) { if (/^(Settlement to treasury|Ops funding)$/.test(r.desc)) { r.status = 'Explained'; r.note = r.desc === 'Ops funding' ? 'Planned operating top-up' : 'Planned settlement to treasury'; } });
+  plan.date = '2026-12-13'; plan.time = '12:00:00'; view = 'summary';
+  try { rebuild(); } catch (e) { console.error(e); }
+  render();
+}
+function rebuild() {
+  if (!S.ledger.length && !S.orders.length) { out = null; return; }
+  out = frBuildAll_(S, cfg(), asof);
+  S.open = out.open;
+  saveState();
+}
+
+/* ---------- file handling ---------- */
+function readFileText(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(f); }); }
+function readFileBuf(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsArrayBuffer(f); }); }
+
+function pick(row, ix, h) { return ix[h] === undefined ? '' : row[ix[h]]; }
+function parseSeedLedger(vals) {
+  var ix = frHeaderIndex_(vals[0]);
+  return vals.slice(1).filter(function (r) { return r.join('') !== ''; }).map(function (row) {
+    var r = {};
+    FR.LEDGER_COLS.forEach(function (c) {
+      var v = pick(row, ix, c[0]);
+      if (FR.LEDGER_NUM.indexOf(c[1]) >= 0) r[c[1]] = frNum_(v);
+      else if (c[1] === 'ts' || c[1] === 'imported') r[c[1]] = frTs_(v);
+      else r[c[1]] = frStr_(v);
+    });
+    if (r.fee === null) r.fee = 0;
+    return r;
+  });
+}
+function parseSeedOrders(vals) {
+  var ix = frHeaderIndex_(vals[0]);
+  return vals.slice(1).filter(function (r) { return r.join('') !== ''; }).map(function (row) {
+    var o = {};
+    FR.ORDER_COLS.forEach(function (c) {
+      var v = pick(row, ix, c[0]);
+      if (FR.ORDER_NUM.indexOf(c[2]) >= 0) o[c[2]] = frNum_(v);
+      else if (c[2] === 'created' || c[2] === 'completed' || c[2] === 'imported') o[c[2]] = frTs_(v);
+      else o[c[2]] = frStr_(v);
+    });
+    return o;
+  });
+}
+function parseSeedKeep(vals) {
+  var ix = frHeaderIndex_(vals[0]), keep = {};
+  vals.slice(1).forEach(function (row) {
+    var id = frStr_(pick(row, ix, 'Order Id')); if (!id) return;
+    var st = frStr_(pick(row, ix, 'Recon Status')), nt = frStr_(pick(row, ix, 'Note'));
+    if (st || nt) keep[id] = { status: st, note: nt };
+  });
+  return keep;
+}
+function parseSeedOpen(vals) {
+  var ix = frHeaderIndex_(vals[0]);
+  return vals.slice(1).filter(function (r) { return frStr_(pick(r, ix, 'Key')); }).map(function (row) {
+    var g = function (h) { return pick(row, ix, h); };
+    return { key: frStr_(g('Key')), type: frStr_(g('Type')), date: frStr_(g('Date (UTC)')), ccy: frStr_(g('Currency')), amount: frNum_(g('Amount')),
+      ref: frStr_(g('Reference')), merchant: frStr_(g('Merchant')), detail: frStr_(g('Detail')), days: frNum_(g('Days Outstanding')), ageing: frStr_(g('Ageing')),
+      status: frStr_(g('Status')), resNote: frStr_(g('Resolution Note')), firstSeen: frStr_(g('First Seen')), lastSeen: frStr_(g('Last Seen')), resolvedDate: frStr_(g('Resolved Date')) };
+  });
+}
+
+async function handleFiles(files) {
+  var lines = [], stmt = [], om = [];
+  for (var f of files) {
+    var name = f.name, lower = name.toLowerCase();
+    try {
+      if (/\.json$/.test(lower)) {
+        var j = JSON.parse(await readFileText(f));
+        if (!j || !j.ledger) throw new Error('not a Provider B Recon state file');
+        if (S.ledger.length && !confirm('Replace the data loaded in this page (' + S.ledger.length + ' ledger rows) with the state file ' + name + ' (' + j.ledger.length + ' rows)?')) { lines.push('Skipped ' + name + ' (kept current history)'); continue; }
+        S = { ledger: j.ledger, orders: j.orders || [], matchKeep: j.matchKeep || {}, open: j.open || [], savedAt: j.savedAt || '' };
+        lines.push('State file loaded: ' + name + ' — ' + S.ledger.length + ' ledger rows, ' + S.orders.length + ' orders, ' + S.open.length + ' open-item records');
+        continue;
+      }
+      var vals;
+      if (/\.xlsx$/.test(lower)) {
+        var buf = await readFileBuf(f), names = await xlsxSheetNames(buf);
+        if (names.indexOf('Provider B Ledger') >= 0 && names.indexOf('OM Orders') >= 0) {
+          if (S.ledger.length && !confirm('This looks like a copy of the workbook. Replace the history saved in this browser with it?')) { lines.push('Skipped ' + name + ' (kept current history)'); continue; }
+          var led = parseSeedLedger(await readXlsx(buf, 'Provider B Ledger')), ord = parseSeedOrders(await readXlsx(buf, 'OM Orders'));
+          var keep = names.indexOf('Order Match') >= 0 ? parseSeedKeep(await readXlsx(buf, 'Order Match')) : {};
+          var opn = names.indexOf('Open Items') >= 0 ? parseSeedOpen(await readXlsx(buf, 'Open Items')) : [];
+          S = { ledger: led, orders: ord, matchKeep: keep, open: opn, savedAt: '' };
+          lines.push('Sheet copy loaded: ' + name + ' — ' + led.length + ' ledger rows, ' + ord.length + ' orders, ' + opn.length + ' open-item records, ' + Object.keys(keep).length + ' order notes');
+          continue;
+        }
+        vals = await readXlsx(buf);
+      } else {
+        vals = parseCSV(await readFileText(f));
+      }
+      var kind = frDetectKind_(name, vals);
+      if (kind === 'providerb') { var rows = frParseStatement_(vals, name); stmt = stmt.concat(rows); lines.push('Provider B statement: ' + name + ' — ' + rows.length + ' ledger rows' + frFileRangeText(rows)); }
+      else if (kind === 'om') { var os = frParseOM_(vals, name); om = om.concat(os); lines.push('OM export: ' + name + ' — ' + os.length + ' rows'); }
+      else lines.push('Skipped ' + name + ' (not a Provider B statement or OrderManagement export)');
+    } catch (e) { lines.push('✗ ' + name + ': ' + (e && e.message || e)); }
+  }
+  if (stmt.length || om.length) {
+    var imp = frImport_(S, stmt, om, cfg(), frNowUtc());
+    lines.push('Imported ledger rows: ' + imp.newRows + ' new, ' + imp.dupRows + ' already loaded' + (Object.keys(imp.byCcy).length ? ' (' + Object.keys(imp.byCcy).map(function (c) { return c + ' ' + imp.byCcy[c]; }).join(', ') + ')' : ''));
+    lines.push('OM orders: ' + imp.newOrders + ' new, ' + imp.updOrders + ' updated, ' + imp.skippedOrders + ' non-Provider B skipped');
+  }
+  log = lines.join('\n');
+  try { rebuild(); } catch (e) { log += '\n✗ Rebuild failed: ' + (e && e.message || e); console.error(e); }
+  render();
+}
+function frFileRangeText(rows) {
+  if (!rows.length) return '';
+  var c = {}, lo = rows[0].ts, hi = rows[0].ts;
+  rows.forEach(function (r) { c[r.ccy] = 1; if (r.ts < lo) lo = r.ts; if (r.ts > hi) hi = r.ts; });
+  return ' (' + Object.keys(c).join('/') + ', ' + lo + ' → ' + hi + ')';
+}
+
+/* ---------- rendering ---------- */
+var nfc = {};
+function fmt(v, dp, maxdp) {
+  if (v === null || v === undefined || v === '' || (typeof v === 'number' && !isFinite(v))) return '';
+  var k = dp + '_' + (maxdp || dp);
+  nfc[k] = nfc[k] || new Intl.NumberFormat('en-US', { minimumFractionDigits: dp, maximumFractionDigits: maxdp || dp });
+  return nfc[k].format(v);
+}
+function pillClass(s) {
+  s = String(s);
+  if (/^(Matched|Clean|Resolved|Explained)/.test(s) && !/pending/.test(s)) return 'ok';
+  if (/^(Break|Check|Open)/.test(s)) return 'bad';
+  if (/pending|Pending|In progress/.test(s)) return 'warn';
+  return 'info';
+}
+function isPillCol(h) { return h === 'Result' || h === 'Status' || h === 'Recon Status'; }
+
+/* table spec: {title, note, tab:{header,rows,text,num}, editors:{col:{type,options,set(idx,val)}}, idxMap?, key} */
+function renderTable(id, t, opts) {
+  opts = opts || {};
+  var q = (search[id] || '').toLowerCase(), ho = hideOk[id];
+  var resCol = t.header.indexOf('Result');
+  var idxs = [];
+  t.rows.forEach(function (r, i) {
+    if (ho && resCol >= 0 && /^(Matched|Before statements|Failed|OTC)/.test(r[resCol])) return;
+    if (q && r.join('\u0001').toLowerCase().indexOf(q) < 0) return;
+    idxs.push(i);
+  });
+  var LIMIT = 1500, shown = idxs.slice(0, LIMIT);
+  var numSet = {}; (t.num || []).forEach(function (h) { numSet[h] = 1; });
+  var ed = opts.editors || {};
+  var h = '<div class="tools"><input type="text" placeholder="Filter rows…" data-search="' + id + '" value="' + esc(search[id] || '') + '" style="min-width:240px">' +
+    (resCol >= 0 ? '<label class="small"><input type="checkbox" data-hideok="' + id + '"' + (ho ? ' checked' : '') + '> hide matched / settled</label>' : '') +
+    '<span class="muted small">' + idxs.length + ' of ' + t.rows.length + ' rows' + (idxs.length > LIMIT ? ' (showing first ' + LIMIT + ' — filter to narrow)' : '') + '</span>' +
+    '<button data-csv="' + id + '" style="margin-left:auto">⬇ CSV</button></div>';
+  if (!t.rows.length) return h + '<div class="note">Nothing to show.</div>';
+  h += '<div class="tw"><table><thead><tr>' + t.header.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  shown.forEach(function (ri) {
+    var r = t.rows[ri];
+    h += '<tr' + (t.totalLast && ri === t.rows.length - 1 ? ' class="tot"' : '') + '>' + t.header.map(function (c, i) {
+      var v = r[i];
+      if (ed[c]) {
+        var e = ed[c];
+        if (e.type === 'select') return '<td class="ed"><select data-ed="' + id + '|' + esc(c) + '|' + ri + '">' + e.options.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></td>';
+        return '<td class="ed"><input type="text" data-ed="' + id + '|' + esc(c) + '|' + ri + '" value="' + esc(v) + '"></td>';
+      }
+      if (isPillCol(c)) return '<td>' + (v ? '<span class="pill ' + pillClass(v) + '">' + esc(v) + '</span>' : '') + '</td>';
+      if (numSet[c] || typeof v === 'number') {
+        if (v === '' || v === null || v === undefined) return '<td class="n"></td>';
+        var big = id === 'ledger' && (c === 'Amount' || c === 'Ledger Before' || c === 'Ledger After' || c === 'Txn Amount' || c === 'Fee');
+        var isNum = typeof v === 'number';
+        if (!isNum) return '<td>' + esc(v) + '</td>';
+        return '<td class="n' + (v < 0 && numSet[c] ? ' neg' : '') + '">' + (numSet[c] ? fmt(v, 2, big ? 4 : 2) : fmt(v, 0, 6)) + '</td>';
+      }
+      if (/Detail|Note|Reference|Description/.test(c)) return '<td class="w">' + esc(v) + '</td>';
+      if (/Time|Date|First|Last/.test(c)) return '<td class="ts">' + esc(v) + '</td>';
+      return '<td>' + esc(v) + '</td>';
+    }).join('') + '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+
+var TABS = [['summary', 'Daily Summary'], ['open', 'Open Items'], ['match', 'Order Match'], ['roll', 'Balance Roll-forward'], ['usdrecon', 'USD Recon'], ['usd', 'USD Settlement'], ['flows', 'Flows'],
+  ['ledger', 'Provider B Ledger'], ['orders', 'OM Orders'], ['settings', 'Settings'], ['help', 'How it works']];
+var CATS = ['', 'Conversion – SELL order', 'Conversion – BUY order', 'Conversion – order not in OM', 'Conversion – order not in export', 'Conversion – manual, no order', 'Pay-in', 'Pay-in (OTC)',
+  'Payout – SELL order', 'Payout – client ref', 'Payout – OTC', 'Payout – other', 'USD withdrawal', 'Provider B admin debit', 'Top-up / refund (check)', 'Capital top-up', 'Refund / reversal', 'Statement gap (not provided)', 'Other'];
+
+
+/* ---------- USD Recon: settlement cycles + settle planner ---------- */
+var plan = { date: '', time: '23:59:59', min: 50000 };
+function usdRows() { return out.ledger.filter(function (r) { return r.ccy === 'USD'; }); }
+function r2(x) { return Math.round(x * 100) / 100; }
+function usdCycles() {
+  var byId = {}, mById = {};
+  out.orders.forEach(function (o) { byId[o.id] = o; });
+  out.match.forEach(function (m) { mById[m.id] = m; });
+  var cycles = [], cur = null;
+  function mk() { return { lc: {}, sell: 0, manual: 0, topups: 0, admin: 0, smallWd: 0, other: 0, wd: 0, orders: {}, byMer: {}, n: 0 }; }
+  usdRows().forEach(function (r) {
+    if (!cur) { cur = mk(); cur.opening = r.before; cur.start = r.ts; }
+    cur.n++; cur.end = r.ts; cur.closing = r.after;
+    var g = frGroup_(r.cat);
+    if (g === 'conv') {
+      if (r.cat === 'Conversion – manual, no order') cur.manual += r.amt;
+      else {
+        var o = byId[r.orderId], lc = o ? (o.type === 'CONVERT_SELL' ? o.toCcy : o.fromCcy) : 'No order';
+        if (r.amt > 0) { cur.lc[lc] = (cur.lc[lc] || 0) + r.amt; var k = (r.merchant || 'Unlinked') + '|' + lc, x = cur.byMer[k] = cur.byMer[k] || { n: 0, usd: 0 }; x.n++; x.usd += r.amt; }
+        else cur.sell += r.amt;
+        if (r.orderId) cur.orders[r.orderId] = (cur.orders[r.orderId] || 0) + r.amt;
+      }
+    } else if (g === 'topups') cur.topups += r.amt;
+    else if (g === 'admin') cur.admin += r.amt;
+    else if (g === 'payouts') {
+      if (-r.amt >= plan.min) { cur.wd += r.amt; cur.settled = true; cur.wdTs = r.ts; cur.wdRef = r.desc || r.ref; cycles.push(cur); cur = null; }
+      else cur.smallWd += r.amt;
+    } else cur.other += r.amt;
+  });
+  if (cur) { cur.settled = false; cycles.push(cur); }
+  cycles.forEach(function (c, i) {
+    c.no = i + 1;
+    var exp = 0, fin = 0, nIn = 0, nOut = 0;
+    Object.keys(c.orders).forEach(function (id) { var m = mById[id]; if (m && m.usd && m.usd.exp !== null && m.usd.exp !== undefined) { exp += m.usd.exp; fin += c.orders[id]; nIn++; } else nOut++; });
+    c.omExp = r2(exp); c.omFin = r2(fin); c.omN = nIn; c.omOut = nOut;
+  });
+  return cycles;
+}
+function usdReconTables() {
+  var cycles = usdCycles(), lcs = [];
+  cycles.forEach(function (c) { Object.keys(c.lc).forEach(function (k) { if (lcs.indexOf(k) < 0) lcs.push(k); }); });
+  lcs.sort(function (a, b) { var x = FR.CCYS.indexOf(a), y = FR.CCYS.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y) || (a < b ? -1 : 1); });
+  var head = ['Cycle', 'Status', 'First movement (UTC)', 'Settled (UTC)', 'Opening float'].concat(lcs.map(function (c) { return 'Buy ← ' + c; }))
+    .concat(['Sells', 'Manual conv.', 'Top-ups / refunds', 'Admin debits', 'Other / small w/d', 'Balance before settlement', 'Settlement', 'Closing float', 'Check', 'OM USD (orders)', 'Provider B USD (orders)', 'Δ vs OM', 'Orders']);
+  var rows = cycles.map(function (c) {
+    var pre = c.settled ? r2(c.closing - c.wd) : c.closing, tot = c.opening + c.sell + c.manual + c.topups + c.admin + c.smallWd + c.other + c.wd;
+    Object.keys(c.lc).forEach(function (k) { tot += c.lc[k]; });
+    return [c.no, c.settled ? 'Settled' : 'Open', c.start, c.wdTs || '', r2(c.opening)].concat(lcs.map(function (k) { return c.lc[k] === undefined ? '' : r2(c.lc[k]); }))
+      .concat([r2(c.sell), r2(c.manual), r2(c.topups), r2(c.admin), r2(c.smallWd + c.other), r2(pre), c.settled ? r2(c.wd) : '', r2(c.closing), r2(tot - c.closing),
+        c.omExp, c.omFin, r2(c.omFin - c.omExp), c.omN + (c.omOut ? ' (+' + c.omOut + ' not in OM)' : '')]);
+  }).reverse();
+  var T1 = { header: head, rows: rows, num: head.filter(function (h, i) { return i >= 4 && h !== 'Orders'; }) };
+  var d = [];
+  cycles.forEach(function (c) { Object.keys(c.byMer).forEach(function (k) { var p = k.split('|'); d.push([c.no, c.settled ? c.wdTs.slice(0, 10) : 'Open', p[0], p[1], c.byMer[k].n, r2(c.byMer[k].usd)]); }); });
+  d.reverse();
+  var T2 = { header: ['Cycle', 'Settled', 'Merchant', 'Local ccy', 'Orders', 'USD credited'], rows: d, num: ['USD credited'] };
+  return { T1: T1, T2: T2 };
+}
+function plannerCard() {
+  var rows = usdRows(); if (!rows.length) return '';
+  var last = rows[rows.length - 1], date = plan.date || last.date, time = plan.time || '23:59:59', cut = date + ' ' + time;
+  var upto = rows.filter(function (r) { return r.ts <= cut; }), after = rows.filter(function (r) { return r.ts > cut; });
+  var bal = upto.length ? upto[upto.length - 1].after : 0, since = upto, lastWd = -1;
+  upto.forEach(function (r, i) { if (frGroup_(r.cat) === 'payouts' && -r.amt >= plan.min) lastWd = i; });
+  since = upto.slice(lastWd + 1);
+  var carried = since.length ? since[0].before : bal, lc = {}, o = { sell: 0, manual: 0, other: 0 };
+  var byId = {}; out.orders.forEach(function (x) { byId[x.id] = x; });
+  since.forEach(function (r) {
+    var g = frGroup_(r.cat);
+    if (g === 'conv' && r.cat !== 'Conversion – manual, no order') { var x = byId[r.orderId], k = x ? (x.type === 'CONVERT_SELL' ? x.toCcy : x.fromCcy) : 'No order'; if (r.amt > 0) lc[k] = (lc[k] || 0) + r.amt; else o.sell += r.amt; }
+    else if (g === 'conv') o.manual += r.amt; else o.other += r.amt;
+  });
+  var floatSum = r2(after.reduce(function (a, r) { return a + r.amt; }, 0)), live = last.after;
+  var chk = r2(carried + Object.keys(lc).reduce(function (a, k) { return a + lc[k]; }, 0) + o.sell + o.manual + o.other - bal);
+  var lines = [['Carried float from last settlement' + (lastWd >= 0 ? ' (' + upto[lastWd].ts + ')' : ' (start of ledger)'), carried]]
+    .concat(Object.keys(lc).sort().map(function (k) { return ['Buy ← ' + k, r2(lc[k])]; }))
+    .concat([['Sells', r2(o.sell)], ['Manual conversions', r2(o.manual)], ['Other movements', r2(o.other)]]);
+  return '<div class="card"><h2>Settle planner</h2><div class="note">Pick the cut-off (UTC). Everything in Provider B USD up to it is what you would settle; anything after stays as float. Only withdrawals of at least the minimum below count as a settlement.</div>' +
+    '<div class="row"><label>Cut-off date <input type="date" data-plan="date" value="' + esc(date) + '"></label><label>time (UTC) <input type="text" data-plan="time" value="' + esc(time) + '" style="width:90px"></label>' +
+    '<label>Min. settlement <input type="text" data-plan="min" value="' + esc(plan.min) + '" style="width:100px"></label><span class="muted small">latest USD movement ' + esc(last.ts) + '</span></div>' +
+    '<div class="cards" style="margin-top:12px">' + metric('Amount to settle (balance at cut-off)', fmt(bal, 2), 'ok') + metric('Net movement after cut-off (stays as float)', fmt(floatSum, 2) + ' <span class="muted small">(' + after.length + ' rows)</span>') +
+    metric('Provider B USD balance now (per loaded data)', fmt(live, 2)) + metric('Check (should be 0)', fmt(chk, 2), chk ? 'bad' : 'ok') + '</div>' +
+    '<div class="tw" style="margin-top:12px"><table><thead><tr><th>Made up of</th><th>USD</th></tr></thead><tbody>' + lines.map(function (l) { return '<tr><td>' + esc(l[0]) + '</td><td class="n">' + fmt(l[1], 2) + '</td></tr>'; }).join('') +
+    '<tr class="tot"><td>Balance at cut-off</td><td class="n">' + fmt(bal, 2) + '</td></tr></tbody></table></div>' +
+    '<div class="note">Based on the statements loaded. Check the live Provider B balance before sending; load newer statements if movements are missing.</div></div>';
+}
+
+var TT = null;
+function metric(l, v, cls) { return '<div class="metric ' + (cls || '') + '"><div class="v">' + v + '</div><div class="l">' + esc(l) + '</div></div>'; }
+
+function summaryCards() {
+  var st = out.stats, latest = out.summary[0] || {};
+  var res = st.results, ords = Object.keys(res).map(function (k) { return k + ' ' + res[k]; }).join(' · ');
+  var h = '<div class="card"><h2>As of ' + esc(out.asOf) + '</h2><div class="cards">' +
+    metric('Status for ' + esc(latest.date || ''), esc(latest.statusText || '–'), /Clean/.test(latest.statusText || '') ? (/pending/.test(latest.statusText) ? 'warn' : 'ok') : 'bad') +
+    metric('Order Match (all loaded orders)', esc(ords || '–'), res.Break ? 'bad' : 'ok') +
+    metric('Open items', st.openCount + ' <span class="muted small">(' + st.openNew + ' new this run)</span>', st.openCount ? 'warn' : 'ok') +
+    metric('Continuity breaks (missing statement rows)', st.contBreaks, st.contBreaks ? 'bad' : 'ok') +
+    metric('Roll-forward differences', st.rollDiffs, st.rollDiffs ? 'bad' : 'ok') +
+    '</div><h3>Closing balances</h3><div class="cards">' + Object.keys(st.closing).map(function (c) { return metric(c, fmt(st.closing[c], 2)); }).join('') + '</div></div>';
+  return h;
+}
+
+function view_(tab) {
+  var T = TT;
+  if (tab === 'summary') return summaryCards() + '<div class="card"><h2>Daily Summary</h2><div class="note">One row per UTC day from the roll-forward start. “Check” = an order break, roll-forward difference, continuity break or a USD / USDT difference that day.</div>' + renderTable('summary', T.summary) + '</div>';
+  if (tab === 'open') {
+    var items = out.open;
+    return '<div class="card"><h2>Open Items</h2><div class="note">Set Status = Resolved and add a note for items you have cleared; notes are kept between runs. Items that disappear on their own become Auto-resolved.</div>' +
+      renderTable('open', T.open, { editors: { 'Status': { type: 'select', options: ['Open', 'Resolved', 'Auto-resolved'] }, 'Resolution Note': { type: 'text' } } }) + '</div>';
+  }
+  if (tab === 'match') return '<div class="card"><h2>Order Match</h2><div class="note">Each OM order against its Provider B local-currency leg, USD leg, USDT / crypto transfer and (sells) fiat payout. Set Recon Status = Explained to take an order off Open Items.</div>' +
+    renderTable('match', T.match, { editors: { 'Recon Status': { type: 'select', options: ['', 'Explained'] }, 'Note': { type: 'text' } } }) + '</div>';
+  if (tab === 'roll') return '<div class="card"><h2>Balance Roll-forward</h2><div class="note">Opening + pay-ins + conversions + payouts + top-ups + admin debits + other = expected closing; compared with Provider B’s own ledger balance.</div>' + renderTable('roll', T.roll) + '</div>';
+  if (tab === 'usdrecon') { var u = usdReconTables(); TT.usdrecon = u.T1; TT.usdmerch = u.T2; return plannerCard() + '<div class="card"><h2>USD settlement cycles</h2><div class="note">One row per period between settlements (withdrawals of at least the minimum). Opening float + conversions in by source currency + other movements − settlement = closing float. “Δ vs OM” compares USD credited by Provider B with OM Actual Get Amount for the same orders.</div>' + renderTable('usdrecon', u.T1) + '</div><div class="card"><h2>Buys by merchant and source currency</h2>' + renderTable('usdmerch', u.T2) + '</div>'; }
+  if (tab === 'usd') return '<div class="card"><h2>USD Settlement by month</h2>' + renderTable('usd', T.usd) + '</div>';
+  if (tab === 'flows') return '<div class="card"><h2>Flows</h2>' + renderTable('flows', T.flows) + '</div>';
+  if (tab === 'ledger') return '<div class="card"><h2>Provider B Ledger</h2><div class="note">Every Provider B statement row that moved a balance. Yellow columns are editable: clear Category to re-classify the row; set Recon Status = Explained to clear it from Open Items.</div>' +
+    renderTable('ledger', T.ledger, { editors: { 'Category': { type: 'select', options: CATS }, 'Order Id': { type: 'text' }, 'Recon Status': { type: 'select', options: ['', 'Explained', 'Explained (auto)'] }, 'Note': { type: 'text' } } }) + '</div>';
+  if (tab === 'orders') return '<div class="card"><h2>OM Orders</h2>' + renderTable('orders', T.orders) + '</div>';
+  return '';
+}
+
+function settingsView() {
+  return '<div class="card"><h2>Settings</h2><div class="note">Kept in memory for this session only.</div><table><tbody>' +
+    CFG_KEYS.map(function (d) {
+      var big = /MERCHANT_SHORT|OTC_PAYIN_VAS/.test(d[0]);
+      return '<tr><td><b>' + esc(d[0]) + '</b><div class="muted small">' + esc(d[2]) + '</div></td><td><input type="text" data-cfg="' + d[0] + '" value="' + esc(kv[d[0]]) + '" style="width:' + (big ? '420' : '200') + 'px"></td></tr>';
+    }).join('') + '</tbody></table><div class="row" style="margin-top:10px"><button class="primary" id="cfg-apply">Apply &amp; rebuild</button><button id="cfg-reset">Reset to defaults</button></div></div>';
+}
+function helpView() {
+  return '<div class="card"><h2>How it works</h2>' +
+    '<p><b>Daily:</b> download, for the UTC trading day, the provider statement CSV for each currency (USD, NGN, ZAR, KES, GHS) and the OrderManagement export. Drop them all here at once. Overlapping ranges are fine; rows already in the ledger are skipped.</p>' +
+    '<p><b>3-way match:</b> order export ↔ provider statement (local-currency leg + USD leg) ↔ USDT transfer to the merchant sub-wallet. SELL orders also check the crypto receipt and the fiat payout (a payout fee up to PAYOUT_FEE_TOL is tolerated).</p>' +
+    '<p><b>Roll-forward:</b> per currency per day, opening + movements by category = expected closing vs the provider’s own ledger balance. A <i>continuity break</i> means the “before” balance of a row differs from the “after” of the previous one, i.e. statement rows are missing: load that statement.</p>' +
+    '<p><b>Settle planner:</b> on the USD Recon tab. A settlement is a USD withdrawal of at least the minimum. Pick a UTC cut-off and the planner shows the balance at that moment (what you would settle), what it is made up of since the last settlement, and the net movement after the cut-off that stays as float.</p>' +
+    '<p><b>Open Items</b> are generated every run from: order breaks / pending, ledger rows in a review category, pay-ins not yet converted, and continuity breaks. Mark Resolved with a note; items that clear on their own become Auto-resolved.</p>' +
+    '<p><b>This demo:</b> everything is generated sample data held in memory only; export state downloads a file and nothing is stored in your browser. The tool itself is one readable file with no libraries and a Content-Security-Policy that blocks all network access.</p></div>';
+}
+function render() {
+  var lm = $('#loadlog'); lm.textContent = log;
+  $('#keepmsg').textContent = (saveWarn ? saveWarn + ' · ' : '') + 'Loaded in this page (memory only): ' + S.ledger.length + ' ledger rows · ' + S.orders.length + ' orders · ' + S.open.length + ' open-item records' + (S.savedAt ? ' · state saved ' + S.savedAt : '');
+  var show = out || view === 'settings' || view === 'help';
+  $('#out').classList.toggle('hide', !show);
+  if (!show) return;
+  $('#tabs').innerHTML = TABS.map(function (t) { return '<button data-tab="' + t[0] + '"' + (t[0] === view ? ' class="on"' : '') + '>' + t[1] + (t[0] === 'open' && out ? ' (' + out.stats.openCount + ')' : '') + '</button>'; }).join('');
+  var el = $('#view'), sx = window.scrollY;
+  if (view === 'settings') el.innerHTML = settingsView();
+  else if (view === 'help') el.innerHTML = helpView();
+  else if (!out) el.innerHTML = '<div class="banner info">Drop the Provider B statements and the OrderManagement export to begin.</div>';
+  else { TT = frTables_(out); el.innerHTML = view_(view); }
+  window.scrollTo(0, sx);
+}
+
+/* ---------- CSV export of a table ---------- */
+function csvOf(t) {
+  function q(v) { v = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  return [t.header].concat(t.rows).map(function (r) { return r.map(q).join(','); }).join('\r\n');
+}
+function download(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tab) { view = b.dataset.tab; try { memStore.setItem(LS.view, JSON.stringify({ view: view })); } catch (x) {} render(); return; }
+  if (b.dataset.csv) { var id = b.dataset.csv; if (TT && TT[id]) download(new Blob(['﻿' + csvOf(TT[id])], { type: 'text/csv' }), 'Provider B ' + id + ' ' + (out ? out.asOf : '') + '.csv'); return; }
+  if (b.id === 'theme') { var r = document.documentElement; var dark = r.dataset.theme === 'dark' || (!r.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches); r.dataset.theme = dark ? 'light' : 'dark'; return; }
+  if (b.id === 'b-export') { if (!S.ledger.length && !S.orders.length) { alert('Nothing to export yet.'); return; } download(new Blob([stateJson()], { type: 'application/json' }), 'Provider B Recon state - ' + (out ? out.asOf : frNowUtc().slice(0, 10)) + '.json'); return; }
+  if (b.id === 'b-clear') { if (confirm('Reset the demo and clear everything loaded in this page?')) { resetAll(); render(); } return; }
+  if (b.id === 'b-sample') { loadSample(); return; }
+  if (b.id === 'cfg-apply') { document.querySelectorAll('[data-cfg]').forEach(function (i) { kv[i.dataset.cfg] = i.value; }); try { memStore.setItem(LS.cfg, JSON.stringify(kv)); } catch (x) {} rebuild(); render(); return; }
+  if (b.id === 'cfg-reset') { kv = {}; FR.CONFIG_DEFAULTS.forEach(function (d) { kv[d[0]] = d[1]; }); try { memStore.removeItem(LS.cfg); } catch (x) {} rebuild(); render(); return; }
+});
+document.addEventListener('input', function (e) {
+  var t = e.target;
+  if (t.dataset.search) { search[t.dataset.search] = t.value; var pos = t.selectionStart; render(); var n = document.querySelector('[data-search="' + t.dataset.search + '"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+});
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.dataset.hideok) { hideOk[t.dataset.hideok] = t.checked; render(); return; }
+  if (t.dataset.plan) { var pv = t.value; if (t.dataset.plan === 'min') plan.min = +String(pv).replace(/,/g, '') || 50000; else plan[t.dataset.plan] = pv; render(); return; }
+  if (t.id === 'asof') { asof = t.value; rebuild(); render(); return; }
+  if (t.dataset.ed) {
+    var p = t.dataset.ed.split('|'), id = p[0], col = p[1], i = +p[2], val = t.value;
+    if (id === 'open') { var it = out.open[i]; if (col === 'Status') { it.status = val; it.resolvedDate = val === 'Resolved' ? out.asOf : ''; } else it.resNote = val; }
+    else if (id === 'match') { var m = out.match[i], k = S.matchKeep[m.id] || { status: '', note: '' }; if (col === 'Recon Status') k.status = val; else k.note = val; S.matchKeep[m.id] = k; }
+    else if (id === 'ledger') { var r = out.ledger[i]; ({ 'Category': 'cat', 'Order Id': 'orderId', 'Recon Status': 'status', 'Note': 'note' })[col] && (r[({ 'Category': 'cat', 'Order Id': 'orderId', 'Recon Status': 'status', 'Note': 'note' })[col]] = val); }
+    try { rebuild(); } catch (x) { log = '✗ ' + x.message; }
+    render();
+  }
+});
+var drop = $('#drop'), pickEl = $('#pick');
+drop.addEventListener('click', function () { pickEl.click(); });
+drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') pickEl.click(); });
+pickEl.addEventListener('change', function () { handleFiles(Array.from(pickEl.files)); pickEl.value = ''; });
+['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function (e) { handleFiles(Array.from(e.dataTransfer.files)); });
+window.addEventListener('dragover', function (e) { e.preventDefault(); });
+window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+window.__providerb = { handleFiles: handleFiles, S: function () { return S; }, out: function () { return out; } };
+loadState();
+try { rebuild(); } catch (e) { log = '✗ Could not rebuild saved history: ' + e.message; }
+render();
+})();
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("b-sample");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

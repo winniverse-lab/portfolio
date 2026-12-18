@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Merchant Activity Checklist — Demo</title>
+<style>
+:root {
+  --bg:#f5f6f8; --surface:#fff; --ink:#1b2433; --muted:#5d6778; --line:#d9dee7;
+  --accent:#1d5c8f; --accent-soft:#e3edf6; --warn-bg:#fdf3d8; --warn:#7a5d00;
+  --ok:#2a6b34; --ok-bg:#e2f1e3; --bad:#b42318; --bad-bg:#fde8e6; --hl:#eef4fb;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0f1520; --surface:#172030; --ink:#e6ebf2; --muted:#98a3b5; --line:#2a3547;
+    --accent:#7db4e3; --accent-soft:#1d3047; --warn-bg:#352e12; --warn:#f0d36a;
+    --ok:#8fd39a; --ok-bg:#1a3320; --bad:#ff9b90; --bad-bg:#3d1d1b; --hl:#1c2a3d; color-scheme: dark; }
+}
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:var(--bg); color:var(--ink); font-family:var(--sans); font-size:15px; line-height:1.5; }
+a { color:var(--accent); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, .drop:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.demo-bar { background:var(--warn-bg); color:var(--warn); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--line); }
+.demo-bar a { color:inherit; font-weight:600; margin-left:10px; }
+.wrap { max-width:1100px; margin:0 auto; padding:24px 16px 60px; display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+h1 { font-size:28px; margin:0; line-height:1.2; }
+h2 { font-size:17px; margin:0; }
+.hint { margin:6px 0 0; color:var(--muted); max-width:75ch; }
+.hint b { color:var(--ink); }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; }
+.card-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 12px; align-items:baseline; }
+.sub { color:var(--muted); font-size:13px; }
+.mono { font-family:var(--mono); }
+.bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+button.btn { font:inherit; font-weight:600; font-size:14px; padding:7px 16px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:var(--surface); cursor:pointer; }
+button.btn.ghost { background:transparent; color:var(--accent); }
+button.btn:disabled { opacity:.45; cursor:not-allowed; }
+select { font:inherit; font-size:14px; padding:6px 8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+label.f { display:flex; gap:6px; align-items:center; font-size:13px; color:var(--muted); }
+.drop { border:2px dashed var(--line); border-radius:8px; padding:8px 14px; font-size:13px; color:var(--muted); cursor:pointer; background:var(--bg); }
+.drop.over { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); }
+.drop input { position:absolute; width:1px; height:1px; opacity:0; }
+.msg { font-size:13px; min-height:1.3em; }
+.msg.err { color:var(--bad); }
+.msg.ok { color:var(--ok); }
+.tw { overflow:auto; border:1px solid var(--line); border-radius:8px; max-height:360px; }
+table { border-collapse:collapse; font-size:13px; width:100%; min-width:760px; }
+th, td { padding:5px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+th { position:sticky; top:0; background:var(--bg); font-size:12px; color:var(--muted); }
+td.n, th.n { text-align:right; font-family:var(--mono); }
+tr.act td { background:var(--hl); font-weight:600; }
+.pill { font-size:11.5px; font-weight:600; padding:1px 8px; border-radius:999px; }
+.pill.m { background:var(--ok-bg); color:var(--ok); }
+.pill.x { background:var(--bad-bg); color:var(--bad); }
+.progress { display:grid; gap:6px; }
+.progress .lbl { display:flex; justify-content:space-between; font-weight:600; }
+.track { height:12px; background:var(--bg); border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+.fill { height:100%; background:var(--ok); width:0; transition:width .25s; }
+.callout { background:var(--bad-bg); color:var(--bad); border-radius:8px; padding:8px 12px; font-size:14px; }
+.list { list-style:none; padding:0; margin:0; display:grid; gap:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.list li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; padding:8px 12px; border-top:1px solid var(--line); align-items:center; }
+.list li:first-child { border-top:0; }
+.list li.done { background:var(--ok-bg); }
+.list li.done .nm { text-decoration:line-through; opacity:.7; }
+.list input { width:20px; height:20px; accent-color:var(--accent); }
+.item { display:flex; flex-wrap:wrap; gap:2px 14px; align-items:baseline; cursor:pointer; }
+.item .nm { font-weight:600; min-width:8.5em; }
+.item .ch { color:var(--muted); font-size:13px; }
+.item .ac { font-family:var(--mono); font-size:13px; }
+.term { background:#0e141c; color:#d7e0ea; border-radius:8px; font-family:var(--mono); font-size:12.5px; padding:12px 14px; max-height:300px; overflow:auto; white-space:pre; }
+.term .cmd { color:#8fd39a; }
+.term .cmd::before { content:"$ "; color:#7a8aa0; }
+.term .warn { color:#f0d36a; }
+.empty { color:var(--muted); padding:16px; text-align:center; }
+@media (max-width:640px) { h1 { font-size:23px; } .item .nm { min-width:0; } }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<main class="wrap">
+  <header>
+    <h1>Daily Merchant Activity Checklist</h1>
+    <p class="hint"><b>What this demo shows:</b> from one day's balance-recon export, list only the merchants with Convert Buy or Convert Sell activity, the ones that need a statement pulled, then tick them off as you go.</p>
+  </header>
+
+  <section class="card" aria-labelledby="s1">
+    <div class="card-head"><h2 id="s1">1. Load the export</h2><span class="sub">Sample is generated in the page. You can also drop your own CSV with the same columns.</span></div>
+    <div class="bar">
+      <button class="btn" id="loadBtn" type="button">Load sample export</button>
+      <label class="drop" id="drop" tabindex="0" role="button" aria-label="Drop a CSV here or press Enter to choose a file">Drop a CSV here or choose a file<input type="file" id="file" accept=".csv,text/csv"></label>
+      <label class="f">Channel
+        <select id="chan" aria-label="Channel filter"><option value="">All channels</option><option>Channel A</option><option>Channel B</option><option>Channel C</option></select>
+      </label>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+    <div id="raw"><div class="empty">No export loaded yet.</div></div>
+  </section>
+
+  <section class="card" aria-labelledby="s2">
+    <div class="card-head"><h2 id="s2">2. Statement checklist</h2><span class="sub">Sorted by channel, then merchant. Ticks are kept while you change the filter.</span></div>
+    <div class="progress">
+      <div class="lbl"><span id="plabel">0 of 0 pulled</span><span class="sub" id="ppct"></span></div>
+      <div class="track" id="track" role="progressbar" aria-labelledby="plabel" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="fill" id="fill"></div></div>
+    </div>
+    <div class="bar">
+      <button class="btn" id="copyBtn" type="button" disabled>Copy checklist</button>
+      <button class="btn ghost" id="allBtn" type="button" disabled>Tick all</button>
+      <button class="btn ghost" id="noneBtn" type="button" disabled>Clear ticks</button>
+      <span class="msg" id="copyMsg" role="status"></span>
+    </div>
+    <div id="mis"></div>
+    <div id="list"><div class="empty">Load the export to build the checklist.</div></div>
+  </section>
+
+  <section class="card" aria-labelledby="s3">
+    <div class="card-head"><h2 id="s3">3. Equivalent command line</h2><span class="sub">What the Python script would print for the same input and filter.</span></div>
+    <div class="term" id="cli" tabindex="0" role="region" aria-label="Command line output"></div>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const FILE_NAME = "BalanceReconResult_14_sample.csv";
+const COLS = ["Recon Date","Channel","Merchant Name","Currency","Opening Balance","Deposits","Withdrawals","Convert Buy","Convert Sell","Closing Balance","Recon Status"];
+const REQUIRED = ["Recon Date","Channel","Merchant Name","Currency","Convert Buy","Convert Sell","Recon Status"];
+const NUMERIC = ["Opening Balance","Deposits","Withdrawals","Convert Buy","Convert Sell","Closing Balance"];
+
+/* ---------- sample export (generated, then serialised to CSV so the load path is identical to a dropped file) ---------- */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function makeSampleCsv(){
+  const rnd=mulberry32(14), ccys=["EUR","USD","SGD","GBP"], chans=["Channel A","Channel B","Channel C"];
+  const active=new Set([1,7,13,25,34,52,5,11,26,41,59,9,30,48]);
+  const mism=new Set([13,34,41,20,45]);
+  const lines=[COLS.join(",")];
+  for(let i=1;i<=60;i++){
+    const chan=chans[i%3===1?0:i%3===2?1:2];
+    const open=Math.round(5000+rnd()*95000), dep=Math.round(rnd()*20000), wd=Math.round(rnd()*12000);
+    let buy=0, sell=0;
+    if(active.has(i)){ const k=i%3; const amt=Math.round((800+rnd()*14000)*100)/100; if(k===0) buy=amt; else if(k===1) sell=amt; else { buy=amt; sell=Math.round(amt*0.4*100)/100; } }
+    const close=Math.round((open+dep-wd+sell-buy)*100)/100;
+    lines.push(["2026-05-14",chan,"Merchant "+String(i).padStart(2,"0"),ccys[i%4],open.toFixed(2),dep.toFixed(2),wd.toFixed(2),buy.toFixed(2),sell.toFixed(2),close.toFixed(2),mism.has(i)?"MISMATCHED":"MATCHED"].join(","));
+  }
+  return lines.join("\n");
+}
+
+/* ---------- CSV parsing (quotes supported) ---------- */
+function parseCsv(text){
+  const rows=[]; let row=[], cur="", q=false;
+  text=text.replace(/^﻿/,"");
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===","){ row.push(cur); cur=""; }
+    else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cur); cur=""; if(row.some(x=>x!=="")) rows.push(row); row=[]; }
+    else cur+=c;
+  }
+  if(cur!==""||row.length){ row.push(cur); if(row.some(x=>x!=="")) rows.push(row); }
+  return rows;
+}
+function toFrame(text){
+  const rows=parseCsv(text); if(!rows.length) throw new Error("The file is empty.");
+  const head=rows[0].map(h=>h.trim());
+  const miss=REQUIRED.filter(c=>!head.includes(c));
+  if(miss.length) throw new Error("Missing column(s): "+miss.join(", ")+". Expected the same columns as the sample export.");
+  const df=rows.slice(1).map(r=>{ const o={}; head.forEach((h,i)=>{ let v=(r[i]===undefined?"":r[i]).trim(); if(NUMERIC.includes(h)) v = v==="" ? NaN : Number(v); o[h]=v; }); return o; });
+  return {cols:head,rows:df};
+}
+
+/* ---------- port of convert_activity_checklist.py ---------- */
+// pandas semantics: NaN != 0 is True, so a blank Convert cell counts as activity.
+const ne0 = v => v!==0;
+function analyse(frame, channel){
+  let df=frame.rows; if(channel) df=df.filter(r=>r["Channel"]===channel);
+  const active=df.filter(r=>ne0(r["Convert Buy"])||ne0(r["Convert Sell"])).sort((a,b)=>a["Channel"]<b["Channel"]?-1:a["Channel"]>b["Channel"]?1:a["Merchant Name"]<b["Merchant Name"]?-1:a["Merchant Name"]>b["Merchant Name"]?1:0);
+  const mismatched=active.filter(r=>r["Recon Status"]!=="MATCHED");
+  return {df,active,mismatched};
+}
+function pyFloatCol(vals){
+  let d=1; vals.forEach(v=>{ if(typeof v==="number"&&!isNaN(v)){ const s=String(v), p=s.indexOf("."); if(p>=0) d=Math.max(d,Math.min(6,s.length-p-1)); } });
+  return vals.map(v=>(typeof v==="number"&&!isNaN(v))?v.toFixed(d):"NaN");
+}
+function toString(rows){
+  const cols=["Recon Date","Channel","Merchant Name","Currency","Convert Buy","Convert Sell","Recon Status"];
+  const cells=cols.map(c=> (c==="Convert Buy"||c==="Convert Sell") ? pyFloatCol(rows.map(r=>r[c])) : rows.map(r=>String(r[c])));
+  const w=cols.map((c,i)=>Math.max(c.length,...cells[i].map(s=>s.length)));
+  const line=arr=>arr.map((s,i)=>s.padStart(w[i])).join("  ");
+  return [line(cols)].concat(rows.map((_,r)=>line(cols.map((c,i)=>cells[i][r])))).join("\n");
+}
+function cliOutput(frame, channel, fname){
+  const cmd="python3 convert_activity_checklist.py "+fname+(channel?' --channel "'+channel+'"':"");
+  const res=analyse(frame,channel); const out=[];
+  if(!res.active.length) out.push("No Convert Buy/Sell activity found — nothing to pull.");
+  else {
+    out.push(toString(res.active)); out.push("");
+    out.push(res.active.length+" of "+res.df.length+" merchant rows need a statement pull.");
+    if(res.mismatched.length){ out.push(""); out.push({warn:"⚠ "+res.mismatched.length+" of those are already MISMATCHED — pull these first:"}); out.push(toString(res.mismatched)); }
+  }
+  return {cmd,out};
+}
+
+/* ---------- UI state ---------- */
+let frame=null, fname=FILE_NAME;
+const ticked=new Set();
+const key=r=>r["Channel"]+"|"+r["Merchant Name"];
+const money=v=>typeof v==="number"&&!isNaN(v)?v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
+
+function el(tag,attrs,kids){ const e=document.createElement(tag); Object.entries(attrs||{}).forEach(([k,v])=>{ if(k==="class") e.className=v; else if(k==="text") e.textContent=v; else e.setAttribute(k,v); }); (kids||[]).forEach(k=>e.appendChild(k)); return e; }
+
+function renderRaw(res){
+  const box=$("raw"); box.textContent="";
+  if(!frame){ box.appendChild(el("div",{class:"empty",text:"No export loaded yet."})); return; }
+  const cols=frame.cols;
+  const t=el("table"); const tr=el("tr");
+  cols.forEach(c=>tr.appendChild(el("th",{scope:"col",class:NUMERIC.includes(c)?"n":"",text:c})));
+  t.appendChild(el("thead",{},[tr]));
+  const tb=el("tbody"); const act=new Set(res.active);
+  res.df.forEach(r=>{
+    const trr=el("tr",{class:act.has(r)?"act":""});
+    cols.forEach(c=>{
+      const td=el("td",{class:NUMERIC.includes(c)?"n":""});
+      if(c==="Recon Status"){ td.appendChild(el("span",{class:"pill "+(r[c]==="MATCHED"?"m":"x"),text:r[c]})); }
+      else td.textContent = NUMERIC.includes(c)?money(r[c]):String(r[c]);
+      trr.appendChild(td);
+    });
+    tb.appendChild(trr);
+  });
+  t.appendChild(tb);
+  box.appendChild(el("div",{class:"sub",text:"Raw export: "+res.df.length+" merchant rows in scope, "+res.active.length+" highlighted (have Convert activity). The rest need no statement."}));
+  box.appendChild(el("div",{class:"tw",tabindex:"0",role:"region","aria-label":"Raw export table"},[t]));
+}
+function renderList(res){
+  const box=$("list"), mis=$("mis"); box.textContent=""; mis.textContent="";
+  const has=frame && res.active.length>0;
+  ["copyBtn","allBtn","noneBtn"].forEach(id=>$(id).disabled=!has);
+  if(!frame){ box.appendChild(el("div",{class:"empty",text:"Load the export to build the checklist."})); updateProgress(res); return; }
+  if(!res.active.length){ box.appendChild(el("div",{class:"empty",text:"No Convert Buy/Sell activity found — nothing to pull."})); updateProgress(res); return; }
+  if(res.mismatched.length) mis.appendChild(el("div",{class:"callout",text:"⚠ "+res.mismatched.length+" of these are already MISMATCHED, so pull these first: "+res.mismatched.map(r=>r["Merchant Name"]).join(", ")}));
+  const ul=el("ul",{class:"list"});
+  res.active.forEach((r,i)=>{
+    const id="c"+i, k=key(r), done=ticked.has(k);
+    const cb=el("input",{type:"checkbox",id}); cb.checked=done;
+    cb.addEventListener("change",()=>{ if(cb.checked) ticked.add(k); else ticked.delete(k); li.className=cb.checked?"done":""; updateProgress(res); renderCli(); });
+    const lab=el("label",{class:"item","for":id},[
+      el("span",{class:"nm",text:r["Merchant Name"]}),
+      el("span",{class:"ch",text:r["Channel"]+" · "+r["Currency"]}),
+      el("span",{class:"ac",text:"Buy "+money(r["Convert Buy"])+" / Sell "+money(r["Convert Sell"])}),
+      el("span",{class:"pill "+(r["Recon Status"]==="MATCHED"?"m":"x"),text:r["Recon Status"]})
+    ]);
+    const li=el("li",{class:done?"done":""},[cb,lab]); ul.appendChild(li);
+  });
+  box.appendChild(ul); updateProgress(res);
+}
+function updateProgress(res){
+  const total=frame?res.active.length:0; const n=frame?res.active.filter(r=>ticked.has(key(r))).length:0;
+  $("plabel").textContent=n+" of "+total+" pulled";
+  $("ppct").textContent=total?Math.round(n/total*100)+"%"+(n===total?" · all statements pulled":""):"";
+  $("fill").style.width=(total?n/total*100:0)+"%";
+  const t=$("track"); t.setAttribute("aria-valuemax",String(total)); t.setAttribute("aria-valuenow",String(n));
+}
+function renderCli(){
+  const box=$("cli"); box.textContent="";
+  if(!frame){ box.appendChild(el("div",{class:"warn",text:"Load an export to see the command and its output."})); return; }
+  const o=cliOutput(frame,$("chan").value,fname);
+  box.appendChild(el("div",{class:"cmd",text:o.cmd}));
+  o.out.forEach(l=>{ if(typeof l==="object") box.appendChild(el("div",{class:"warn",text:l.warn})); else box.appendChild(el("div",{text:l||" "})); });
+}
+function renderAll(){
+  const res=frame?analyse(frame,$("chan").value):{df:[],active:[],mismatched:[]};
+  renderRaw(res); renderList(res); renderCli(); return res;
+}
+function currentRes(){ return frame?analyse(frame,$("chan").value):{df:[],active:[],mismatched:[]}; }
+
+function setMsg(t,cls){ const m=$("msg"); m.textContent=t; m.className="msg "+(cls||""); }
+function loadText(text,name){
+  try{
+    const f=toFrame(text);
+    const chans=[...new Set(f.rows.map(r=>r["Channel"]))].sort();
+    const sel=$("chan"); const prev=sel.value; sel.textContent="";
+    sel.appendChild(el("option",{value:"",text:"All channels"}));
+    chans.forEach(c=>sel.appendChild(el("option",{value:c,text:c})));
+    sel.value=chans.includes(prev)?prev:"";
+    frame=f; fname=name; ticked.clear();
+    setMsg("Loaded "+name+": "+f.rows.length+" rows.","ok");
+    renderAll();
+  }catch(e){ setMsg(e.message,"err"); }
+}
+function loadSample(){
+  loadText(makeSampleCsv(),FILE_NAME);
+  // Start part-way through the day so the progress bar has something to show.
+  const res=currentRes(); res.active.filter((r,i)=>i%2===0).forEach(r=>ticked.add(key(r)));
+  renderAll();
+}
+$("loadBtn").addEventListener("click",loadSample);
+$("chan").addEventListener("change",renderAll);
+$("allBtn").addEventListener("click",()=>{ currentRes().active.forEach(r=>ticked.add(key(r))); renderAll(); });
+$("noneBtn").addEventListener("click",()=>{ currentRes().active.forEach(r=>ticked.delete(key(r))); renderAll(); });
+
+const drop=$("drop"), fi=$("file");
+function readFile(f){ if(!f) return; if(!/\.csv$/i.test(f.name)){ setMsg("This demo reads .csv files only (the script also reads .xlsx).","err"); return; } const rd=new FileReader(); rd.onload=()=>loadText(String(rd.result),f.name); rd.onerror=()=>setMsg("Could not read the file.","err"); rd.readAsText(f); }
+fi.addEventListener("change",()=>{ readFile(fi.files[0]); fi.value=""; });
+drop.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fi.click(); } });
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop",e=>readFile(e.dataTransfer.files[0]));
+
+/* ---------- copy ---------- */
+function checklistText(){
+  const res=currentRes(); const lines=["Statements to pull — "+(res.active[0]?res.active[0]["Recon Date"]:"")+($("chan").value?" ("+$("chan").value+")":"")];
+  res.active.forEach(r=>lines.push((ticked.has(key(r))?"[x] ":"[ ] ")+r["Merchant Name"]+" ("+r["Channel"]+", "+r["Currency"]+") buy "+money(r["Convert Buy"])+" / sell "+money(r["Convert Sell"])+(r["Recon Status"]!=="MATCHED"?"  ** MISMATCHED, pull first":"")));
+  return lines.join("\n");
+}
+function fallbackCopy(t){ const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch(e){} document.body.removeChild(ta); return ok; }
+$("copyBtn").addEventListener("click",async()=>{
+  const t=checklistText(); let ok=false;
+  try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){ ok=fallbackCopy(t); }
+  const m=$("copyMsg"); m.className="msg "+(ok?"ok":"err"); m.textContent=ok?"Copied "+currentRes().active.length+" items to the clipboard.":"Copy was blocked by the browser. Select the list and copy manually.";
+  setTimeout(()=>{ m.textContent=""; },3500);
+});
+
+renderAll();
+window.__demo={makeSampleCsv,toFrame,analyse,cliOutput,loadText};
+})();
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("loadBtn");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

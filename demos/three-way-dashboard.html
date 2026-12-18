@@ -1,0 +1,2641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three-Way Reconciliation Dashboard — Demo</title>
+<script src="vendor/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --surface-0: #f4f4f2;
+    --surface-1: #fcfcfb;
+    --surface-2: #f1f0ec;
+    --border: #e4e3df;
+    --grid: #ecebe7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #7a7974;
+    --accent: #2a78d6;
+    --accent-ink: #ffffff;
+    --accent-strong: #1f5fb0;
+    --good: #0ca30c;
+    --crit: #d03b3b;
+    --ink-good: #006300;
+    --ink-crit: #a32626;
+    --warn-bg: #fff6e0; --warn-ink: #7a5200; --warn-border: #f4dc9e;
+    --b-ok-bg: #e2efda; --b-ok-ink: #276221;
+    --b-red-bg: #fce4d6; --b-red-ink: #9c0006;
+    --b-yel-bg: #fff2cc; --b-yel-ink: #7d6608;
+    --b-pur-bg: #e4dcf2; --b-pur-ink: #4a2d6b;
+    --b-blue-bg: #d9e6f6; --b-blue-ink: #1f3864;
+    --b-grey-bg: #e8e7e3; --b-grey-ink: #52514e;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --surface-0: #121318;
+      --surface-1: #1a1c22;
+      --surface-2: #22252d;
+      --border: #2e313a;
+      --grid: #2a2d35;
+      --text-primary: #ececec;
+      --text-secondary: #b0b1b7;
+      --text-muted: #8c8d94;
+      --accent: #5b9df0;
+      --accent-ink: #0b1220;
+      --accent-strong: #8ab9f7;
+      --good: #3ec43e;
+      --crit: #ef6a6a;
+      --ink-good: #6fd46f;
+      --ink-crit: #f08a8a;
+      --warn-bg: #2d2610; --warn-ink: #f0c869; --warn-border: #4a3d17;
+      --b-ok-bg: #1d3a1d; --b-ok-ink: #8fdc8f;
+      --b-red-bg: #4a2420; --b-red-ink: #f5a6a0;
+      --b-yel-bg: #473d14; --b-yel-ink: #efd36b;
+      --b-pur-bg: #34294d; --b-pur-ink: #cdb8f0;
+      --b-blue-bg: #1e3350; --b-blue-ink: #a8c8f2;
+      --b-grey-bg: #2c2f37; --b-grey-ink: #b0b1b7;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: var(--surface-0); color: var(--text-primary); }
+  .demo-bar { background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; padding: 8px 16px; text-align: center; border-bottom: 1px solid var(--warn-border); }
+  .demo-bar a { color: inherit; font-weight: 600; margin-left: 10px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 0 16px 40px; }
+  header.app { padding: 18px 4px 4px; }
+  header.app h1 { margin: 0; font-size: 20px; font-weight: 650; }
+  header.app .sub { color: var(--text-secondary); font-size: 12.5px; margin-top: 3px; }
+  .hint { margin: 12px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--accent); font-size: 13px; color: var(--text-secondary); }
+  .hint b { color: var(--text-primary); }
+  nav.jump { margin: 10px 0 0; font-size: 12.5px; color: var(--text-secondary); }
+  nav.jump a { color: var(--accent-strong); margin-right: 12px; }
+
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); margin: 14px 0; padding: 14px 16px; }
+  .panel h2, .panel > details > summary { margin: 0 0 10px; font-size: 12.5px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; font-weight: 650; }
+  .panel > details > summary { cursor: pointer; list-style: none; user-select: none; margin-bottom: 0; }
+  .panel > details > summary::-webkit-details-marker { display: none; }
+  .panel > details > summary::before { content: '\25B6'; display: inline-block; font-size: 10px; margin-right: 6px; transition: transform .15s; }
+  .panel > details[open] > summary::before { transform: rotate(90deg); }
+  .panel > details > summary + * { margin-top: 10px; }
+  details > summary:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, th[tabindex]:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { background: var(--accent); color: var(--accent-ink); border: 1px solid transparent; padding: 7px 14px; border-radius: 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  button.secondary { background: var(--surface-1); color: var(--text-primary); border-color: var(--border); }
+  button.secondary:hover { border-color: var(--text-muted); filter: none; }
+  button.danger { background: transparent; color: var(--ink-crit); border-color: var(--crit); }
+  button.big { font-size: 15px; padding: 10px 20px; font-weight: 650; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  input[type=text], input[type=date], select, textarea { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: 12.5px; background: var(--surface-0); color: var(--text-primary); max-width: 100%; }
+  #dbStatus { font-size: 12.5px; padding: 5px 10px; border-radius: 6px; background: var(--surface-2); color: var(--text-secondary); }
+  #dbStatus.ok { background: var(--b-ok-bg); color: var(--b-ok-ink); }
+  #dropzone { border: 2px dashed var(--border); border-radius: 8px; padding: 22px; text-align: center; color: var(--text-secondary); cursor: pointer; background: var(--surface-0); }
+  #dropzone:hover, #dropzone.drag, #dropzone:focus-visible { border-color: var(--accent); background: var(--surface-2); }
+  #log { font-size: 11.5px; color: var(--text-secondary); max-height: 130px; overflow-y: auto; background: var(--surface-0); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #log div { padding: 1px 0; }
+  .group { display: flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
+  #sampleFileSelect { width: 100%; max-width: 480px; text-overflow: ellipsis; }
+  .group label, .filters label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
+  .note { font-size: 12px; color: var(--text-muted); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  thead th { background: var(--surface-2); color: var(--text-secondary); padding: 7px 8px; text-align: right; position: sticky; top: 0; user-select: none; white-space: nowrap; font-weight: 650; border-bottom: 1px solid var(--border); z-index: 1; }
+  thead th[data-col] { cursor: pointer; }
+  thead th[data-col]:hover { color: var(--text-primary); }
+  thead th:nth-child(2), thead th:nth-child(3), thead th:nth-child(4), thead th:nth-child(5), thead th:nth-child(7), thead th:nth-child(8), thead th:nth-child(18) { text-align: left; }
+  tbody td { padding: 5px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tbody td:nth-child(2), tbody td:nth-child(3), tbody td:nth-child(4), tbody td:nth-child(5) { text-align: left; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  tbody td:nth-child(7), tbody td:nth-child(8) { text-align: left; }
+  tbody tr:nth-child(even) { background: var(--surface-0); }
+  .pnl-pos { color: var(--ink-good); font-weight: 650; }
+  .pnl-neg { color: var(--ink-crit); font-weight: 650; }
+  .status-badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  .st-RESOLVED { background: var(--b-ok-bg); color: var(--b-ok-ink); }
+  .st-USDC_UNMATCHED { background: var(--b-red-bg); color: var(--b-red-ink); }
+  .st-CARD_UNMATCHED, .st-BANK_UNMATCHED { background: var(--b-yel-bg); color: var(--b-yel-ink); }
+  .st-PENDING_SETTLE { background: var(--b-pur-bg); color: var(--b-pur-ink); }
+  .st-RESOLVED_MANUAL { background: var(--b-blue-bg); color: var(--b-blue-ink); }
+  .st-EXCLUDED_REFUNDED, .st-EXCLUDED_FAIL, .st-EXCLUDED_EXPIRED { background: var(--b-grey-bg); color: var(--b-grey-ink); }
+  .manual-input, .manual-note-input { font-size: 11px; padding: 3px 5px; border-radius: 4px; }
+  .manual-input { width: 90px; } .manual-note-input { width: 120px; }
+  .btn-undo { background: none; border: 1px solid var(--border); color: var(--text-secondary); padding: 2px 8px; font-size: 10px; border-radius: 4px; cursor: pointer; }
+  .reconTable { table-layout: fixed; width: auto; }
+  .reconTable th.col-select, .reconTable td.col-select { text-align: center; padding: 4px; width: 30px; }
+  .reconTable th:nth-child(2), .reconTable td:nth-child(2) { width: 84px; }
+  .reconTable th:nth-child(3), .reconTable td:nth-child(3) { width: 100px; }
+  .reconTable th:nth-child(4), .reconTable td:nth-child(4) { width: 100px; }
+  .reconTable th:nth-child(5), .reconTable td:nth-child(5) { width: 150px; }
+  .reconTable th:nth-child(6), .reconTable td:nth-child(6) { width: 55px; }
+  .reconTable th:nth-child(7), .reconTable td:nth-child(7) { width: 140px; }
+  .reconTable th:nth-child(8), .reconTable td:nth-child(8) { width: 80px; }
+  .reconTable th:nth-child(9), .reconTable td:nth-child(9) { width: 100px; }
+  .reconTable th:nth-child(10), .reconTable td:nth-child(10) { width: 100px; }
+  .reconTable th:nth-child(11), .reconTable td:nth-child(11) { width: 105px; }
+  .reconTable th:nth-child(12), .reconTable td:nth-child(12) { width: 90px; }
+  .reconTable th:nth-child(13), .reconTable td:nth-child(13) { width: 80px; }
+  .reconTable th:nth-child(14), .reconTable td:nth-child(14) { width: 90px; }
+  .reconTable th:nth-child(15), .reconTable td:nth-child(15) { width: 135px; }
+  .reconTable th:nth-child(16), .reconTable td:nth-child(16) { width: 80px; }
+  .reconTable th:nth-child(17), .reconTable td:nth-child(17) { width: 105px; }
+  .reconTable th:nth-child(18), .reconTable td:nth-child(18) { width: 135px; }
+  .reconTable th:nth-child(19), .reconTable td:nth-child(19) { width: 70px; }
+  .reconTable td { overflow: hidden; text-overflow: ellipsis; }
+  .tableWrap { max-height: 60vh; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+  .resultCount { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+  .emptyState { padding: 28px; text-align: center; color: var(--text-muted); }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .kpi-tile { background: var(--surface-0); border-radius: 8px; padding: 14px 16px; min-width: 0; border: 1px solid var(--border); border-left: 4px solid var(--accent); }
+  .kpi-tile .kpi-label { font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); letter-spacing: .04em; font-weight: 650; }
+  .kpi-tile .kpi-value { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi-tile .kpi-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+  .kpi-tile.warn { border-left-color: var(--crit); }
+  .kpi-tile.warn .kpi-value { color: var(--ink-crit); }
+  .kpi-tile.featured { border-left-width: 6px; }
+  .kpi-tile.featured .kpi-value { font-size: 30px; }
+  .chart-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--surface-0); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+  .chart-card h3 { font-size: 13px; margin: 0 0 10px; font-weight: 650; }
+  .chart-card .chart-wrap { position: relative; height: 230px; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; justify-content: center; }
+  .chart-legend .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .chart-legend .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .rank-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .rank-table thead th { background: none; color: var(--text-muted); font-weight: 650; text-transform: uppercase; font-size: 10px; letter-spacing: .03em; padding: 4px 0; border-bottom: 1px solid var(--border); text-align: left; position: static; }
+  .rank-table thead th:not(:first-child), .rank-table td:not(:first-child) { text-align: right; }
+  .rank-table td { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .rank-table td:first-child { font-weight: 650; }
+  .spread-table th { position: static; }
+  @media (max-width: 600px) {
+    .wrap { padding: 0 10px 30px; }
+    .panel { padding: 12px; }
+    .filters .group { flex: 1 1 140px; }
+    .filters input[type=text] { width: 100% !important; }
+    .kpi-tile .kpi-value { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+
+<div class="wrap">
+<header class="app">
+  <h1>Three-Way Reconciliation Dashboard</h1>
+  <div class="sub">Order management vs. payment channel vs. liquidity provider, joined per order into a P&amp;L and a list of discrepancies.</div>
+  <p class="hint"><b>What this demo shows:</b> the real ingest, join and P&amp;L engine running on generated rows in an in-memory database. Click <b>Load sample data</b>, then filter, inspect the unmatched orders and resolve them by hand.</p>
+  <nav class="jump" aria-label="Jump to section">Jump to: <a href="#cardSectionRoot">Card channel</a><a href="#bankSectionRoot">Bank-transfer channel</a></nav>
+</header>
+
+<div class="panel" id="dbPanel">
+  <h2>Sample database</h2>
+  <div class="row">
+    <button id="btnLoadSample" class="big" type="button">Load sample data</button>
+    <button id="btnRecompute" class="secondary" type="button">Recompute reconciliation</button>
+    <button id="btnClearAll" class="danger" type="button">Clear all data…</button>
+    <span id="dbStatus" role="status">Empty in-memory database</span>
+  </div>
+  <p class="note" style="margin:10px 0 0">Sample data is fed through exactly the same file detection, ingestion and reconciliation functions as a real upload: three shared files (order management, Provider A API, Provider B trades) plus one card report and one bank-transfer report per day, over seven days, with FX rates and contracted spreads set up first. The database lives only in this tab.</p>
+  <div class="row" style="margin-top:10px">
+    <div class="group">
+      <label for="sampleFileSelect">Sample files (CSV)</label>
+      <select id="sampleFileSelect"></select>
+    </div>
+    <div class="group"><label>&nbsp;</label><button id="btnDownloadSample" class="secondary" type="button">Download file</button></div>
+    <span class="note" style="align-self:flex-end">Clear all data, then drop the downloaded files below to run the pipeline yourself.</span>
+  </div>
+</div>
+
+<div class="panel" id="uploadPanel">
+  <h2>Upload files</h2>
+  <div class="row" style="margin-bottom:10px;">
+    <div class="group">
+      <label for="reconDateInput">Reconciliation date <span style="text-transform:none">(the business date the files represent)</span></label>
+      <input type="date" id="reconDateInput">
+    </div>
+  </div>
+  <div id="dropzone" role="button" tabindex="0" aria-label="Choose CSV files to upload, or drop them here">
+    Drop order management, Provider A API, Provider B trades, card report and/or bank-transfer report files here (CSV, any combination, any order), or click to choose files.
+    <input type="file" id="fileInput" multiple accept=".csv" style="display:none">
+  </div>
+  <div style="margin-top:10px;"><div id="log" aria-live="polite"></div></div>
+</div>
+
+<div class="panel" id="fxRatesPanel">
+  <details>
+    <summary>FX rates — <span id="fxRatesStatus" style="font-weight:normal;text-transform:none;">not loaded yet</span></summary>
+    <div class="row" style="align-items:flex-start;">
+      <div class="group">
+        <label for="fxRateDate">Rate date</label>
+        <input type="date" id="fxRateDate">
+      </div>
+      <div class="group" style="flex:1;min-width:260px;">
+        <label for="fxRatePaste">Paste a rates table (currency / name / units per EUR / EUR per unit)</label>
+        <textarea id="fxRatePaste" placeholder="USD US Dollar 1.0858 0.9210" style="width:100%;min-height:70px;font-family:ui-monospace,Menlo,monospace;font-size:11px;"></textarea>
+      </div>
+      <button id="btnSaveFxRates" class="secondary" type="button" style="align-self:flex-end;">Save pasted rates</button>
+    </div>
+  </details>
+</div>
+
+<div class="panel" id="spreadSetupPanel">
+  <details>
+    <summary>Spread setup <span style="font-weight:normal;text-transform:none;font-size:11px;color:var(--text-muted);">(contracted spread % per currency and BUY/SELL, used by Net Revenue)</span></summary>
+    <div class="row" style="align-items:flex-end;margin-bottom:10px;">
+      <div class="group">
+        <label for="spreadCcyInput">Currency</label>
+        <input type="text" id="spreadCcyInput" placeholder="e.g. NOK" style="width:90px;text-transform:uppercase;">
+      </div>
+      <div class="group">
+        <label for="spreadTypeInput">Type</label>
+        <select id="spreadTypeInput" style="width:80px;">
+          <option value="BUY">BUY</option>
+          <option value="SELL">SELL</option>
+        </select>
+      </div>
+      <div class="group">
+        <label for="spreadPctInput">Spread % <span style="text-transform:none">(0.50 = 0.50%)</span></label>
+        <input type="text" id="spreadPctInput" placeholder="e.g. 0.50" style="width:100px;">
+      </div>
+      <button id="btnSaveSpread" class="secondary" type="button">Save</button>
+    </div>
+    <div id="spreadSetupTableWrap" style="overflow:auto"></div>
+  </details>
+</div>
+
+<div id="cardSectionRoot"></div>
+<div id="bankSectionRoot"></div>
+</div>
+
+<script>
+'use strict';
+
+function log(msg) {
+  const el = document.getElementById('log');
+  const line = document.createElement('div');
+  line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+// =============================================================================
+// IN-MEMORY SQL LAYER
+// Stand-in for the SQLite engine the real tool runs in the browser: a small
+// SQL interpreter over JS arrays that supports exactly the statement shapes the
+// dashboard issues (SELECT with WHERE / GROUP BY / ORDER BY / LIMIT / LEFT JOIN,
+// INSERT ... ON CONFLICT DO UPDATE, DELETE). Every query below is the same SQL
+// text the dashboard uses; only the engine underneath is different.
+// =============================================================================
+const SCHEMA_DEF = {
+  order_records: { cols: 'join_key channel order_id order_status order_type fiat_ccy fiat_amount fiat_eur_amount fiat_actual_eur_amount fee_amount crypto_ccy crypto_amount quote_id lp create_time update_time fiat_actual_amount', pk: ['join_key'] },
+  api_links: { cols: 'quote_id settle_amount', pk: ['quote_id'] },
+  pb_links: { cols: 'order_id eur_cost usd_cost pair side', pk: ['order_id'] },
+  card_raw: { cols: 'payment_id gross_amount fee_total payout_total payout_card_amount refund_amount gross_date fee_date payout_date refund_date chargeback_amount chargeback_date', pk: ['payment_id'] },
+  card_unlinked_fees: { cols: 'upload_date breakdown_type amount', pk: ['upload_date', 'breakdown_type'] },
+  card_fee_history: { cols: 'payment_id fee_date amount', pk: ['payment_id', 'fee_date'] },
+  bank_raw: { cols: 'order_no amount direction seen_date', pk: ['order_no'] },
+  orders: { cols: 'payment_id channel order_m_id external_id quote_id order_type category lp fiat_ccy expected_usdc_payout usdc_payout fiat_act_eur_amt eur_payout fiat_pnl status status_detail first_seen_date resolved_date days_to_settle recon_date manual_note manual_value updated_at net_revenue net_revenue_detail raw_fee_total raw_chargeback_amount', pk: ['payment_id', 'channel'] },
+  uploads: { cols: 'id upload_date file_type file_name row_count uploaded_at', pk: ['id'], auto: 'id' },
+  settings: { cols: 'key value', pk: ['key'] },
+  manual_resolutions: { cols: 'payment_id channel manual_pnl manual_note resolved_at', pk: ['payment_id', 'channel'] },
+  fx_rates: { cols: 'recon_date currency eur_per_unit', pk: ['recon_date', 'currency'] },
+  spread_setup: { cols: 'currency order_type spread_pct updated_at', pk: ['currency', 'order_type'] }
+};
+
+class MemTable {
+  constructor(name, def) {
+    this.name = name; this.cols = def.cols.split(' '); this.pk = def.pk; this.auto = def.auto || null;
+    this.rows = []; this.idx = new Map(); this.seq = 0;
+  }
+  keyOf(row) { return JSON.stringify(this.pk.map(c => row[c])); }
+  reindex() { this.idx = new Map(); this.rows.forEach(r => this.idx.set(this.keyOf(r), r)); }
+  blank() { const o = {}; this.cols.forEach(c => { o[c] = null; }); return o; }
+}
+
+class MemDB {
+  constructor() { this.t = {}; Object.keys(SCHEMA_DEF).forEach(n => { this.t[n] = new MemTable(n, SCHEMA_DEF[n]); }); this.cache = new Map(); }
+}
+
+function sqlTokenize(sql) {
+  const toks = []; let i = 0, q = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '-' && sql[i + 1] === '-') { while (i < sql.length && sql[i] !== '\n') i++; continue; }
+    if (c === "'" || c === '"') {
+      let s = ''; i++;
+      while (i < sql.length) {
+        if (sql[i] === c) { if (sql[i + 1] === c) { s += c; i += 2; continue; } i++; break; }
+        s += sql[i++];
+      }
+      toks.push({ t: 'str', v: s }); continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(sql[i + 1] || ''))) {
+      const m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(sql.slice(i));
+      toks.push({ t: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      const m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(sql.slice(i));
+      toks.push({ t: 'id', v: m[0], u: m[0].toUpperCase() }); i += m[0].length; continue;
+    }
+    if (c === '?') { toks.push({ t: 'param', v: q++ }); i++; continue; }
+    const two = sql.substr(i, 2);
+    if (['<=', '>=', '<>', '!=', '||'].indexOf(two) !== -1) { toks.push({ t: 'op', v: two }); i += 2; continue; }
+    if ('(),.*+-/=<>;%'.indexOf(c) !== -1) { toks.push({ t: 'op', v: c }); i++; continue; }
+    throw new Error('SQL: unexpected character "' + c + '"');
+  }
+  return toks;
+}
+
+const AGG_FNS = { COUNT: 1, SUM: 1, MAX: 1, MIN: 1, AVG: 1 };
+const NOT_ALIAS = { FROM: 1, WHERE: 1, GROUP: 1, ORDER: 1, LIMIT: 1, LEFT: 1, INNER: 1, JOIN: 1, ON: 1, AS: 1, VALUES: 1, SET: 1 };
+
+function sqlParse(sql) {
+  const toks = sqlTokenize(sql); let p = 0;
+  const peek = () => toks[p];
+  const isKw = (k) => toks[p] && toks[p].t === 'id' && toks[p].u === k;
+  const isOp = (o) => toks[p] && toks[p].t === 'op' && toks[p].v === o;
+  const eatKw = (k) => { if (isKw(k)) { p++; return true; } return false; };
+  const eatOp = (o) => { if (isOp(o)) { p++; return true; } return false; };
+  const needKw = (k) => { if (!eatKw(k)) throw new Error('SQL: expected ' + k); };
+  const needOp = (o) => { if (!eatOp(o)) throw new Error('SQL: expected ' + o); };
+  const ident = () => { const t = toks[p++]; if (!t || t.t !== 'id') throw new Error('SQL: expected identifier'); return t.v; };
+
+  function parseExpr() { return parseOr(); }
+  function parseOr() { let a = parseAnd(); while (eatKw('OR')) a = { k: 'bin', op: 'OR', a, b: parseAnd() }; return a; }
+  function parseAnd() { let a = parseNot(); while (eatKw('AND')) a = { k: 'bin', op: 'AND', a, b: parseNot() }; return a; }
+  function parseNot() { if (eatKw('NOT')) return { k: 'not', a: parseNot() }; return parseCmp(); }
+  function parseCmp() {
+    let a = parseAdd();
+    for (;;) {
+      const t = peek();
+      if (t && t.t === 'op' && ['=', '<>', '!=', '<', '<=', '>', '>='].indexOf(t.v) !== -1) { p++; a = { k: 'bin', op: t.v, a, b: parseAdd() }; continue; }
+      if (isKw('IS')) { p++; const neg = eatKw('NOT'); needKw('NULL'); a = { k: 'isnull', a, neg }; continue; }
+      let neg = false, save = p;
+      if (isKw('NOT')) { neg = true; p++; }
+      if (eatKw('IN')) {
+        needOp('('); const list = [];
+        do { list.push(parseExpr()); } while (eatOp(','));
+        needOp(')'); a = { k: 'in', a, list, neg }; continue;
+      }
+      if (eatKw('LIKE')) { a = { k: 'like', a, b: parseAdd(), neg }; continue; }
+      if (eatKw('BETWEEN')) { const lo = parseAdd(); needKw('AND'); const hi = parseAdd(); a = { k: 'between', a, lo, hi, neg }; continue; }
+      p = save; break;
+    }
+    return a;
+  }
+  function parseAdd() {
+    let a = parseMul();
+    for (;;) {
+      if (isOp('+') || isOp('-') || isOp('||')) { const op = toks[p++].v; a = { k: 'bin', op, a, b: parseMul() }; } else break;
+    }
+    return a;
+  }
+  function parseMul() {
+    let a = parseUnary();
+    for (;;) {
+      if (isOp('*') || isOp('/') || isOp('%')) { const op = toks[p++].v; a = { k: 'bin', op, a, b: parseUnary() }; } else break;
+    }
+    return a;
+  }
+  function parseUnary() { if (eatOp('-')) return { k: 'neg', a: parseUnary() }; if (eatOp('+')) return parseUnary(); return parsePrimary(); }
+  function parsePrimary() {
+    const t = toks[p];
+    if (!t) throw new Error('SQL: unexpected end');
+    if (t.t === 'num') { p++; return { k: 'lit', v: t.v }; }
+    if (t.t === 'str') { p++; return { k: 'lit', v: t.v }; }
+    if (t.t === 'param') { p++; return { k: 'param', i: t.v }; }
+    if (eatOp('(')) { const e = parseExpr(); needOp(')'); return e; }
+    if (t.t === 'id') {
+      if (t.u === 'NULL') { p++; return { k: 'lit', v: null }; }
+      if (t.u === 'CASE') {
+        p++; const whens = []; let els = null;
+        while (eatKw('WHEN')) { const c = parseExpr(); needKw('THEN'); whens.push([c, parseExpr()]); }
+        if (eatKw('ELSE')) els = parseExpr();
+        needKw('END'); return { k: 'case', whens, els };
+      }
+      p++;
+      if (isOp('(')) {
+        p++; const args = []; let star = false;
+        if (eatOp('*')) star = true;
+        else if (!isOp(')')) { do { args.push(parseExpr()); } while (eatOp(',')); }
+        needOp(')');
+        return { k: 'fn', name: t.u, args, star };
+      }
+      if (isOp('.') ) { p++; const name = ident(); return { k: 'col', table: t.v, name }; }
+      return { k: 'col', table: null, name: t.v };
+    }
+    throw new Error('SQL: unexpected token ' + JSON.stringify(t.v));
+  }
+
+  function parseTableRef() {
+    const name = ident(); let alias = name;
+    if (eatKw('AS')) alias = ident();
+    else if (peek() && peek().t === 'id' && !NOT_ALIAS[peek().u]) alias = ident();
+    return { name, alias };
+  }
+
+  function parseSelect() {
+    needKw('SELECT');
+    const distinct = eatKw('DISTINCT');
+    const items = [];
+    do {
+      if (isOp('*')) { p++; items.push({ star: true }); continue; }
+      const startTok = p;
+      const expr = parseExpr(); let alias = null;
+      if (eatKw('AS')) alias = ident();
+      else if (peek() && peek().t === 'id' && !NOT_ALIAS[peek().u]) alias = ident();
+      if (!alias) alias = expr.k === 'col' ? expr.name : 'expr' + startTok;
+      items.push({ expr, alias });
+    } while (eatOp(','));
+    needKw('FROM');
+    const from = parseTableRef(); const joins = [];
+    for (;;) {
+      let left = false;
+      if (isKw('LEFT')) { p++; eatKw('OUTER'); left = true; needKw('JOIN'); }
+      else if (isKw('INNER')) { p++; needKw('JOIN'); }
+      else if (isKw('JOIN')) { p++; }
+      else break;
+      const ref = parseTableRef(); needKw('ON'); joins.push({ ref, left, on: parseExpr() });
+    }
+    let where = null, groupBy = [], orderBy = [], limit = null;
+    if (eatKw('WHERE')) where = parseExpr();
+    if (eatKw('GROUP')) { needKw('BY'); do { groupBy.push(parseExpr()); } while (eatOp(',')); }
+    if (eatKw('ORDER')) {
+      needKw('BY');
+      do { const e = parseExpr(); let desc = false; if (eatKw('DESC')) desc = true; else eatKw('ASC'); orderBy.push({ e, desc }); } while (eatOp(','));
+    }
+    if (eatKw('LIMIT')) { limit = parseExpr(); }
+    return { type: 'select', distinct, items, from, joins, where, groupBy, orderBy, limit };
+  }
+
+  function parseInsert() {
+    needKw('INSERT'); needKw('INTO');
+    const table = ident(); const cols = [];
+    needOp('(');
+    do { cols.push(ident()); } while (eatOp(','));
+    needOp(')'); needKw('VALUES'); needOp('(');
+    const vals = [];
+    do { vals.push(parseExpr()); } while (eatOp(','));
+    needOp(')');
+    let upsert = null;
+    if (eatKw('ON')) {
+      needKw('CONFLICT'); needOp('(');
+      do { ident(); } while (eatOp(','));
+      needOp(')'); needKw('DO'); needKw('UPDATE'); needKw('SET');
+      upsert = [];
+      do { const c = ident(); needOp('='); upsert.push([c, parseExpr()]); } while (eatOp(','));
+    }
+    return { type: 'insert', table, cols, vals, upsert };
+  }
+
+  function parseDelete() {
+    needKw('DELETE'); needKw('FROM');
+    const table = ident(); let where = null;
+    if (eatKw('WHERE')) where = parseExpr();
+    return { type: 'delete', table, where };
+  }
+
+  const first = toks[0] && toks[0].u;
+  let ast;
+  if (first === 'SELECT') ast = parseSelect();
+  else if (first === 'INSERT') ast = parseInsert();
+  else if (first === 'DELETE') ast = parseDelete();
+  else if (['BEGIN', 'COMMIT', 'ROLLBACK', 'VACUUM'].indexOf(first) !== -1) ast = { type: 'noop' };
+  else throw new Error('SQL: unsupported statement ' + first);
+  return ast;
+}
+
+function sqlTypeRank(v) { return v === null || v === undefined ? 0 : (typeof v === 'number' ? 1 : 2); }
+function sqlCompare(a, b) {
+  const ra = sqlTypeRank(a), rb = sqlTypeRank(b);
+  if (ra !== rb) return ra - rb;
+  if (ra === 0) return 0;
+  return a < b ? -1 : (a > b ? 1 : 0);
+}
+function sqlTruthy(v) { return v !== null && v !== undefined && v !== 0 && v !== '' && v !== false; }
+function sqlLikeRegex(pat) {
+  return new RegExp('^' + String(pat).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 'i');
+}
+
+function sqlContainsAgg(n) {
+  if (!n || typeof n !== 'object') return false;
+  if (n.k === 'fn' && AGG_FNS[n.name]) return true;
+  for (const key of Object.keys(n)) {
+    const v = n[key];
+    if (Array.isArray(v)) { if (v.some(x => Array.isArray(x) ? x.some(sqlContainsAgg) : sqlContainsAgg(x))) return true; }
+    else if (v && typeof v === 'object' && sqlContainsAgg(v)) return true;
+  }
+  return false;
+}
+
+function sqlEval(n, ctx) {
+  switch (n.k) {
+    case 'lit': return n.v;
+    case 'param': { const v = ctx.params[n.i]; return v === undefined ? null : v; }
+    case 'col': {
+      const env = ctx.env;
+      if (n.table) { const r = env[n.table]; if (!r) throw new Error('SQL: no such table ' + n.table); return r[n.name] === undefined ? null : r[n.name]; }
+      for (const a of Object.keys(env)) { const r = env[a]; if (r && Object.prototype.hasOwnProperty.call(r, n.name)) return r[n.name]; }
+      if (Object.keys(env).length === 0) return null;
+      throw new Error('SQL: no such column ' + n.name);
+    }
+    case 'neg': { const v = sqlEval(n.a, ctx); return v === null ? null : -v; }
+    case 'not': { const v = sqlEval(n.a, ctx); return v === null ? null : (sqlTruthy(v) ? 0 : 1); }
+    case 'isnull': { const v = sqlEval(n.a, ctx); const isn = v === null || v === undefined; return (n.neg ? !isn : isn) ? 1 : 0; }
+    case 'in': {
+      const v = sqlEval(n.a, ctx); if (v === null) return null;
+      const hit = n.list.some(e => sqlCompare(sqlEval(e, ctx), v) === 0);
+      return (n.neg ? !hit : hit) ? 1 : 0;
+    }
+    case 'like': {
+      const v = sqlEval(n.a, ctx), pat = sqlEval(n.b, ctx);
+      if (v === null || pat === null) return null;
+      const hit = sqlLikeRegex(pat).test(String(v));
+      return (n.neg ? !hit : hit) ? 1 : 0;
+    }
+    case 'between': {
+      const v = sqlEval(n.a, ctx), lo = sqlEval(n.lo, ctx), hi = sqlEval(n.hi, ctx);
+      if (v === null || lo === null || hi === null) return null;
+      const hit = sqlCompare(v, lo) >= 0 && sqlCompare(v, hi) <= 0;
+      return (n.neg ? !hit : hit) ? 1 : 0;
+    }
+    case 'case': {
+      for (const [c, v] of n.whens) if (sqlTruthy(sqlEval(c, ctx))) return sqlEval(v, ctx);
+      return n.els ? sqlEval(n.els, ctx) : null;
+    }
+    case 'bin': {
+      if (n.op === 'AND') {
+        const a = sqlEval(n.a, ctx); if (a !== null && !sqlTruthy(a)) return 0;
+        const b = sqlEval(n.b, ctx); if (b !== null && !sqlTruthy(b)) return 0;
+        return (a === null || b === null) ? null : 1;
+      }
+      if (n.op === 'OR') {
+        const a = sqlEval(n.a, ctx); if (sqlTruthy(a)) return 1;
+        const b = sqlEval(n.b, ctx); if (sqlTruthy(b)) return 1;
+        return (a === null || b === null) ? null : 0;
+      }
+      const a = sqlEval(n.a, ctx), b = sqlEval(n.b, ctx);
+      if (a === null || b === null) return null;
+      switch (n.op) {
+        case '=': return sqlCompare(a, b) === 0 ? 1 : 0;
+        case '<>': case '!=': return sqlCompare(a, b) !== 0 ? 1 : 0;
+        case '<': return sqlCompare(a, b) < 0 ? 1 : 0;
+        case '<=': return sqlCompare(a, b) <= 0 ? 1 : 0;
+        case '>': return sqlCompare(a, b) > 0 ? 1 : 0;
+        case '>=': return sqlCompare(a, b) >= 0 ? 1 : 0;
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return b === 0 ? null : a / b;
+        case '%': return b === 0 ? null : a % b;
+        case '||': return String(a) + String(b);
+      }
+      throw new Error('SQL: bad operator ' + n.op);
+    }
+    case 'fn': {
+      if (AGG_FNS[n.name]) {
+        if (!ctx.group) throw new Error('SQL: misuse of aggregate ' + n.name);
+        if (n.name === 'COUNT' && n.star) return ctx.group.length;
+        const vals = ctx.group.map(env => sqlEval(n.args[0], { env, params: ctx.params })).filter(v => v !== null && v !== undefined);
+        if (n.name === 'COUNT') return vals.length;
+        if (vals.length === 0) return null;
+        if (n.name === 'SUM') return vals.reduce((s, v) => s + v, 0);
+        if (n.name === 'AVG') return vals.reduce((s, v) => s + v, 0) / vals.length;
+        if (n.name === 'MAX') return vals.reduce((m, v) => sqlCompare(v, m) > 0 ? v : m);
+        return vals.reduce((m, v) => sqlCompare(v, m) < 0 ? v : m);
+      }
+      const args = n.args.map(a => sqlEval(a, ctx));
+      switch (n.name) {
+        case 'COALESCE': { for (const v of args) if (v !== null && v !== undefined) return v; return null; }
+        case 'NULLIF': return sqlCompare(args[0], args[1]) === 0 ? null : args[0];
+        case 'ABS': return args[0] === null ? null : Math.abs(args[0]);
+        case 'SUBSTR': case 'SUBSTRING': {
+          if (args[0] === null) return null;
+          const s = String(args[0]); let st = args[1]; const len = args.length > 2 ? args[2] : undefined;
+          st = st > 0 ? st - 1 : Math.max(0, s.length + st);
+          return len === undefined ? s.slice(st) : s.substr(st, len);
+        }
+        case 'LOWER': return args[0] === null ? null : String(args[0]).toLowerCase();
+        case 'UPPER': return args[0] === null ? null : String(args[0]).toUpperCase();
+        case 'LENGTH': return args[0] === null ? null : String(args[0]).length;
+        case 'ROUND': return args[0] === null ? null : Math.round(args[0] * Math.pow(10, args[1] || 0)) / Math.pow(10, args[1] || 0);
+      }
+      throw new Error('SQL: no such function ' + n.name);
+    }
+  }
+  throw new Error('SQL: cannot evaluate ' + n.k);
+}
+
+function sqlSelect(db, ast, params) {
+  const tbl = (name) => { const t = db.t[name]; if (!t) throw new Error('SQL: no such table ' + name); return t; };
+  const base = tbl(ast.from.name);
+  let envs = base.rows.map(r => ({ [ast.from.alias]: r }));
+  const aliases = [{ alias: ast.from.alias, table: base }];
+  for (const j of ast.joins) {
+    const jt = tbl(j.ref.name); aliases.push({ alias: j.ref.alias, table: jt });
+    const next = [];
+    for (const env of envs) {
+      let hit = false;
+      for (const r of jt.rows) {
+        const e2 = Object.assign({}, env, { [j.ref.alias]: r });
+        if (sqlTruthy(sqlEval(j.on, { env: e2, params }))) { next.push(e2); hit = true; }
+      }
+      if (!hit && j.left) next.push(Object.assign({}, env, { [j.ref.alias]: jt.blank() }));
+    }
+    envs = next;
+  }
+  if (ast.where) envs = envs.filter(env => sqlTruthy(sqlEval(ast.where, { env, params })));
+
+  const hasAgg = ast.items.some(it => it.expr && sqlContainsAgg(it.expr));
+  let units = [];
+  if (ast.groupBy.length || hasAgg) {
+    const groups = new Map();
+    if (!ast.groupBy.length) groups.set('', envs);
+    else envs.forEach(env => {
+      const key = JSON.stringify(ast.groupBy.map(g => sqlEval(g, { env, params })));
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(env);
+    });
+    groups.forEach(g => units.push({ env: g[0] || {}, group: g }));
+  } else {
+    units = envs.map(env => ({ env, group: null }));
+  }
+
+  let out = units.map(u => {
+    const ctx = { env: u.env, group: u.group, params };
+    const row = {};
+    for (const it of ast.items) {
+      if (it.star) aliases.forEach(a => a.table.cols.forEach(c => { row[c] = u.env[a.alias] ? u.env[a.alias][c] : null; }));
+      else row[it.alias] = sqlEval(it.expr, ctx);
+    }
+    return { row, ctx };
+  });
+
+  if (ast.orderBy.length) {
+    const keyed = out.map(o => ({
+      o, keys: ast.orderBy.map(ob => {
+        const e = ob.e;
+        if (e.k === 'col' && !e.table && Object.prototype.hasOwnProperty.call(o.row, e.name)) return o.row[e.name];
+        if (e.k === 'lit' && typeof e.v === 'number') return Object.values(o.row)[e.v - 1];
+        return sqlEval(e, o.ctx);
+      })
+    }));
+    keyed.sort((x, y) => {
+      for (let i = 0; i < ast.orderBy.length; i++) {
+        const c = sqlCompare(x.keys[i], y.keys[i]);
+        if (c !== 0) return ast.orderBy[i].desc ? -c : c;
+      }
+      return 0;
+    });
+    out = keyed.map(k => k.o);
+  }
+  let rows = out.map(o => o.row);
+  if (ast.distinct) {
+    const seen = new Set();
+    rows = rows.filter(r => { const k = JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  if (ast.limit) { const n = sqlEval(ast.limit, { env: {}, params }); rows = rows.slice(0, n); }
+  return rows;
+}
+
+function sqlExec(db, sql, params) {
+  let ast = db.cache.get(sql);
+  if (!ast) { ast = sqlParse(sql); db.cache.set(sql, ast); }
+  params = params || [];
+  if (ast.type === 'noop') return [];
+  if (ast.type === 'select') return sqlSelect(db, ast, params);
+  const t = db.t[ast.table];
+  if (!t) throw new Error('SQL: no such table ' + ast.table);
+  if (ast.type === 'insert') {
+    const row = t.blank();
+    ast.cols.forEach((c, i) => { row[c] = sqlEval(ast.vals[i], { env: {}, params }); if (row[c] === undefined) row[c] = null; });
+    if (t.auto && (row[t.auto] === null || row[t.auto] === undefined)) row[t.auto] = ++t.seq;
+    const key = t.keyOf(row);
+    const existing = t.idx.get(key);
+    if (existing) {
+      if (!ast.upsert) throw new Error('SQL: UNIQUE constraint failed: ' + t.name);
+      const env = { [t.name]: existing, excluded: row };
+      const updates = ast.upsert.map(([c, e]) => [c, sqlEval(e, { env, params })]);
+      updates.forEach(([c, v]) => { existing[c] = v; });
+    } else {
+      t.rows.push(row); t.idx.set(key, row);
+    }
+    return [];
+  }
+  if (ast.type === 'delete') {
+    t.rows = ast.where ? t.rows.filter(r => !sqlTruthy(sqlEval(ast.where, { env: { [t.name]: r }, params }))) : [];
+    t.reindex();
+    return [];
+  }
+  throw new Error('SQL: unsupported');
+}
+
+let db = new MemDB();
+function run(sql, params) { sqlExec(db, sql, params); }
+function all(sql, params) { return sqlExec(db, sql, params).map(r => Object.assign({}, r)); }
+function one(sql, params) { const r = all(sql, params); return r.length ? r[0] : null; }
+async function persistDatabase() { /* nothing is saved in the demo */ }
+
+function setDbStatus(msg, cls) {
+  const el = document.getElementById('dbStatus');
+  el.textContent = msg;
+  el.className = cls || '';
+}
+
+function refreshConfigPanels() {
+  refreshFxRatesStatus();
+  refreshSpreadSetupTable();
+}
+
+function runInTransaction(fn) {
+  run('BEGIN TRANSACTION');
+  try { const result = fn(); run('COMMIT'); return result; }
+  catch (e) { run('ROLLBACK'); throw e; }
+}
+
+function updateDbStatus() {
+  const nOrders = one('SELECT COUNT(*) c FROM orders').c;
+  setDbStatus(nOrders ? 'In-memory database: ' + nOrders + ' reconciled order(s)' : 'Empty in-memory database', nOrders ? 'ok' : '');
+}
+
+// =============================================================================
+// CSV PARSING AND FILE TYPE DETECTION
+// =============================================================================
+function parseCsv(text) {
+  text = text.replace(/^﻿/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else { inQuotes = false; }
+      } else { field += c; }
+    } else {
+      if (c === '"') { inQuotes = true; }
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else { field += c; }
+    }
+  }
+  if (field !== '' || row.length > 0) { row.push(field); rows.push(row); }
+  if (rows.length < 1) return [];
+  const hdrs = rows[0].map(h => h.trim());
+  return rows.slice(1)
+    .filter(r => r.length > 1 || (r.length === 1 && r[0] !== ''))
+    .map(r => {
+      const obj = {};
+      hdrs.forEach((h, i) => { obj[h] = (r[i] || '').trim(); });
+      return obj;
+    });
+}
+function n(v) { const x = parseFloat(v); return isNaN(x) ? 0 : x; }
+function r2(v) { return (v === null || v === undefined || isNaN(v)) ? null : Math.round(v * 100) / 100; }
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function daysBetween(a, b) {
+  return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
+}
+
+function detectFileType(fileName, headerRow) {
+  const h = headerRow.map(x => x.trim());
+  if (h.includes('Payment ID') && h.includes('Holding Currency Amount')) return 'CARD';
+  if (h.includes('quoteid') && h.includes('settle_coin')) return 'PROVIDER_A';
+  if (h.includes('Trade ID') && h.includes('Net Consideration')) return 'PROVIDER_B';
+  if (h.includes('Order No.') && h.includes('Direction')) return 'BANK';
+  if (h.includes('External Order ID') && h.includes('Quote Id')) return 'ORDERMGMT';
+  const nameUp = fileName.toUpperCase();
+  if (nameUp.includes('CARD')) return 'CARD';
+  if (nameUp.includes('PROVIDER_A') || nameUp.includes('API')) return 'PROVIDER_A';
+  if (nameUp.includes('TRADE')) return 'PROVIDER_B';
+  if (nameUp.includes('BANK')) return 'BANK';
+  if (nameUp.includes('ORDER') || nameUp.includes('MANAGEMENT')) return 'ORDERMGMT';
+  return null;
+}
+
+function resolveQuoteId(qid, apiLinks, pbLinks) {
+  qid = qid || '';
+  const isPbFormat = /^\d{6}-/.test(qid);
+  const isApiFormat = !isPbFormat && qid.length === 32 && qid.indexOf('-') === -1;
+
+  if (isApiFormat) {
+    const amt = apiLinks[qid];
+    if (amt !== undefined) {
+      return { usdcCost: amt, pbEurCost: null, pbUsdCost: 0, pbSide: null, status: 'RESOLVED', detail: 'API_MATCHED (Provider A API)' };
+    }
+    return { usdcCost: null, pbEurCost: null, pbUsdCost: 0, pbSide: null, status: 'USDC_UNMATCHED', detail: 'Provider A API: no record for Quote Id ' + qid };
+  }
+  if (isPbFormat) {
+    const trade = pbLinks[qid];
+    if (trade) {
+      return { usdcCost: null, pbEurCost: trade.eurCost, pbUsdCost: trade.usdCost || 0, pbSide: trade.side, status: 'RESOLVED', detail: 'PB_MATCHED (' + trade.pair + ')' };
+    }
+    return { usdcCost: null, pbEurCost: null, pbUsdCost: 0, pbSide: null, status: 'USDC_UNMATCHED', detail: 'PB: no record for Quote Id ' + qid };
+  }
+  return { usdcCost: null, pbEurCost: null, pbUsdCost: 0, pbSide: null, status: 'USDC_UNMATCHED', detail: 'Unrecognised Quote Id format: ' + (qid || '(none)') };
+}
+const EXCLUDED_OM_STATUSES = { refunded: true, fail: true, expired: true };
+
+const SECTIONS = [
+  { key: 'card', channel: 'CARD', label: 'Card channel' },
+  { key: 'bank', channel: 'BANK', label: 'Bank-transfer channel' }
+];
+
+// =============================================================================
+// INGESTION — one function per file type, each merges into its staging table
+// =============================================================================
+function normalizeOrderType(orderType) {
+  return orderType === 'BUY_SEND' ? 'BUY' : orderType;
+}
+function ingestOrderMgmt(rows, uploadDate) {
+  let countCard = 0, countBank = 0, countNormalized = 0;
+  runInTransaction(() => {
+    for (const r of rows) {
+      const channelName = r['Channel Name'];
+      const orderType = normalizeOrderType(r['Order Type']);
+      if (r['Order Type'] === 'BUY_SEND') countNormalized++;
+      if (orderType !== 'BUY' && orderType !== 'SELL') continue;
+
+      let joinKey = null, channel = null;
+      if (channelName === 'CARD_CHANNEL') { joinKey = r['External Order ID']; channel = 'CARD'; }
+      else if (channelName === 'BANK_TRANSFER') { joinKey = (r['transferId'] || '').trim(); channel = 'BANK'; }
+      if (!joinKey) continue;
+
+      run(`INSERT INTO order_records
+           (join_key, channel, order_id, order_status, order_type, fiat_ccy, fiat_amount, fiat_eur_amount,
+            fiat_actual_eur_amount, fee_amount, crypto_ccy, crypto_amount, quote_id, lp, create_time, update_time,
+            fiat_actual_amount)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(join_key) DO UPDATE SET
+            channel=excluded.channel, order_id=excluded.order_id, order_status=excluded.order_status,
+            order_type=excluded.order_type, fiat_ccy=excluded.fiat_ccy, fiat_amount=excluded.fiat_amount,
+            fiat_eur_amount=excluded.fiat_eur_amount, fiat_actual_eur_amount=excluded.fiat_actual_eur_amount,
+            fee_amount=excluded.fee_amount, crypto_ccy=excluded.crypto_ccy, crypto_amount=excluded.crypto_amount,
+            quote_id=excluded.quote_id, lp=excluded.lp, create_time=excluded.create_time, update_time=excluded.update_time,
+            fiat_actual_amount=excluded.fiat_actual_amount`,
+        [joinKey, channel, r['Order ID'] || '', r['Order Status'] || '', orderType,
+         r['Fiat Currency'] || '', n(r['Fiat Amount']), n(r['FiatEurAmount']), n(r['fiatActualEurAmount']),
+         n(r['Fee Amount']), r['Crypto Currency'] || '', n(r['Crypto Amount']),
+         r['Quote Id'] || '', r['liquidityProvider'] || '', r['Create Time'] || '', r['Update Time'] || '',
+         n(r['Fiat Actual Amount'])]);
+      if (channel === 'CARD') countCard++; else countBank++;
+    }
+  });
+  logUpload(uploadDate, 'ORDERMGMT', rows.length);
+  log('OrderMgmt: ' + countCard + ' Card rows, ' + countBank + ' BANK rows merged' +
+      (countNormalized > 0 ? ' (' + countNormalized + ' BUY_SEND normalized to BUY)' : '') + '.');
+}
+
+function ingestProviderA(rows, uploadDate) {
+  let count = 0;
+  runInTransaction(() => {
+    for (const r of rows) {
+      const qid = (r['quoteid'] || '').trim();
+      const amt = n(r['settle_amount']);
+      const coin = (r['settle_coin'] || '').trim();
+      if (qid && coin === 'USDC' && amt > 0) {
+        run(`INSERT INTO api_links (quote_id, settle_amount) VALUES (?,?)
+             ON CONFLICT(quote_id) DO UPDATE SET settle_amount=excluded.settle_amount`, [qid, amt]);
+        count++;
+      }
+    }
+  });
+  logUpload(uploadDate, 'PROVIDER_A', rows.length);
+  log('Provider A API: ' + count + ' quote IDs merged.');
+}
+
+function ingestProviderB(rows, uploadDate) {
+  let count = 0;
+  const fxSamples = [];
+  runInTransaction(() => {
+    for (const r of rows) {
+      const side = (r['Side'] || '').trim();
+      const pair = (r['Pair'] || '').trim();
+      const oid = (r['Order ID'] || '').trim();
+      const netC = n(r['Net Consideration']);
+      const qty = n(r['Quantity']);
+      const price = n(r['Price']);
+      let eurCost, usdcAmt;
+      if (side === 'SELL') { eurCost = Math.abs(qty); usdcAmt = Math.abs(netC); }
+      else { eurCost = Math.abs(netC); usdcAmt = Math.abs(qty); }
+      if (oid && (eurCost !== 0 || usdcAmt !== 0)) {
+        run(`INSERT INTO pb_links (order_id, eur_cost, usd_cost, pair, side) VALUES (?,?,?,?,?)
+             ON CONFLICT(order_id) DO UPDATE SET eur_cost=excluded.eur_cost, usd_cost=excluded.usd_cost,
+               pair=excluded.pair, side=excluded.side`,
+          [oid, eurCost, usdcAmt, pair, side]);
+        count++;
+      }
+      if (side === 'SELL' && pair.indexOf('EUR/USDC') !== -1 && price > 0) fxSamples.push(1 / price);
+    }
+    if (fxSamples.length > 0) {
+      const avg = fxSamples.reduce((a, b) => a + b, 0) / fxSamples.length;
+      run(`INSERT INTO settings (key, value) VALUES ('avg_eur_per_usdc', ?)
+           ON CONFLICT(key) DO UPDATE SET value=excluded.value`, [String(avg)]);
+    }
+  });
+  logUpload(uploadDate, 'PROVIDER_B', rows.length);
+  log('Provider B trade export: ' + count + ' order IDs merged.');
+}
+function parseFxPaste(text) {
+  const rows = [];
+  text.split(/\r?\n/).forEach(line => {
+    const tokens = line.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length < 2) return;
+    const ccy = tokens[0].toUpperCase();
+    if (!/^[A-Z]{3}$/.test(ccy)) return;
+    let eurPerUnit = null;
+    for (let i = tokens.length - 1; i >= 1; i--) {
+      const v = parseFloat(tokens[i]);
+      if (!isNaN(v) && v > 0) { eurPerUnit = v; break; }
+    }
+    if (eurPerUnit !== null) rows.push({ ccy, eurPerUnit });
+  });
+  return rows;
+}
+
+function ingestFxRates(rows, rateDate) {
+  if (!rateDate) { alert('Pick the rate date first.'); return 0; }
+  if (rows.length === 0) { log('FX Rates: nothing recognized in the pasted text.'); return 0; }
+  runInTransaction(() => {
+    rows.forEach(r => {
+      run(`INSERT INTO fx_rates (recon_date, currency, eur_per_unit) VALUES (?,?,?)
+           ON CONFLICT(recon_date, currency) DO UPDATE SET eur_per_unit=excluded.eur_per_unit`,
+        [rateDate, r.ccy, r.eurPerUnit]);
+    });
+  });
+  log('FX Rates: ' + rows.length + ' currencies saved for ' + rateDate + '.');
+  return rows.length;
+}
+
+function refreshFxRatesStatus() {
+  const el = document.getElementById('fxRatesStatus');
+  if (!db) { el.textContent = ''; return; }
+  const dates = all('SELECT recon_date, COUNT(*) c FROM fx_rates GROUP BY recon_date ORDER BY recon_date DESC LIMIT 5');
+  if (dates.length === 0) { el.textContent = 'No FX rates loaded yet.'; return; }
+  el.textContent = 'Rates loaded — ' + dates.map(d => d.recon_date + ': ' + d.c + ' currencies').join('   ·   ');
+}
+function refreshSpreadSetupTable() {
+  const wrap = document.getElementById('spreadSetupTableWrap');
+  if (!db) { wrap.innerHTML = ''; return; }
+  const rows = all('SELECT * FROM spread_setup ORDER BY currency, order_type');
+  if (rows.length === 0) { wrap.innerHTML = '<div style="color:#999;font-size:12px;">No currencies configured yet.</div>'; return; }
+  wrap.innerHTML = `<table style="font-size:12px;"><thead><tr>
+      <th style="text-align:left;padding:4px 8px;">Currency</th>
+      <th style="text-align:left;padding:4px 8px;">Type</th>
+      <th style="text-align:right;padding:4px 8px;">Spread %</th>
+      <th class="write-control" style="padding:4px 8px;"></th>
+    </tr></thead><tbody>${rows.map(r => `
+      <tr>
+        <td style="padding:4px 8px;">${esc(r.currency)}</td>
+        <td style="padding:4px 8px;">${esc(r.order_type)}</td>
+        <td style="text-align:right;padding:4px 8px;">${(r.spread_pct * 100).toFixed(3)}%</td>
+        <td class="write-control" style="padding:4px 8px;"><button class="btn-undo btnDeleteSpread" data-ccy="${esc(r.currency)}" data-type="${esc(r.order_type)}">Delete</button></td>
+      </tr>`).join('')}</tbody></table>`;
+}
+const CARD_BREAKDOWN_CATEGORY = {
+  'Account Updater Fixed Fee': 'FEE',
+  'Authentication Fixed Fee': 'FEE',
+  'Capture': 'BUY',
+  'Card Payout': 'SELL',
+  'Chargeback (ADJM)': 'CHARGEBACK',
+  'Chargeback Fixed Fee': 'FEE',
+  'Gateway Fixed Fee': 'FEE',
+  'Interchange Fixed Fee': 'FEE',
+  'Network Token Provisioning Fixed Fee': 'FEE',
+  'Network Token Update Fixed Fee': 'FEE',
+  'Payout': 'IGNORE',
+  'Payout Confirmed Fixed Fee': 'FEE',
+  'Payout Success Variable Fee': 'FEE',
+  'Premium Variable Fee': 'FEE',
+  'Refund': 'REFUND',
+  'Risk Engine Fixed Fee': 'FEE',
+  'Scheme Fixed Fee': 'FEE',
+  'Scheme Variable Fee': 'FEE',
+  'Transaction Amount Discrepancy': 'IGNORE'
+};
+function ingestCard(rows, uploadDate) {
+  const grossToday = {}, feesToday = {}, payoutsToday = {}, payoutsCardToday = {}, refundsToday = {}, chargebacksToday = {};
+  const unlinkedFeesToday = {};
+  const unknownTypes = new Set();
+  for (const r of rows) {
+    const pid = r['Payment ID'];
+    const hca = n(r['Holding Currency Amount']);
+    const bt = r['Breakdown Type'];
+    const cat = CARD_BREAKDOWN_CATEGORY[bt];
+    if (cat === undefined) { unknownTypes.add(bt); continue; }
+    if (cat === 'IGNORE') continue;
+    if (!pid) {
+      if (cat === 'FEE') unlinkedFeesToday[bt] = (unlinkedFeesToday[bt] || 0) + hca;
+      continue;
+    }
+    if (cat === 'FEE') { feesToday[pid] = (feesToday[pid] || 0) + hca; }
+    else if (cat === 'BUY') { grossToday[pid] = (grossToday[pid] || 0) + hca; }
+    else if (cat === 'SELL') {
+      payoutsToday[pid] = (payoutsToday[pid] || 0) + hca;
+      payoutsCardToday[pid] = (payoutsCardToday[pid] || 0) + hca;
+    } else if (cat === 'REFUND') { refundsToday[pid] = (refundsToday[pid] || 0) + hca; }
+    else if (cat === 'CHARGEBACK') { chargebacksToday[pid] = (chargebacksToday[pid] || 0) + hca; }
+  }
+  if (unknownTypes.size > 0) {
+    log('Card report: unrecognized Breakdown Type(s) ignored — ' + Array.from(unknownTypes).join(', ') +
+        '.');
+  }
+
+  const pids = new Set([...Object.keys(grossToday), ...Object.keys(feesToday), ...Object.keys(payoutsToday),
+    ...Object.keys(refundsToday), ...Object.keys(chargebacksToday)]);
+  const existingByPid = {};
+  all('SELECT * FROM card_raw').forEach(r => { existingByPid[r.payment_id] = r; });
+
+  const feeTodayPids = Object.keys(feesToday);
+  if (feeTodayPids.length > 0) {
+    runInTransaction(() => {
+      feeTodayPids.forEach(pid => {
+        run(`INSERT INTO card_fee_history (payment_id, fee_date, amount) VALUES (?,?,?)
+             ON CONFLICT(payment_id, fee_date) DO UPDATE SET amount=excluded.amount`,
+          [pid, uploadDate, feesToday[pid]]);
+      });
+    });
+  }
+  const feeHistoryByPid = {};
+  all('SELECT payment_id, SUM(amount) s, MAX(fee_date) d FROM card_fee_history GROUP BY payment_id')
+    .forEach(r => { feeHistoryByPid[r.payment_id] = { total: r.s, date: r.d }; });
+
+  let merged = 0;
+  runInTransaction(() => {
+    for (const pid of pids) {
+      const existing = existingByPid[pid];
+      const grossAmt = grossToday[pid] !== undefined ? grossToday[pid] : (existing ? existing.gross_amount : null);
+      const grossDate = grossToday[pid] !== undefined ? uploadDate : (existing ? existing.gross_date : null);
+      const feeHist = feeHistoryByPid[pid];
+      const feeAmt = feeHist ? feeHist.total : (existing ? existing.fee_total : null);
+      const feeDate = feeHist ? feeHist.date : (existing ? existing.fee_date : null);
+      const payoutAmt = payoutsToday[pid] !== undefined ? payoutsToday[pid] : (existing ? existing.payout_total : null);
+      const payoutCardAmt = payoutsCardToday[pid] !== undefined ? payoutsCardToday[pid] : (existing ? existing.payout_card_amount : null);
+      const payoutDate = payoutsToday[pid] !== undefined ? uploadDate : (existing ? existing.payout_date : null);
+      const refundAmt = refundsToday[pid] !== undefined
+        ? refundsToday[pid] + (existing && existing.refund_amount ? existing.refund_amount : 0)
+        : (existing ? existing.refund_amount : null);
+      const refundDate = refundsToday[pid] !== undefined ? uploadDate : (existing ? existing.refund_date : null);
+      const chargebackAmt = chargebacksToday[pid] !== undefined
+        ? chargebacksToday[pid] + (existing && existing.chargeback_amount ? existing.chargeback_amount : 0)
+        : (existing ? existing.chargeback_amount : null);
+      const chargebackDate = chargebacksToday[pid] !== undefined ? uploadDate : (existing ? existing.chargeback_date : null);
+      run(`INSERT INTO card_raw (payment_id, gross_amount, fee_total, payout_total, payout_card_amount, refund_amount,
+            gross_date, fee_date, payout_date, refund_date, chargeback_amount, chargeback_date)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(payment_id) DO UPDATE SET
+             gross_amount=excluded.gross_amount, fee_total=excluded.fee_total, payout_total=excluded.payout_total,
+             payout_card_amount=excluded.payout_card_amount, refund_amount=excluded.refund_amount,
+             gross_date=excluded.gross_date, fee_date=excluded.fee_date, payout_date=excluded.payout_date,
+             refund_date=excluded.refund_date, chargeback_amount=excluded.chargeback_amount,
+             chargeback_date=excluded.chargeback_date`,
+        [pid, grossAmt, feeAmt, payoutAmt, payoutCardAmt, refundAmt, grossDate, feeDate, payoutDate, refundDate,
+         chargebackAmt, chargebackDate]);
+      merged++;
+    }
+  });
+
+  const unlinkedTypes = Object.keys(unlinkedFeesToday);
+  if (unlinkedTypes.length > 0) {
+    runInTransaction(() => {
+      unlinkedTypes.forEach(bt => {
+        run(`INSERT INTO card_unlinked_fees (upload_date, breakdown_type, amount) VALUES (?,?,?)
+             ON CONFLICT(upload_date, breakdown_type) DO UPDATE SET amount=excluded.amount`,
+          [uploadDate, bt, unlinkedFeesToday[bt]]);
+      });
+    });
+  }
+
+  logUpload(uploadDate, 'CARD_CHANNEL', rows.length);
+  log('Card report: ' + merged + ' Payment IDs merged (' + Object.keys(grossToday).length + ' captures, ' +
+      Object.keys(feesToday).length + ' fee rows, ' + Object.keys(payoutsToday).length + ' payouts, ' +
+      Object.keys(refundsToday).length + ' refunds, ' + Object.keys(chargebacksToday).length + ' chargebacks today' +
+      (unlinkedTypes.length > 0 ? ', ' + unlinkedTypes.length + ' unlinked fee type(s) with no Payment ID' : '') + ').');
+}
+
+function ingestBank(rows, uploadDate) {
+  let count = 0, excludedTransfers = 0;
+  runInTransaction(() => {
+    for (const r of rows) {
+      const orderNo = (r['Order No.'] || '').trim();
+      if (!orderNo) continue;
+      const orderType = (r['Order Type'] || '').trim().toLowerCase();
+      if (orderType === 'transfer') {
+        run('DELETE FROM bank_raw WHERE order_no = ?', [orderNo]);
+        excludedTransfers++;
+        continue;
+      }
+      const direction = (r['Direction'] || '').trim().toUpperCase();
+      const amount = n(r['Amount']);
+      const ccy = (r['Currency'] || '').trim();
+      if (!direction || amount === 0) continue;
+      if (ccy && ccy !== 'EUR') continue;
+      run(`INSERT INTO bank_raw (order_no, amount, direction, seen_date) VALUES (?,?,?,?)
+           ON CONFLICT(order_no) DO UPDATE SET amount=excluded.amount, direction=excluded.direction, seen_date=excluded.seen_date`,
+        [orderNo, amount, direction, uploadDate]);
+      count++;
+    }
+  });
+  logUpload(uploadDate, 'BANK', rows.length);
+  log('Bank-transfer report: ' + count + ' orders merged' + (excludedTransfers ? ', ' + excludedTransfers + ' internal transfer(s) excluded' : '') + '.');
+}
+
+function logUpload(uploadDate, fileType, rowCount) {
+  run('INSERT INTO uploads (upload_date, file_type, file_name, row_count, uploaded_at) VALUES (?,?,?,?,?)',
+    [uploadDate, fileType, fileType, rowCount, new Date().toISOString()]);
+}
+
+// =============================================================================
+// RECONCILIATION ENGINE — joins the staging tables into `orders`
+// =============================================================================
+function findFxRate(fxRatesByCcy, ccy, reconDate) {
+  const entries = fxRatesByCcy[ccy];
+  if (!entries || entries.length === 0 || !reconDate) return null;
+  let result = null;
+  for (const e of entries) {
+    if (e.date <= reconDate) result = e.rate; else break;
+  }
+  return result;
+}
+
+function computeNetRevenue(channel, orderType, om, cardDates, knownAmt, reconDate, revenueConfig) {
+  if (channel === 'BANK') {
+    if (knownAmt === null || knownAmt === undefined) {
+      return { value: null, detail: { null_reason: 'No bank settlement yet' } };
+    }
+    if (!om) return { value: null, detail: { null_reason: 'No OrderMgmt record — cannot compute spread' } };
+    const faAmt = om.fiat_actual_eur_amount;
+    if (!faAmt) {
+      return { value: null, detail: { null_reason: 'Missing (or unsettled/zero) Fiat Actual EUR Amount' } };
+    }
+    if (orderType !== 'BUY' && orderType !== 'SELL') {
+      return { value: null, detail: { null_reason: 'Unrecognized order type "' + orderType + '"' } };
+    }
+    const spreadAmount = orderType === 'SELL' ? (faAmt - knownAmt) : (knownAmt - faAmt);
+    return {
+      value: r2(0.5 + spreadAmount),
+      detail: { ee_flat_fee: 0.5, spread_amount: r2(spreadAmount), eur_payout: knownAmt, fiat_actual_eur_amount: faAmt }
+    };
+  }
+  if (knownAmt === null || knownAmt === undefined) {
+    return { value: null, detail: { null_reason: 'No Card settlement yet' } };
+  }
+  const ccy = om.fiat_ccy;
+  if (!reconDate) return { value: null, detail: { null_reason: 'No settlement date yet (e.g. a refund with no Capture ever recorded)' } };
+  const xeRate = findFxRate(revenueConfig.fxRatesByCcy, ccy, reconDate);
+  if (xeRate === null) return { value: null, detail: { null_reason: 'No FX rate for ' + ccy + ' on or before ' + reconDate } };
+  const spreadPct = revenueConfig.spreadByCcy[ccy + '|' + orderType];
+  if (spreadPct === undefined || spreadPct === null) {
+    return { value: null, detail: { null_reason: 'No spread % configured for ' + ccy + ' ' + orderType } };
+  }
+  const feeTotal = cardDates.fee_total || 0;
+  const chargeback = cardDates.chargeback_amount || 0;
+  const fiatAmount = om.fiat_amount;
+  if (!fiatAmount) return { value: null, detail: { null_reason: 'Missing OrderMgmt Fiat Amount' } };
+
+  const ao = (om.fee_amount || 0) * xeRate;
+  let ap, ar;
+  if (orderType === 'BUY') {
+    const grossAmount = cardDates.gross_amount;
+    if (grossAmount === null || grossAmount === undefined) {
+      return { value: null, detail: { null_reason: 'Missing Card gross_amount for BUY FX cost' } };
+    }
+    ap = grossAmount - xeRate * fiatAmount;
+    ar = -(grossAmount + feeTotal) * 0.0015;
+  } else if (orderType === 'SELL') {
+    const fiatActualAmount = om.fiat_actual_amount;
+    if (!fiatActualAmount) {
+      return { value: null, detail: { null_reason: 'Missing OrderMgmt Fiat Actual Amount for SELL FX cost' } };
+    }
+    ap = knownAmt - (knownAmt * knownAmt) / (fiatActualAmount * xeRate);
+    ar = (knownAmt - feeTotal) * 0.0015;
+  } else {
+    return { value: null, detail: { null_reason: 'Unrecognized order type "' + orderType + '"' } };
+  }
+  const aq = spreadPct * fiatAmount * xeRate;
+  const netSpread = aq + ar;
+  const netRevenue = ao + ap + netSpread + 0  + 0  + feeTotal + chargeback;
+  return {
+    value: r2(netRevenue),
+    detail: { ao: r2(ao), ap: r2(ap), aq: r2(aq), ar: r2(ar), net_spread: r2(netSpread),
+      fee_total: r2(feeTotal), chargeback: r2(chargeback), xe_rate: xeRate, spread_pct: spreadPct }
+  };
+}
+
+function getAvgFx() {
+  const s = one("SELECT value FROM settings WHERE key = 'avg_eur_per_usdc'");
+  return s ? parseFloat(s.value) : 0.8828;
+}
+
+function getAvgEurPerUsdcFromOrderMgmt() {
+  const rows = all("SELECT fiat_eur_amount, crypto_amount FROM order_records WHERE crypto_ccy = 'USDC' AND crypto_amount > 0");
+  const ratios = rows.map(r => r.fiat_eur_amount / r.crypto_amount).filter(x => isFinite(x) && x > 0);
+  return ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : null;
+}
+
+function recomputeAll() {
+  const avgFx = getAvgFx();
+  const avgEurPerUsdcOm = getAvgEurPerUsdcFromOrderMgmt();
+  const apiLinks = {}, pbLinks = {};
+  all('SELECT * FROM api_links').forEach(r => { apiLinks[r.quote_id] = r.settle_amount; });
+  all('SELECT * FROM pb_links').forEach(r => { pbLinks[r.order_id] = { eurCost: r.eur_cost, usdCost: r.usd_cost, pair: r.pair, side: r.side }; });
+
+  const omByKey = {};
+  all('SELECT * FROM order_records').forEach(r => { omByKey[r.channel + '|' + r.join_key] = r; });
+  const manualResMap = {};
+  all('SELECT * FROM manual_resolutions').forEach(r => { manualResMap[r.payment_id + '|' + r.channel] = r; });
+
+  const fxRatesByCcy = {};
+  all('SELECT * FROM fx_rates ORDER BY currency, recon_date ASC').forEach(r => {
+    if (!fxRatesByCcy[r.currency]) fxRatesByCcy[r.currency] = [];
+    fxRatesByCcy[r.currency].push({ date: r.recon_date, rate: r.eur_per_unit });
+  });
+  const spreadByCcy = {};
+  all('SELECT * FROM spread_setup').forEach(r => { spreadByCcy[r.currency + '|' + r.order_type] = r.spread_pct; });
+  const revenueConfig = { fxRatesByCcy, spreadByCcy };
+
+  const cardRows = all('SELECT * FROM card_raw').filter(c => c.gross_amount !== null || c.payout_total !== null || c.refund_amount !== null);
+  const bankRows = all('SELECT * FROM bank_raw');
+  let updated = 0;
+
+  runInTransaction(() => {
+    run('DELETE FROM orders');
+
+    for (const c of cardRows) {
+      const om = omByKey['CARD|' + c.payment_id] || null;
+      const row = computeRow('CARD', c.payment_id, om, apiLinks, pbLinks, avgFx, avgEurPerUsdcOm, manualResMap, {
+        gross_amount: c.gross_amount, gross_date: c.gross_date,
+        fee_total: c.fee_total, fee_date: c.fee_date,
+        payout_total: c.payout_total, payout_card_amount: c.payout_card_amount, payout_date: c.payout_date,
+        refund_amount: c.refund_amount, chargeback_amount: c.chargeback_amount
+      }, revenueConfig);
+      upsertOrder(row);
+      updated++;
+    }
+    for (const e of bankRows) {
+      const om = omByKey['BANK|' + e.order_no] || null;
+      const row = computeRow('BANK', e.order_no, om, apiLinks, pbLinks, avgFx, avgEurPerUsdcOm, manualResMap, {
+        gross_amount: e.amount, gross_date: e.seen_date, fee_total: null, fee_date: null,
+        payout_total: null, payout_card_amount: null, payout_date: null, direction: e.direction,
+        chargeback_amount: null
+      }, revenueConfig);
+      upsertOrder(row);
+      updated++;
+    }
+  });
+  log('Reconciliation recomputed: ' + updated + ' order(s).');
+}
+
+function pickCardSide(channel, preliminaryType, cardDates) {
+  if (channel !== 'CARD') {
+    return { knownAmt: cardDates.gross_amount, settleDate: cardDates.gross_date, otherDate: null };
+  }
+  if (preliminaryType === 'SELL') {
+    const knownAmt = cardDates.payout_card_amount !== null && cardDates.payout_card_amount !== undefined
+      ? Math.abs(cardDates.payout_card_amount) : (cardDates.payout_total !== null ? Math.abs(cardDates.payout_total) : null);
+    return { knownAmt, settleDate: cardDates.payout_date, otherDate: cardDates.fee_date };
+  }
+  const knownAmt = (cardDates.gross_amount !== null && cardDates.gross_amount !== undefined)
+    ? cardDates.gross_amount + (cardDates.fee_total || 0) + (cardDates.refund_amount || 0)
+    : (cardDates.refund_amount !== null && cardDates.refund_amount !== undefined ? cardDates.refund_amount : null);
+  return { knownAmt, settleDate: cardDates.gross_date, otherDate: cardDates.fee_date };
+}
+
+function deriveCategory(channel, cardDates) {
+  if (channel === 'BANK') {
+    if (!cardDates.direction) return '';
+    return cardDates.direction === 'OUT' ? 'SELL Transaction Amt' : 'BUY Transaction Amt';
+  }
+  if (cardDates.gross_amount !== null && cardDates.gross_amount !== undefined) return 'BUY Transaction Amt';
+  if (cardDates.payout_card_amount !== null && cardDates.payout_card_amount !== undefined) return 'SELL Transaction Amt';
+  if (cardDates.refund_amount !== null && cardDates.refund_amount !== undefined) return 'Refund';
+  return '';
+}
+
+function expectedUsdcFor(om, avgEurPerUsdcOm) {
+  if (om.crypto_ccy === 'USDC') return om.crypto_amount;
+  if (avgEurPerUsdcOm) return om.fiat_eur_amount / avgEurPerUsdcOm;
+  return null;
+}
+
+function fiatEurBasis(channel, orderType, om) {
+  if (channel === 'BANK') return om.fiat_actual_eur_amount;
+  return orderType === 'SELL' ? om.fiat_eur_amount : om.fiat_actual_eur_amount;
+}
+
+function computeRow(channel, paymentId, om, apiLinks, pbLinks, avgFx, avgEurPerUsdcOm, manualResMap, cardDates, revenueConfig) {
+  const category = deriveCategory(channel, cardDates);
+  if (om && om.order_status === 'fail' && cardDates.refund_amount) {
+    cardDates = Object.assign({}, cardDates, { refund_amount: null });
+  }
+  const preliminaryType = om ? om.order_type : (cardDates.payout_date ? 'SELL' : 'BUY');
+  const side = pickCardSide(channel, preliminaryType, cardDates);
+  const isSettled = !!side.settleDate;
+  const firstSeen = [side.settleDate, side.otherDate].filter(Boolean).sort()[0] || null;
+  const resolvedDate = isSettled ? side.settleDate : null;
+  const daysToSettle = (isSettled && firstSeen) ? daysBetween(firstSeen, resolvedDate) : null;
+
+  const unmatchedStatus = channel === 'CARD' ? 'CARD_UNMATCHED' : 'BANK_UNMATCHED';
+
+  const earlyNetRevenue = channel === 'BANK'
+    ? computeNetRevenue(channel, om ? om.order_type : null, om, cardDates, side.knownAmt, resolvedDate || firstSeen, revenueConfig)
+    : { value: null, detail: null };
+  const earlyNetRevenueDetail = earlyNetRevenue.detail ? JSON.stringify(earlyNetRevenue.detail) : null;
+
+  let earlyUsdcPayout = null;
+  if (om) {
+    const qm = resolveQuoteId(om.quote_id, apiLinks, pbLinks);
+    const v = qm.usdcCost !== null ? qm.usdcCost : (qm.pbUsdCost ? qm.pbUsdCost : null);
+    earlyUsdcPayout = v === null ? null : r2(v);
+  }
+
+  if (!om) {
+    return applyManualOverride({
+      payment_id: paymentId, channel, order_m_id: '', external_id: '', quote_id: '', order_type: '', category, lp: 'UNKNOWN', fiat_ccy: '',
+      expected_usdc_payout: null, usdc_payout: null, fiat_act_eur_amt: null, eur_payout: r2(side.knownAmt),
+      fiat_pnl: null, status: unmatchedStatus,
+      status_detail: 'No OrderMgmt record for this ' + (channel === 'CARD' ? 'Payment ID' : 'Order No.'),
+      first_seen_date: firstSeen, resolved_date: resolvedDate, days_to_settle: daysToSettle,
+      recon_date: resolvedDate || firstSeen, net_revenue: earlyNetRevenue.value, net_revenue_detail: earlyNetRevenueDetail,
+      raw_fee_total: cardDates.fee_total, raw_chargeback_amount: cardDates.chargeback_amount
+    }, manualResMap);
+  }
+
+  if (EXCLUDED_OM_STATUSES[om.order_status]) {
+    return applyManualOverride({
+      payment_id: paymentId, channel, order_m_id: om.order_id, external_id: paymentId, quote_id: om.quote_id || '',
+      order_type: om.order_type, category, lp: om.lp || 'UNKNOWN', fiat_ccy: om.fiat_ccy,
+      expected_usdc_payout: r2(expectedUsdcFor(om, avgEurPerUsdcOm)), usdc_payout: earlyUsdcPayout, fiat_act_eur_amt: r2(fiatEurBasis(channel, om.order_type, om)),
+      eur_payout: r2(side.knownAmt), fiat_pnl: null, status: 'EXCLUDED_' + om.order_status.toUpperCase(),
+      status_detail: 'OrderMgmt status is "' + om.order_status + '" — not a real discrepancy',
+      first_seen_date: firstSeen, resolved_date: resolvedDate, days_to_settle: daysToSettle,
+      recon_date: resolvedDate || firstSeen, net_revenue: earlyNetRevenue.value, net_revenue_detail: earlyNetRevenueDetail,
+      raw_fee_total: cardDates.fee_total, raw_chargeback_amount: cardDates.chargeback_amount
+    }, manualResMap);
+  }
+  if (om.order_status !== 'success') {
+    return applyManualOverride({
+      payment_id: paymentId, channel, order_m_id: om.order_id, external_id: paymentId, quote_id: om.quote_id || '',
+      order_type: om.order_type, category, lp: om.lp || 'UNKNOWN', fiat_ccy: om.fiat_ccy,
+      expected_usdc_payout: r2(expectedUsdcFor(om, avgEurPerUsdcOm)), usdc_payout: earlyUsdcPayout, fiat_act_eur_amt: r2(fiatEurBasis(channel, om.order_type, om)),
+      eur_payout: r2(side.knownAmt), fiat_pnl: null,
+      status: unmatchedStatus,
+      status_detail: 'OrderMgmt status is "' + om.order_status + '" (not success, not settled non-event)',
+      first_seen_date: firstSeen, resolved_date: resolvedDate, days_to_settle: daysToSettle,
+      recon_date: resolvedDate || firstSeen, net_revenue: earlyNetRevenue.value, net_revenue_detail: earlyNetRevenueDetail,
+      raw_fee_total: cardDates.fee_total, raw_chargeback_amount: cardDates.chargeback_amount
+    }, manualResMap);
+  }
+
+  const match = resolveQuoteId(om.quote_id, apiLinks, pbLinks);
+  const effectiveType = (match.pbSide && om.lp === 'LP_B_V2') ? match.pbSide : om.order_type;
+  const finalSide = effectiveType === preliminaryType ? side : pickCardSide(channel, effectiveType, cardDates);
+  const knownAmt = finalSide.knownAmt;
+
+  let fiatPnl = null, usdcPayout = match.usdcCost;
+  let eurLegReceived = null;
+  const fiatEurAmt = fiatEurBasis(channel, effectiveType, om);
+  if (effectiveType === 'SELL') {
+    if (match.status === 'RESOLVED' && knownAmt !== null) {
+      fiatPnl = fiatEurAmt - knownAmt;
+    }
+    eurLegReceived = match.pbEurCost !== null ? match.pbEurCost : (match.usdcCost !== null ? match.usdcCost * avgFx : null);
+  } else if (knownAmt !== null) {
+    fiatPnl = knownAmt - fiatEurAmt;
+  }
+
+  let status = match.status;
+  if (!isSettled) { status = 'PENDING_SETTLE'; }
+
+  const usdcPayoutDisplay = usdcPayout !== null ? usdcPayout
+    : (match.pbUsdCost ? match.pbUsdCost
+    : (eurLegReceived !== null ? eurLegReceived / avgFx : null));
+
+  const netRevenue = computeNetRevenue(channel, effectiveType, om, cardDates, knownAmt, resolvedDate || firstSeen, revenueConfig);
+
+  return applyManualOverride({
+    payment_id: paymentId, channel, order_m_id: om.order_id, external_id: paymentId, quote_id: om.quote_id || '',
+    order_type: effectiveType, category, lp: om.lp || 'UNKNOWN', fiat_ccy: om.fiat_ccy,
+    expected_usdc_payout: r2(expectedUsdcFor(om, avgEurPerUsdcOm)), usdc_payout: r2(usdcPayoutDisplay),
+    fiat_act_eur_amt: r2(fiatEurAmt), eur_payout: r2(knownAmt),
+    fiat_pnl: r2(fiatPnl), status: status, status_detail: (isSettled ? match.detail : 'Awaiting settlement (first seen ' + firstSeen + ')'),
+    first_seen_date: firstSeen, resolved_date: resolvedDate, days_to_settle: daysToSettle,
+    recon_date: resolvedDate || firstSeen,
+    net_revenue: netRevenue.value, net_revenue_detail: JSON.stringify(netRevenue.detail),
+    raw_fee_total: cardDates.fee_total, raw_chargeback_amount: cardDates.chargeback_amount
+  }, manualResMap);
+}
+
+function applyManualOverride(row, manualResMap) {
+  const res = manualResMap[row.payment_id + '|' + row.channel];
+  if (res) {
+    row.status = 'RESOLVED_MANUAL';
+    row.status_detail = 'Manually resolved' + (res.manual_note ? ': ' + res.manual_note : '');
+    if (row.eur_payout !== null && row.eur_payout !== undefined) {
+      row.fiat_pnl = row.category === 'BUY Transaction Amt'
+        ? r2(row.eur_payout - res.manual_pnl)
+        : r2(res.manual_pnl - row.eur_payout);
+    } else {
+      row.fiat_pnl = res.manual_pnl;
+    }
+    row.manual_value = res.manual_pnl;
+    row.manual_note = res.manual_note;
+  } else {
+    row.manual_value = null;
+    row.manual_note = null;
+  }
+  return row;
+}
+
+function upsertOrder(row) {
+  run(`INSERT INTO orders (payment_id, channel, order_m_id, external_id, quote_id, order_type, category, lp, fiat_ccy,
+        expected_usdc_payout, usdc_payout, fiat_act_eur_amt, eur_payout, fiat_pnl, status, status_detail,
+        first_seen_date, resolved_date, days_to_settle, recon_date, manual_note, manual_value, updated_at,
+        net_revenue, net_revenue_detail, raw_fee_total, raw_chargeback_amount)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(payment_id, channel) DO UPDATE SET
+        order_m_id=excluded.order_m_id, external_id=excluded.external_id, quote_id=excluded.quote_id,
+        order_type=excluded.order_type, category=excluded.category, lp=excluded.lp, fiat_ccy=excluded.fiat_ccy,
+        expected_usdc_payout=excluded.expected_usdc_payout, usdc_payout=excluded.usdc_payout,
+        fiat_act_eur_amt=excluded.fiat_act_eur_amt, eur_payout=excluded.eur_payout, fiat_pnl=excluded.fiat_pnl,
+        status=excluded.status, status_detail=excluded.status_detail,
+        first_seen_date=excluded.first_seen_date, resolved_date=excluded.resolved_date,
+        days_to_settle=excluded.days_to_settle, recon_date=excluded.recon_date,
+        manual_note=excluded.manual_note, manual_value=excluded.manual_value, updated_at=excluded.updated_at,
+        net_revenue=excluded.net_revenue, net_revenue_detail=excluded.net_revenue_detail,
+        raw_fee_total=excluded.raw_fee_total, raw_chargeback_amount=excluded.raw_chargeback_amount`,
+    [row.payment_id, row.channel, row.order_m_id, row.external_id, row.quote_id, row.order_type, row.category, row.lp, row.fiat_ccy,
+     row.expected_usdc_payout, row.usdc_payout, row.fiat_act_eur_amt, row.eur_payout, row.fiat_pnl,
+     row.status, row.status_detail, row.first_seen_date, row.resolved_date, row.days_to_settle, row.recon_date,
+     row.manual_note, row.manual_value, new Date().toISOString(),
+     row.net_revenue, row.net_revenue_detail, row.raw_fee_total, row.raw_chargeback_amount]);
+}
+
+// =============================================================================
+// FILE HANDLING
+// =============================================================================
+async function handleFiles(fileList, dateOverride) {
+  const allSelected = Array.from(fileList);
+  if (allSelected.length === 0) { log('No files were selected.'); return; }
+  const files = allSelected.filter(f => f.name.toLowerCase().endsWith('.csv'));
+  if (files.length === 0) {
+    log('None of the selected file(s) are CSV, so nothing was processed: ' + allSelected.map(f => f.name).join(', ') +
+        ' (this demo reads CSV only).');
+    return;
+  }
+  const uploadDate = dateOverride || document.getElementById('reconDateInput').value || todayIso();
+  log('Reconciliation date for this upload: ' + uploadDate);
+
+  for (const file of files) {
+    const rows = parseCsv(await file.text());
+    if (rows.length === 0) { log(file.name + ': no data rows, skipped.'); continue; }
+    const type = detectFileType(file.name, Object.keys(rows[0]));
+    if (!type) { log(file.name + ': could not detect file type, skipped.'); continue; }
+    log(file.name + ': detected as ' + type + ' (' + rows.length + ' rows).');
+    if (type === 'ORDERMGMT') ingestOrderMgmt(rows, uploadDate);
+    else if (type === 'PROVIDER_A') ingestProviderA(rows, uploadDate);
+    else if (type === 'PROVIDER_B') ingestProviderB(rows, uploadDate);
+    else if (type === 'CARD') ingestCard(rows, uploadDate);
+    else if (type === 'BANK') ingestBank(rows, uploadDate);
+  }
+  recomputeAll();
+  refreshAllSections();
+  updateDbStatus();
+}
+
+// =============================================================================
+// TABLE RENDERING, FILTERS, SUMMARY, MANUAL RESOLUTION
+// =============================================================================
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function gridColor() { return cssVar('--grid'); }
+function textColor() { return cssVar('--text-secondary'); }
+
+function presetDateClause(section, column) {
+  const preset = section.el.fPreset.value;
+  const today = todayIso();
+  if (preset === 'day') return { clause: column + ' = ?', params: [today] };
+  if (preset === 'month') return { clause: 'substr(' + column + ',1,7) = ?', params: [today.slice(0, 7)] };
+  if (preset === 'quarter') {
+    const m = parseInt(today.slice(5, 7), 10);
+    const qStartMonth = Math.floor((m - 1) / 3) * 3 + 1;
+    const qStart = today.slice(0, 4) + '-' + String(qStartMonth).padStart(2, '0') + '-01';
+    const qEndMonth = qStartMonth + 2;
+    const qEnd = today.slice(0, 4) + '-' + String(qEndMonth).padStart(2, '0') + '-31';
+    return { clause: column + ' >= ? AND ' + column + ' <= ?', params: [qStart, qEnd] };
+  }
+  if (preset === 'custom') {
+    const from = section.el.fFrom.value, to = section.el.fTo.value, clauses = [], params = [];
+    if (from) { clauses.push(column + ' >= ?'); params.push(from); }
+    if (to) { clauses.push(column + ' <= ?'); params.push(to); }
+    return clauses.length ? { clause: clauses.join(' AND '), params } : null;
+  }
+  return null;
+}
+
+function buildBaseWhereClause(section) {
+  const clauses = ['channel = ?'], params = [section.channel];
+  const dateRange = presetDateClause(section, 'recon_date');
+  if (dateRange) { clauses.push(dateRange.clause); params.push(...dateRange.params); }
+
+  const search = section.el.fSearch.value.trim();
+  if (search) {
+    clauses.push('(payment_id LIKE ? OR external_id LIKE ? OR quote_id LIKE ? OR order_m_id LIKE ?)');
+    const like = '%' + search + '%';
+    params.push(like, like, like, like);
+  }
+  return { clauses, params };
+}
+
+function buildWhereClause(section) {
+  const { clauses, params } = buildBaseWhereClause(section);
+  const status = section.el.fStatus.value;
+  if (status) { clauses.push('status = ?'); params.push(status); }
+  return { where: 'WHERE ' + clauses.join(' AND '), params };
+}
+
+function buildDiscrepancyWhereClause(section) {
+  const { clauses, params } = buildBaseWhereClause(section);
+  clauses.push('status IN (' + UNMATCHED_STATUSES.map(() => '?').join(',') + ')');
+  params.push(...UNMATCHED_STATUSES);
+  return { where: 'WHERE ' + clauses.join(' AND '), params };
+}
+
+function refreshAllSections() { SECTIONS.forEach(refreshSection); }
+
+function reconRowHtml(r) {
+  const pnlClass = r.fiat_pnl === null ? '' : (r.fiat_pnl >= 0 ? 'pnl-pos' : 'pnl-neg');
+  const netRevClass = r.net_revenue === null ? '' : (r.net_revenue >= 0 ? 'pnl-pos' : 'pnl-neg');
+  const isUnmatched = UNMATCHED_STATUSES.indexOf(r.status) !== -1;
+  const isManualResolved = r.status === 'RESOLVED_MANUAL';
+  const prefill = (isUnmatched && r.fiat_act_eur_amt) ? String(r.fiat_act_eur_amt) : '';
+  return `<tr data-payment-id="${esc(r.payment_id)}" data-channel="${esc(r.channel)}" title="${esc(r.status_detail || '')}">
+      <td class="col-select write-control">${isUnmatched ? '<input type="checkbox" class="resolveCheck" aria-label="Select for manual resolution">' : ''}</td>
+      <td>${esc(r.recon_date || '')}</td>
+      <td>${esc(r.payment_id)}</td>
+      <td>${esc(r.order_m_id || '')}</td>
+      <td>${esc(r.quote_id || '')}</td>
+      <td>${esc(r.order_type || '')}</td>
+      <td>${esc(r.category || '')}</td>
+      <td>${esc(r.lp || '')}</td>
+      <td>${fmt(r.expected_usdc_payout)}</td>
+      <td>${fmt(r.usdc_payout)}</td>
+      <td>${fmt(r.fiat_act_eur_amt)}</td>
+      <td>${fmt(r.eur_payout)}</td>
+      <td class="${pnlClass}">${fmt(r.fiat_pnl)}</td>
+      <td class="${netRevClass}" title="${esc(r.net_revenue_detail || '')}">${fmt(r.net_revenue)}</td>
+      <td><span class="status-badge st-${esc(r.status)}">${esc(r.status || '')}</span></td>
+      <td>${r.days_to_settle === null ? '—' : r.days_to_settle}</td>
+      <td class="write-control">${isUnmatched
+        ? `<input type="text" class="manual-input manualValueInput" placeholder="e.g. 18.30"${prefill !== '' ? ' value="' + prefill + '"' : ''} title="${prefill !== '' ? 'Prefilled from the FiatActEurAmt column — overwrite it if you have a different figure. ' : ''}The actual/expected EUR counter-value you found by hand — P&amp;L = ${r.category === 'BUY Transaction Amt' ? 'EUR Payout minus this' : 'this minus EUR Payout'}">`
+        : (isManualResolved ? esc(fmt(r.manual_value)) : '—')}</td>
+      <td class="write-control">${isUnmatched
+        ? '<input type="text" class="manual-note-input manualNoteInput" placeholder="optional">'
+        : (isManualResolved ? esc(r.manual_note || '') : '—')}</td>
+      <td class="write-control">${isManualResolved ? '<button class="btn-undo btnUndoResolve">Undo</button>' : ''}</td>
+    </tr>`;
+}
+
+function refreshTable(section) {
+  if (!db) return;
+  const { where, params } = buildWhereClause(section);
+  const sql = `SELECT * FROM orders ${where} ORDER BY ${section.sortCol} ${section.sortDir}`;
+  const rows = all(sql, params);
+
+  const tbody = section.el.resultsBody;
+  section.el.resultCount.textContent = rows.length + ' order(s)';
+  section.el.emptyState.style.display = rows.length === 0 ? 'block' : 'none';
+  section.el.resultsTable.style.display = rows.length === 0 ? 'none' : 'table';
+
+  tbody.innerHTML = rows.map(reconRowHtml).join('');
+
+  refreshSummary(section, where, params);
+  refreshTrendCharts(section);
+}
+
+function refreshDiscrepancies(section) {
+  if (!db) return;
+  const { where, params } = buildDiscrepancyWhereClause(section);
+  const rows = all(`SELECT * FROM orders ${where} ORDER BY recon_date DESC`, params);
+
+  section.el.discResultCount.textContent = rows.length + ' discrepanc' + (rows.length === 1 ? 'y' : 'ies');
+  section.el.discEmptyState.style.display = rows.length === 0 ? 'block' : 'none';
+  section.el.discTable.style.display = rows.length === 0 ? 'none' : 'table';
+  section.el.discBody.innerHTML = rows.map(reconRowHtml).join('');
+}
+
+function refreshSection(section) {
+  refreshTable(section);
+  refreshDiscrepancies(section);
+}
+
+function refreshTrendCharts(section) {
+  if (!db) return;
+  const dateRows = all(
+    `SELECT DISTINCT recon_date FROM orders WHERE channel = ? AND recon_date IS NOT NULL ORDER BY recon_date DESC LIMIT 30`,
+    [section.channel]);
+  const dates = dateRows.map(r => r.recon_date).sort();
+
+  const destroyChart = key => { if (section.charts[key]) { section.charts[key].destroy(); section.charts[key] = null; } };
+
+  if (dates.length === 0) {
+    destroyChart('volumeTrend'); destroyChart('pnlTrend');
+    section.el.volumeTrendEmpty.style.display = 'block'; section.el.volumeTrendChart.style.display = 'none';
+    section.el.pnlTrendEmpty.style.display = 'block'; section.el.pnlTrendChart.style.display = 'none';
+    return;
+  }
+  section.el.volumeTrendEmpty.style.display = 'none'; section.el.volumeTrendChart.style.display = 'block';
+  section.el.pnlTrendEmpty.style.display = 'none'; section.el.pnlTrendChart.style.display = 'block';
+
+  const rows = all(
+    `SELECT recon_date,
+       SUM(CASE WHEN status NOT LIKE 'EXCLUDED_%' THEN ABS(eur_payout) ELSE 0 END) vol,
+       SUM(fiat_pnl) fp, SUM(net_revenue) nr
+     FROM orders WHERE channel = ? AND recon_date IN (${dates.map(() => '?').join(',')})
+     GROUP BY recon_date`,
+    [section.channel, ...dates]);
+  const byDate = {};
+  rows.forEach(r => { byDate[r.recon_date] = r; });
+  const vols = dates.map(d => (byDate[d] && byDate[d].vol) || 0);
+  const fps = dates.map(d => (byDate[d] && byDate[d].fp) || 0);
+  const nrs = dates.map(d => (byDate[d] && byDate[d].nr) || 0);
+
+  destroyChart('volumeTrend');
+  section.charts.volumeTrend = new Chart(section.el.volumeTrendChart, {
+    type: 'line',
+    data: { labels: dates, datasets: [{
+      label: 'Volume (EUR)', data: vols, borderColor: '#2E75B6', backgroundColor: 'rgba(46,117,182,0.12)',
+      fill: true, tension: 0.25, pointRadius: 2
+    }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => fmt(ctx.parsed.y) } } },
+      scales: { x: { grid: { display: false } }, y: { grid: { color: '#eef1f5' }, ticks: { callback: v => fmt(v) } } }
+    }
+  });
+
+  destroyChart('pnlTrend');
+  section.charts.pnlTrend = new Chart(section.el.pnlTrendChart, {
+    type: 'line',
+    data: { labels: dates, datasets: [
+      { label: 'Net Revenue', data: nrs, borderColor: '#2E75B6', backgroundColor: 'transparent', tension: 0.25, pointRadius: 2 },
+      { label: 'Fiat P&L', data: fps, borderColor: '#8a94a6', backgroundColor: 'transparent', tension: 0.25, pointRadius: 2 }
+    ] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmt(ctx.parsed.y) } } },
+      scales: { x: { grid: { display: false } }, y: { grid: { color: '#eef1f5' }, ticks: { callback: v => fmt(v) } } }
+    }
+  });
+}
+
+function parseManualValue(str) {
+  const cleaned = String(str).trim().replace(/[^0-9.-]/g, '');
+  return parseFloat(cleaned);
+}
+
+function resolveSelected(section, tbody) {
+  const checked = Array.from((tbody || section.el.resultsBody).querySelectorAll('.resolveCheck:checked'));
+  if (checked.length === 0) { alert('Check at least one unmatched row to resolve.'); return; }
+
+  let applied = 0, skipped = 0;
+  checked.forEach(cb => {
+    const tr = cb.closest('tr');
+    const valInput = tr.querySelector('.manualValueInput');
+    const noteInput = tr.querySelector('.manualNoteInput');
+    const val = parseManualValue(valInput.value);
+    if (isNaN(val)) { skipped++; return; }
+    run(`INSERT INTO manual_resolutions (payment_id, channel, manual_pnl, manual_note, resolved_at) VALUES (?,?,?,?,?)
+         ON CONFLICT(payment_id, channel) DO UPDATE SET
+           manual_pnl=excluded.manual_pnl, manual_note=excluded.manual_note, resolved_at=excluded.resolved_at`,
+      [tr.dataset.paymentId, tr.dataset.channel, val, noteInput.value.trim() || null, new Date().toISOString()]);
+    applied++;
+  });
+
+  if (skipped > 0) alert(skipped + ' row(s) skipped — enter a numeric Manual EUR Value before resolving.');
+  if (applied === 0) return;
+
+  recomputeAll();
+  refreshAllSections();
+  persistDatabase().catch(e => log('Error saving: ' + e.message));
+  log(applied + ' order(s) manually resolved and saved.');
+}
+
+function undoResolution(paymentId, channel) {
+  run('DELETE FROM manual_resolutions WHERE payment_id = ? AND channel = ?', [paymentId, channel]);
+  recomputeAll();
+  refreshAllSections();
+  persistDatabase().catch(e => log('Error saving: ' + e.message));
+  log('Resolution undone for ' + paymentId + '.');
+}
+
+const UNMATCHED_STATUSES = ['USDC_UNMATCHED', 'CARD_UNMATCHED', 'BANK_UNMATCHED'];
+
+function refreshSummary(section, where, params) {
+  const andWhere = (extraClause) => where + ' AND ' + extraClause;
+  const channelUnmatchedStatus = section.channel + '_UNMATCHED';
+
+  const ccyRows = all(
+    `SELECT fiat_ccy, SUM(fiat_pnl) total_pnl, COUNT(*) cnt
+     FROM orders ${andWhere('fiat_pnl IS NOT NULL AND fiat_ccy IS NOT NULL AND fiat_ccy != ""')}
+     GROUP BY fiat_ccy`, params);
+  const ranked = ccyRows.slice().sort((a, b) => Math.abs(b.total_pnl) - Math.abs(a.total_pnl)).slice(0, 10);
+  const ccyChartRows = ranked.slice().sort((a, b) => b.total_pnl - a.total_pnl);
+
+  const top5 = ccyRows.slice().sort((a, b) => b.total_pnl - a.total_pnl).slice(0, 5);
+  const bottom5 = ccyRows.slice().sort((a, b) => a.total_pnl - b.total_pnl).slice(0, 5);
+  if (section.el.ccyRankWrap) {
+    section.el.ccyRankWrap.innerHTML = renderCcyRank('Top 5 P&L Currencies', top5) + renderCcyRank('Bottom 5 P&L Currencies', bottom5);
+  }
+
+  if (section.charts.pnl) { section.charts.pnl.destroy(); section.charts.pnl = null; }
+  if (section.el.ccyPnlChart) {
+    section.charts.pnl = new Chart(section.el.ccyPnlChart, {
+      type: 'bar',
+      data: {
+        labels: ccyChartRows.map(r => r.fiat_ccy),
+        datasets: [{
+          data: ccyChartRows.map(r => r.total_pnl),
+          backgroundColor: ccyChartRows.map(r => r.total_pnl >= 0 ? '#2fb380' : '#e0554f'),
+          borderRadius: 3,
+          maxBarThickness: 36
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmt(ctx.parsed.y) } } },
+        scales: {
+          x: { grid: { display: false } },
+          y: { grid: { color: '#eef1f5' }, ticks: { callback: (v) => fmt(v) } }
+        }
+      }
+    });
+  }
+
+  const totalUnmatched = one(
+    `SELECT COUNT(*) c FROM orders ${andWhere('status IN (' + UNMATCHED_STATUSES.map(() => '?').join(',') + ')')}`,
+    [...params, ...UNMATCHED_STATUSES]).c;
+
+  const perStatus = {};
+  UNMATCHED_STATUSES.forEach(st => {
+    const r = one(
+      `SELECT COUNT(*) c, COALESCE(SUM(fiat_act_eur_amt),0) s FROM orders ${andWhere('status = ?')}`,
+      [...params, st]);
+    perStatus[st] = { count: r.c, expectedEur: r.s };
+  });
+
+  const unmatchedColors = { USDC_UNMATCHED: '#2E75B6', CARD_UNMATCHED: '#e0554f', BANK_UNMATCHED: '#e0a13f' };
+  const unmatchedLabels = { USDC_UNMATCHED: 'USDC Unmatched', CARD_UNMATCHED: 'Card Unmatched', BANK_UNMATCHED: 'Bank Unmatched' };
+  const sectionStatuses = ['USDC_UNMATCHED', channelUnmatchedStatus];
+  if (section.charts.unmatched) { section.charts.unmatched.destroy(); section.charts.unmatched = null; }
+  if (section.el.unmatchedChart) {
+    section.charts.unmatched = new Chart(section.el.unmatchedChart, {
+      type: 'doughnut',
+      data: {
+        labels: sectionStatuses.map(st => unmatchedLabels[st]),
+        datasets: [{
+          data: sectionStatuses.map(st => perStatus[st].count),
+          backgroundColor: sectionStatuses.map(st => unmatchedColors[st]),
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '65%',
+        plugins: { legend: { display: false }, tooltip: { enabled: true } }
+      }
+    });
+  }
+  if (section.el.unmatchedLegend) {
+    section.el.unmatchedLegend.innerHTML = sectionStatuses.map(st => `
+      <span class="legend-item"><span class="swatch" style="background:${unmatchedColors[st]}"></span>${esc(unmatchedLabels[st])} (${perStatus[st].count})</span>`).join('');
+  }
+
+  const netRevRow = one(`SELECT COALESCE(SUM(net_revenue),0) s, COUNT(*) c FROM orders ${where} AND net_revenue IS NOT NULL`, params);
+
+  let unreconciledTotal = 0;
+  let orphanFees = null, unlinkedFees = null, chargebacks = null;
+  if (section.channel === 'CARD') {
+    const feeDateRange = presetDateClause(section, 'fee_date');
+    const feeClauses = ['gross_amount IS NULL', 'payout_total IS NULL', 'refund_amount IS NULL', 'fee_total IS NOT NULL'];
+    const feeParams = [];
+    if (feeDateRange) { feeClauses.push(feeDateRange.clause); feeParams.push(...feeDateRange.params); }
+    orphanFees = one(
+      `SELECT COALESCE(SUM(fee_total),0) s, COUNT(*) c FROM card_raw WHERE ${feeClauses.join(' AND ')}`, feeParams);
+
+    const unlinkedDateRange = presetDateClause(section, 'upload_date');
+    const unlinkedClauses = [], unlinkedParams = [];
+    if (unlinkedDateRange) { unlinkedClauses.push(unlinkedDateRange.clause); unlinkedParams.push(...unlinkedDateRange.params); }
+    const unlinkedWhere = unlinkedClauses.length ? 'WHERE ' + unlinkedClauses.join(' AND ') : '';
+    unlinkedFees = one(
+      `SELECT COALESCE(SUM(amount),0) s, COUNT(*) c FROM card_unlinked_fees ${unlinkedWhere}`, unlinkedParams);
+
+    const cbDateRange = presetDateClause(section, 'chargeback_date');
+    const cbClauses = ['gross_amount IS NULL', 'payout_total IS NULL', 'refund_amount IS NULL', 'chargeback_amount IS NOT NULL'];
+    const cbParams = [];
+    if (cbDateRange) { cbClauses.push(cbDateRange.clause); cbParams.push(...cbDateRange.params); }
+    chargebacks = one(
+      `SELECT COALESCE(SUM(chargeback_amount),0) s, COUNT(*) c FROM card_raw WHERE ${cbClauses.join(' AND ')}`, cbParams);
+
+    unreconciledTotal = orphanFees.s + unlinkedFees.s + chargebacks.s;
+  }
+
+  const kpis = [
+    {
+      label: 'Total Net Revenue', value: fmt(netRevRow.s + unreconciledTotal), featured: true,
+      sub: section.channel === 'CARD'
+        ? netRevRow.c + ' order(s) + unreconciled Card fees/chargebacks below'
+        : netRevRow.c + ' order(s) with a computed Net Revenue'
+    },
+    { label: 'Total Unmatched', value: totalUnmatched, warn: totalUnmatched > 0 },
+    { label: 'USDC Unmatched', value: perStatus.USDC_UNMATCHED.count, sub: 'Expected EUR: ' + fmt(perStatus.USDC_UNMATCHED.expectedEur), warn: perStatus.USDC_UNMATCHED.count > 0 },
+    { label: section.label + ' Unmatched', value: perStatus[channelUnmatchedStatus].count, sub: 'Expected EUR: ' + fmt(perStatus[channelUnmatchedStatus].expectedEur), warn: perStatus[channelUnmatchedStatus].count > 0 }
+  ];
+
+  if (section.channel === 'CARD') {
+    const totalFees = orphanFees.s + unlinkedFees.s;
+    kpis.push({
+      label: 'Unreconciled Card Fees', value: fmt(totalFees),
+      sub: orphanFees.c + ' fee-only Payment ID(s) + ' + unlinkedFees.c + ' fee event(s) with no Payment ID — cross-check against the processor invoice',
+      warn: true
+    });
+    kpis.push({
+      label: 'Chargebacks Absorbed', value: fmt(chargebacks.s),
+      sub: chargebacks.c + ' Payment ID(s) — cross-check against the processor invoice',
+      warn: true
+    });
+
+    const missingInputRows = all(
+      `SELECT payment_id, order_type, fiat_ccy, eur_payout, recon_date, net_revenue_detail
+       FROM orders ${where} AND net_revenue IS NULL AND net_revenue_detail IS NOT NULL
+       ORDER BY recon_date DESC`, params);
+    if (missingInputRows.length > 0) {
+      const missingFxCcys = new Set(), missingSpreadCcys = new Set();
+      let otherCount = 0;
+      const detailedRows = missingInputRows.map(r => {
+        let detail, reason = '';
+        try { detail = JSON.parse(r.net_revenue_detail); reason = (detail && detail.null_reason) || ''; }
+        catch (e) {  }
+        const mFx = reason.match(/^No FX rate for (\S+)/);
+        const mSpread = reason.match(/^No spread % configured for (\S+)/);
+        if (mFx) missingFxCcys.add(mFx[1]);
+        else if (mSpread) missingSpreadCcys.add(mSpread[1]);
+        else otherCount++;
+        return Object.assign({ reason }, r);
+      });
+      const subParts = [];
+      if (missingFxCcys.size) subParts.push('No FX rate: ' + Array.from(missingFxCcys).sort().join(', '));
+      if (missingSpreadCcys.size) subParts.push('No spread %: ' + Array.from(missingSpreadCcys).sort().join(', '));
+      if (otherCount) subParts.push(otherCount + ' other');
+      kpis.push({
+        label: 'Orders Missing FX/Spread Config', value: missingInputRows.length,
+        sub: subParts.join(' — ') + ' (excluded from Total Net Revenue above, not counted as zero)',
+        warn: true
+      });
+      if (section.el.missingConfigDetails) {
+        section.el.missingConfigDetails.style.display = 'block';
+        section.el.missingConfigSummary.textContent = missingInputRows.length + ' order(s)';
+        section.el.missingConfigBody.innerHTML = detailedRows.map(r => `<tr>
+            <td>${esc(r.recon_date || '')}</td>
+            <td>${esc(r.payment_id)}</td>
+            <td>${esc(r.order_type || '')}</td>
+            <td>${esc(r.fiat_ccy || '')}</td>
+            <td>${fmt(r.eur_payout)}</td>
+            <td>${esc(r.reason)}</td>
+          </tr>`).join('');
+      }
+    } else if (section.el.missingConfigDetails) {
+      section.el.missingConfigDetails.style.display = 'none';
+      section.el.missingConfigBody.innerHTML = '';
+    }
+  }
+
+  section.el.kpiRow.innerHTML = kpis.map(k => `
+    <div class="kpi-tile${k.warn ? ' warn' : ''}${k.featured ? ' featured' : ''}">
+      <div class="kpi-label">${esc(k.label)}</div>
+      <div class="kpi-value">${k.value}</div>
+      ${k.sub ? '<div class="kpi-sub">' + esc(k.sub) + '</div>' : ''}
+    </div>`).join('');
+}
+
+function renderCcyRank(title, rows) {
+  if (rows.length === 0) return `<div class="chart-card"><h3>${esc(title)}</h3><div style="color:#8a94a6;font-size:12px;">No data.</div></div>`;
+  return `<div class="chart-card"><h3>${esc(title)}</h3><table class="rank-table">
+    <thead><tr><th>Currency</th><th>Orders</th><th>Total P&amp;L</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>
+      <td>${esc(r.fiat_ccy)}</td><td>${r.cnt}</td>
+      <td class="${r.total_pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${fmt(r.total_pnl)}</td>
+    </tr>`).join('')}</tbody>
+  </table></div>`;
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmt(v) { return v === null || v === undefined ? '—' : Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+// =============================================================================
+// CSV EXPORT (replaces the XLSX export of the original tool)
+// =============================================================================
+const RECON_XLSX_COLUMNS = [
+  ['recon_date', 'Reconciliation Date'],
+  ['channel', 'Channel'], ['payment_id', 'Payment ID'], ['order_m_id', 'OrderMgmt ID'],
+  ['quote_id', 'Quote ID'], ['order_type', 'Type'], ['category', 'Category'], ['lp', 'LP'], ['fiat_ccy', 'Currency'],
+  ['expected_usdc_payout', 'Expected USDC'], ['usdc_payout', 'USDC Payout'],
+  ['fiat_act_eur_amt', 'FiatActEurAmt'], ['eur_payout', 'EUR Payout'],
+  ['fiat_pnl', 'Fiat P&L'], ['net_revenue', 'Net Revenue'],
+  ['raw_fee_total', 'Card Fee Total (raw)'], ['raw_chargeback_amount', 'Card Chargeback (raw)'],
+  ['status', 'Status'], ['status_detail', 'Status Detail'],
+  ['first_seen_date', 'First Seen'], ['resolved_date', 'Resolved'], ['days_to_settle', 'Days to Settle'],
+  ['manual_value', 'Manual EUR Value'], ['manual_note', 'Note']
+];
+
+function csvEscape(v) {
+  if (v === null || v === undefined) return '';
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportCsv(section, whereClauseFn, exportKind) {
+  whereClauseFn = whereClauseFn || buildWhereClause;
+  exportKind = exportKind || 'reconciliation';
+  const { where, params } = whereClauseFn(section);
+  const rows = all(`SELECT * FROM orders ${where} ORDER BY ${section.sortCol} ${section.sortDir}`, params);
+  const lines = [RECON_XLSX_COLUMNS.map(c => csvEscape(c[1])).join(',')];
+  rows.forEach(r => lines.push(RECON_XLSX_COLUMNS.map(c => csvEscape(r[c[0]])).join(',')));
+  const fname = exportKind + '_export_' + section.channel + '_' + todayIso() + '.csv';
+  downloadText(fname, lines.join('\n'));
+  log('Exported ' + rows.length + ' row(s) to ' + fname + '.');
+}
+
+function exportChargebacksCsv(section) {
+  const cbDateRange = presetDateClause(section, 'chargeback_date');
+  const clauses = ['c.chargeback_amount IS NOT NULL'], params = [];
+  if (cbDateRange) { clauses.push(cbDateRange.clause.replace(/chargeback_date/g, 'c.chargeback_date')); params.push(...cbDateRange.params); }
+  const rows = all(
+    `SELECT c.payment_id, c.chargeback_date, c.chargeback_amount,
+            o.status AS matched_order_status, o.order_type, o.fiat_ccy
+     FROM card_raw c
+     LEFT JOIN orders o ON o.payment_id = c.payment_id AND o.channel = 'CARD'
+     WHERE ${clauses.join(' AND ')}
+     ORDER BY c.chargeback_date DESC`, params);
+  if (rows.length === 0) { alert('No chargebacks found for the current date range.'); return; }
+  const lines = [['Payment ID', 'Chargeback Date', 'Chargeback Amount', 'Matched Order Status', 'Order Type', 'Currency', 'Counted In'].join(',')];
+  rows.forEach(r => lines.push([
+    r.payment_id, r.chargeback_date || '', r.chargeback_amount,
+    r.matched_order_status || '(no matched trade — orphan)', r.order_type || '', r.fiat_ccy || '',
+    r.matched_order_status ? "That trade's own Net Revenue" : 'Chargebacks Absorbed KPI'
+  ].map(csvEscape).join(',')));
+  const total = rows.reduce((s, r) => s + (r.chargeback_amount || 0), 0);
+  const fname = 'chargebacks_export_' + todayIso() + '.csv';
+  downloadText(fname, lines.join('\n'));
+  log('Exported ' + rows.length + ' chargeback(s) totaling ' + fmt(total) + ' to ' + fname + '.');
+}
+
+async function clearAllData() {
+  const totalOrders = one('SELECT COUNT(*) c FROM orders').c;
+  if (!confirm('Clear everything in this demo database (' + totalOrders + ' order(s) plus all raw source data and manual resolutions)? Config (FX rates, spreads) is kept.')) {
+    log('Clear all data cancelled.'); return;
+  }
+  runInTransaction(() => {
+    ['orders', 'card_raw', 'card_unlinked_fees', 'card_fee_history', 'bank_raw', 'order_records', 'api_links', 'pb_links',
+     'manual_resolutions', 'uploads', 'settings'].forEach(t => run('DELETE FROM ' + t));
+  });
+  refreshAllSections();
+  updateDbStatus();
+  log('Cleared all data (' + totalOrders + ' order(s) and all raw source data removed).');
+}
+
+// =============================================================================
+// SECTION HTML — one Filters / Summary / Discrepancies / Transactions group per channel
+// =============================================================================
+function sectionPanelsHtml(section) {
+  const k = section.key;
+  return `
+  <div class="panel">
+    <h2>Filters — ${section.label}</h2>
+    <div class="row filters">
+      <div class="group">
+        <label>Preset</label>
+        <select id="${k}_fPreset">
+          <option value="all">All time</option>
+          <option value="day">Today's date</option>
+          <option value="month">This month</option>
+          <option value="quarter">This quarter</option>
+          <option value="custom">Custom range</option>
+        </select>
+      </div>
+      <div class="group">
+        <label>From</label>
+        <input type="date" id="${k}_fFrom" disabled>
+      </div>
+      <div class="group">
+        <label>To</label>
+        <input type="date" id="${k}_fTo" disabled>
+      </div>
+      <div class="group">
+        <label>&nbsp;</label>
+        <button id="${k}_btnClearDates" class="secondary" title="Reset just the date range back to All time — leaves Search and Status as they are">Clear Dates</button>
+      </div>
+      <div class="group">
+        <label>Search (Payment / External / Quote / OrderMgmt ID)</label>
+        <input type="text" id="${k}_fSearch" placeholder="paste any ID…" style="width:260px;">
+      </div>
+      <div class="group">
+        <label>Status</label>
+        <select id="${k}_fStatus">
+          <option value="">All</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="USDC_UNMATCHED">USDC Unmatched</option>
+          <option value="${section.channel}_UNMATCHED">${section.label} Unmatched</option>
+          <option value="PENDING_SETTLE">Pending settle</option>
+        </select>
+      </div>
+      <div class="group">
+        <label>&nbsp;</label>
+        <button id="${k}_btnClearFilters" class="secondary">Clear Filters</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Summary — ${section.label} <span style="font-weight:normal;text-transform:none;font-size:11px;color:#888;">(reflects the filters above)</span></h2>
+    ${section.channel === 'CARD' ? `<div class="row" style="justify-content:flex-end;margin-bottom:8px;">
+      <button id="${k}_btnExportChargebacks" class="secondary">Export chargebacks list…</button>
+    </div>` : ''}
+    <div class="summary-grid" id="${k}_kpiRow"></div>
+    <div class="chart-grid">
+      <div class="chart-card">
+        <h3>P&amp;L by Currency</h3>
+        <div class="chart-wrap"><canvas id="${k}_ccyPnlChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Unmatched Breakdown</h3>
+        <div class="chart-wrap"><canvas id="${k}_unmatchedChart"></canvas></div>
+        <div class="chart-legend" id="${k}_unmatchedLegend"></div>
+      </div>
+    </div>
+    <div class="chart-grid" style="margin-top:16px;">
+      <div class="chart-card">
+        <h3>Trading Volume per Day <span style="font-weight:normal;color:#8a94a6;">(last 30 days with data — ignores the Filters above)</span></h3>
+        <div class="chart-wrap"><canvas id="${k}_volumeTrendChart"></canvas></div>
+        <div class="emptyState" id="${k}_volumeTrendEmpty" style="display:none;padding:12px;">No dated orders yet.</div>
+      </div>
+      <div class="chart-card">
+        <h3>P&amp;L per Day <span style="font-weight:normal;color:#8a94a6;">(last 30 days with data — ignores the Filters above)</span></h3>
+        <div class="chart-wrap"><canvas id="${k}_pnlTrendChart"></canvas></div>
+        <div class="emptyState" id="${k}_pnlTrendEmpty" style="display:none;padding:12px;">No dated orders yet.</div>
+      </div>
+    </div>
+    <div class="chart-grid" id="${k}_ccyRankWrap" style="margin-top:16px;"></div>
+    <details id="${k}_missingConfigDetails" style="margin-top:16px;display:none;">
+      <summary>Orders Missing FX/Spread Config — <span id="${k}_missingConfigSummary" style="font-weight:normal;text-transform:none;"></span></summary>
+      <div class="tableWrap" style="margin-top:10px;">
+        <table class="reconTable">
+          <thead>
+            <tr><th>Recon Date</th><th>Payment ID</th><th>Type</th><th>Currency</th><th>EUR Payout</th><th>Reason</th></tr>
+          </thead>
+          <tbody id="${k}_missingConfigBody"></tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;align-items:center;">
+      <h2 style="margin:0;">Discrepancies — ${section.label} <span style="font-weight:normal;text-transform:none;font-size:11px;color:#888;">(unmatched orders — always shown regardless of the Status filter above)</span></h2>
+      <div class="row" style="gap:8px;">
+        <button id="${k}_discBtnResolveSelected" class="secondary write-control">Resolve Selected</button>
+        <button id="${k}_discBtnExportXlsx" class="secondary">Export as CSV…</button>
+      </div>
+    </div>
+    <div class="resultCount" id="${k}_discResultCount"></div>
+    <div class="tableWrap" id="${k}_discTableWrap">
+      <table class="reconTable" id="${k}_discTable">
+        <thead>
+          <tr>
+            <th class="col-select write-control"><input type="checkbox" id="${k}_discSelectAllCheck" title="Select all"></th>
+            <th>Recon Date</th>
+            <th>Payment ID</th>
+            <th>OrderMgmt ID</th>
+            <th>Quote ID</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>LP</th>
+            <th>Expected USDC</th>
+            <th>USDC Payout</th>
+            <th>FiatActEurAmt</th>
+            <th>EUR Payout</th>
+            <th>Fiat P&amp;L</th>
+            <th>Net Revenue</th>
+            <th>Status</th>
+            <th>Days to Settle</th>
+            <th class="write-control">Manual EUR Value</th>
+            <th class="write-control">Note</th>
+            <th class="write-control">Action</th>
+          </tr>
+        </thead>
+        <tbody id="${k}_discBody"></tbody>
+      </table>
+      <div class="emptyState" id="${k}_discEmptyState" style="display:none;">No discrepancies — nothing unmatched right now.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <details>
+      <summary>All Transactions — ${section.label}</summary>
+      <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;">
+        <div></div>
+        <div class="row" style="gap:8px;">
+          <button id="${k}_btnResolveSelected" class="secondary write-control">Resolve Selected</button>
+          <button id="${k}_btnExportXlsx" class="secondary">Export as CSV…</button>
+        </div>
+      </div>
+      <div class="resultCount" id="${k}_resultCount"></div>
+      <div class="tableWrap" id="${k}_tableWrap">
+        <table class="reconTable" id="${k}_resultsTable">
+          <thead>
+            <tr>
+              <th class="col-select write-control"><input type="checkbox" id="${k}_selectAllCheck" title="Select all unmatched rows"></th>
+              <th data-col="recon_date">Recon Date</th>
+              <th data-col="payment_id">Payment ID</th>
+              <th data-col="order_m_id">OrderMgmt ID</th>
+              <th data-col="quote_id">Quote ID</th>
+              <th data-col="order_type">Type</th>
+              <th data-col="category">Category</th>
+              <th data-col="lp">LP</th>
+              <th data-col="expected_usdc_payout">Expected USDC</th>
+              <th data-col="usdc_payout">USDC Payout</th>
+              <th data-col="fiat_act_eur_amt">FiatActEurAmt</th>
+              <th data-col="eur_payout">EUR Payout</th>
+              <th data-col="fiat_pnl">Fiat P&amp;L</th>
+              <th data-col="net_revenue">Net Revenue</th>
+              <th data-col="status">Status</th>
+              <th data-col="days_to_settle">Days to Settle</th>
+              <th class="write-control">Manual EUR Value</th>
+              <th class="write-control">Note</th>
+              <th class="write-control">Action</th>
+            </tr>
+          </thead>
+          <tbody id="${k}_resultsBody"></tbody>
+        </table>
+        <div class="emptyState" id="${k}_emptyState" style="display:none;">No orders yet — upload your first day's files above.</div>
+      </div>
+    </details>
+  </div>`;
+}
+
+const SECTION_EL_IDS = ['fPreset', 'fFrom', 'fTo', 'fSearch', 'fStatus', 'btnClearFilters', 'btnClearDates',
+  'kpiRow', 'ccyPnlChart', 'unmatchedChart', 'unmatchedLegend', 'ccyRankWrap',
+  'volumeTrendChart', 'volumeTrendEmpty', 'pnlTrendChart', 'pnlTrendEmpty',
+  'btnResolveSelected', 'btnExportXlsx', 'resultCount', 'tableWrap', 'resultsTable',
+  'resultsBody', 'emptyState', 'selectAllCheck',
+  'discBtnResolveSelected', 'discBtnExportXlsx', 'discResultCount', 'discTable', 'discBody', 'discEmptyState', 'discSelectAllCheck',
+  'missingConfigDetails', 'missingConfigSummary', 'missingConfigBody', 'btnExportChargebacks'];
+
+function bindSectionElements(section) {
+  section.el = {};
+  SECTION_EL_IDS.forEach(id => { section.el[id] = document.getElementById(section.key + '_' + id); });
+  section.charts = { pnl: null, unmatched: null, volumeTrend: null, pnlTrend: null };
+  section.sortCol = 'updated_at';
+  section.sortDir = 'DESC';
+}
+
+document.getElementById('cardSectionRoot').innerHTML = sectionPanelsHtml(SECTIONS[0]);
+document.getElementById('bankSectionRoot').innerHTML = sectionPanelsHtml(SECTIONS[1]);
+
+// Associate every label with its control (accessibility)
+document.querySelectorAll('.group').forEach(g => {
+  const l = g.querySelector('label'), c = g.querySelector('input,select,textarea');
+  if (l && c && c.id && !l.getAttribute('for')) l.setAttribute('for', c.id);
+});
+
+// =============================================================================
+// EVENT WIRING
+// =============================================================================
+document.getElementById('btnRecompute').addEventListener('click', () => {
+  recomputeAll();
+  refreshAllSections();
+  updateDbStatus();
+  log('Recomputed.');
+});
+document.getElementById('btnClearAll').addEventListener('click', () => {
+  clearAllData().catch(e => log('Clear error: ' + e.message));
+});
+
+const dz = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+dz.addEventListener('click', () => fileInput.click());
+dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+fileInput.addEventListener('change', e => { handleFiles(e.target.files).catch(err => log('Error: ' + err.message)); e.target.value = ''; });
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag');
+  handleFiles(e.dataTransfer.files).catch(err => log('Error: ' + err.message));
+});
+
+document.getElementById('btnSaveFxRates').addEventListener('click', () => {
+  if (!db) { log('Open or create a database first.'); return; }
+  const dateVal = document.getElementById('fxRateDate').value;
+  const rows = parseFxPaste(document.getElementById('fxRatePaste').value);
+  const count = ingestFxRates(rows, dateVal);
+  if (count > 0) {
+    document.getElementById('fxRatePaste').value = '';
+    refreshFxRatesStatus();
+    persistDatabase().catch(e => log('Error saving: ' + e.message));
+  }
+});
+document.getElementById('btnSaveSpread').addEventListener('click', () => {
+  if (!db) { log('Open or create a database first.'); return; }
+  const ccy = document.getElementById('spreadCcyInput').value.trim().toUpperCase();
+  const orderType = document.getElementById('spreadTypeInput').value;
+  const pctInput = parseFloat(document.getElementById('spreadPctInput').value);
+  if (!/^[A-Z]{3}$/.test(ccy)) { alert('Enter a 3-letter currency code.'); return; }
+  if (isNaN(pctInput)) { alert('Enter a numeric spread %, e.g. 0.50.'); return; }
+  run(`INSERT INTO spread_setup (currency, order_type, spread_pct, updated_at) VALUES (?,?,?,?)
+       ON CONFLICT(currency, order_type) DO UPDATE SET spread_pct=excluded.spread_pct, updated_at=excluded.updated_at`,
+    [ccy, orderType, pctInput / 100, new Date().toISOString()]);
+  document.getElementById('spreadCcyInput').value = '';
+  document.getElementById('spreadPctInput').value = '';
+  refreshSpreadSetupTable();
+  persistDatabase().catch(e => log('Error saving: ' + e.message));
+});
+
+document.getElementById('spreadSetupTableWrap').addEventListener('click', e => {
+  const btn = e.target.closest('.btnDeleteSpread');
+  if (!btn) return;
+  run('DELETE FROM spread_setup WHERE currency = ? AND order_type = ?', [btn.dataset.ccy, btn.dataset.type]);
+  refreshSpreadSetupTable();
+  persistDatabase().catch(err => log('Error saving: ' + err.message));
+});
+
+SECTIONS.forEach(section => {
+  bindSectionElements(section);
+
+  section.el.fPreset.addEventListener('change', e => {
+    const custom = e.target.value === 'custom';
+    section.el.fFrom.disabled = !custom;
+    section.el.fTo.disabled = !custom;
+    refreshSection(section);
+  });
+  ['fFrom', 'fTo', 'fSearch', 'fStatus'].forEach(id => {
+    section.el[id].addEventListener('input', () => refreshSection(section));
+    section.el[id].addEventListener('change', () => refreshSection(section));
+  });
+  section.el.btnClearFilters.addEventListener('click', () => {
+    section.el.fPreset.value = 'all';
+    section.el.fFrom.value = ''; section.el.fFrom.disabled = true;
+    section.el.fTo.value = ''; section.el.fTo.disabled = true;
+    section.el.fSearch.value = '';
+    section.el.fStatus.value = '';
+    refreshSection(section);
+  });
+  section.el.btnClearDates.addEventListener('click', () => {
+    section.el.fPreset.value = 'all';
+    section.el.fFrom.value = ''; section.el.fFrom.disabled = true;
+    section.el.fTo.value = ''; section.el.fTo.disabled = true;
+    refreshSection(section);
+  });
+  section.el.resultsTable.querySelectorAll('thead th[data-col]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (section.sortCol === col) { section.sortDir = section.sortDir === 'ASC' ? 'DESC' : 'ASC'; }
+      else { section.sortCol = col; section.sortDir = 'ASC'; }
+      refreshSection(section);
+    });
+  });
+  section.el.btnResolveSelected.addEventListener('click', () => {
+    try { resolveSelected(section); } catch (e) { log('Resolve error: ' + e.message); }
+  });
+  section.el.btnExportXlsx.addEventListener('click', () => {
+    try { exportCsv(section); } catch (e) { log('Export error: ' + e.message); }
+  });
+  section.el.selectAllCheck.addEventListener('change', (e) => {
+    section.el.resultsBody.querySelectorAll('.resolveCheck').forEach(cb => { cb.checked = e.target.checked; });
+  });
+  section.el.resultsBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btnUndoResolve');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    undoResolution(tr.dataset.paymentId, tr.dataset.channel);
+  });
+
+  section.el.discBtnResolveSelected.addEventListener('click', () => {
+    try { resolveSelected(section, section.el.discBody); } catch (e) { log('Resolve error: ' + e.message); }
+  });
+  section.el.discBtnExportXlsx.addEventListener('click', () => {
+    try { exportCsv(section, buildDiscrepancyWhereClause, 'discrepancies'); } catch (e) { log('Export error: ' + e.message); }
+  });
+  if (section.el.btnExportChargebacks) {
+    section.el.btnExportChargebacks.addEventListener('click', () => {
+      try { exportChargebacksCsv(section); } catch (e) { log('Export error: ' + e.message); }
+    });
+  }
+  section.el.discSelectAllCheck.addEventListener('change', (e) => {
+    section.el.discBody.querySelectorAll('.resolveCheck').forEach(cb => { cb.checked = e.target.checked; });
+  });
+  section.el.discBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btnUndoResolve');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    undoResolution(tr.dataset.paymentId, tr.dataset.channel);
+  });
+});
+
+// =============================================================================
+// SAMPLE DATA — synthetic, deterministic, generated in the browser
+// =============================================================================
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function addDays(iso, k) {
+  const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k);
+  return d.toISOString().slice(0, 10);
+}
+function csvLine(arr) { return arr.map(csvEscape).join(','); }
+function csvText(header, rows) { return [csvLine(header)].concat(rows.map(csvLine)).join('\n') + '\n'; }
+
+function buildSample() {
+  const rnd = mulberry32(20261218);
+  const rf = (a, b) => a + rnd() * (b - a);
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const pick = arr => arr[Math.floor(rnd() * arr.length)];
+  const rd = (v, d) => { const m = Math.pow(10, d == null ? 2 : d); return Math.round(v * m) / m; };
+  const hex = len => { let s = ''; for (let i = 0; i < len; i++) s += '0123456789abcdef'[Math.floor(rnd() * 16)]; return s; };
+  const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+
+  const today = todayIso();
+  const NDAYS = 7;
+  const dates = [];
+  for (let i = NDAYS - 1; i >= 0; i--) dates.push(addDays(today, -i));
+
+  // EUR per unit of each currency (generated, not market data). TRY has no FX row configured on purpose.
+  const CCY = {
+    GBP: { r: 1.1650 }, USD: { r: 0.9210 }, CHF: { r: 1.0720 }, SEK: { r: 0.0885 },
+    PLN: { r: 0.2320 }, CZK: { r: 0.0405 }, AUD: { r: 0.6080 }, NOK: { r: 0.0870 }, TRY: { r: 0.0270 }
+  };
+  const FX_NAMES = { GBP: 'Pound Sterling', USD: 'US Dollar', CHF: 'Swiss Franc', SEK: 'Swedish Krona', PLN: 'Polish Zloty', CZK: 'Czech Koruna', AUD: 'Australian Dollar', NOK: 'Norwegian Krone' };
+  // BUY / SELL contracted spread. NOK and TRY are deliberately missing.
+  const SPREADS = { GBP: [0.0075, 0.0065], USD: [0.0070, 0.0060], CHF: [0.0080, 0.0070], SEK: [0.0095, 0.0085], PLN: [0.0090, 0.0080], CZK: [0.0100, 0.0090], AUD: [0.0085, 0.0075] };
+  const WL = ['GBP', 'GBP', 'GBP', 'USD', 'USD', 'USD', 'CHF', 'CHF', 'SEK', 'SEK', 'PLN', 'PLN', 'CZK', 'AUD', 'AUD', 'NOK', 'TRY'];
+
+  const fxLines = ['CURRENCY NAME UNITS PER EUR EUR PER UNIT'];
+  Object.keys(FX_NAMES).forEach(c => {
+    const r = CCY[c].r;
+    fxLines.push(c + ' ' + FX_NAMES[c] + ' ' + (1 / r).toFixed(4) + ' ' + r.toFixed(4));
+  });
+
+  const stamp = (day) => day + 'T' + String(ri(7, 21)).padStart(2, '0') + ':' + String(ri(0, 59)).padStart(2, '0') + ':' + String(ri(0, 59)).padStart(2, '0') + 'Z';
+  const yymmdd = day => day.slice(2, 4) + day.slice(5, 7) + day.slice(8, 10);
+
+  // ---- base orders -------------------------------------------------------
+  let pseq = 1001, tseq = 5001, oseq = 30001;
+  const card = [], bank = [];
+  dates.forEach((d, di) => {
+    const nc = ri(11, 14);
+    for (let k = 0; k < nc; k++) {
+      const ccy = pick(WL);
+      const roll = rnd();
+      card.push({ ch: 'CARD', pid: 'PAY-' + (pseq++), oid: 'ORD-' + (oseq++), day: d, di, ccy, r: CCY[ccy].r,
+        type: roll < 0.70 ? 'BUY' : (roll < 0.76 ? 'BUY_SEND' : 'SELL'),
+        E0: rf(35, 2400), lp: rnd() < 0.6 ? 'LP_A' : 'LP_B_V2', cc: pick(['USDC', 'USDC', 'USDT', 'BTC', 'ETH']),
+        status: 'success', scn: null });
+    }
+    const nb = ri(4, 6);
+    for (let k = 0; k < nb; k++) {
+      bank.push({ ch: 'BANK', pid: 'TRF-' + (tseq++), oid: 'ORD-' + (oseq++), day: d, di, ccy: 'EUR', r: 1,
+        type: rnd() < 0.6 ? 'BUY' : 'SELL', E0: rf(250, 6000), lp: rnd() < 0.6 ? 'LP_A' : 'LP_B_V2', cc: pick(['USDC', 'USDC', 'USDT', 'BTC']),
+        status: 'success', scn: null });
+    }
+  });
+
+  // ---- deliberate exceptions ----------------------------------------------
+  let idx = shuffle(card.map((_, i) => i)), p = 0;
+  const take = n => { const out = idx.slice(p, p + n); p += n; return out; };
+  const setScn = (list, scn, fn) => list.forEach(i => { card[i].scn = scn; if (fn) fn(card[i]); });
+  setScn(take(4), 'quoteMissing');
+  setScn(take(1), 'quoteBad');
+  setScn(take(2), 'pending', o => { o.status = 'pending'; });
+  setScn(take(3), 'refunded', o => { o.status = 'refunded'; o.type = 'BUY'; });
+  setScn(take(2), 'fail', o => { o.status = 'fail'; o.type = 'BUY'; });
+  setScn(take(1), 'expired', o => { o.status = 'expired'; o.type = 'BUY'; });
+  setScn(take(2), 'awaitPayout', o => { o.type = 'SELL'; });
+  setScn(take(3), 'lateFee', o => { o.type = 'BUY'; });
+  setScn(take(1), 'chargeback', o => { o.type = 'BUY'; o.E0 = rf(260, 420); });
+  const bidx = shuffle(bank.map((_, i) => i));
+  bank[bidx[0]].scn = 'quoteMissing'; bank[bidx[1]].scn = 'quoteMissing';
+  bank[bidx[2]].scn = 'pending'; bank[bidx[2]].status = 'pending';
+  bank[bidx[3]].scn = 'expired'; bank[bidx[3]].status = 'expired';
+
+  // ---- derive monetary fields, quotes, provider rows ------------------------
+  const cardRows = dates.map(() => []);   // per-day settlement report rows
+  const bankRows = dates.map(() => []);
+  const omRows = [], apiRows = [], tradeRows = [];
+  const AVG = 0.92;   // EUR per USDC used to build the generated quotes
+
+  function mkQuote(o) {
+    const usdc = rd(o.E / AVG * (1 + rf(-0.003, 0.003)));
+    if (o.scn === 'quoteMissing') o.quote = o.lp === 'LP_A' ? hex(32) : yymmdd(o.day) + '-' + hex(12);
+    else if (o.scn === 'quoteBad') o.quote = 'TBD';
+    else if (o.lp === 'LP_A') {
+      o.quote = hex(32);
+      apiRows.push([o.quote, 'USDC', usdc, o.day + ' 10:00:00']);
+    } else {
+      o.quote = yymmdd(o.day) + '-' + hex(12);
+      if (o.bt === 'SELL') tradeRows.push(['T-' + hex(8), o.quote, 'EUR/USDC', 'SELL', o.E, rd(usdc / o.E, 5), usdc, o.day + ' 10:00:00']);
+      else tradeRows.push(['T-' + hex(8), o.quote, 'USDC/EUR', 'BUY', usdc, rd(o.E / usdc, 5), -o.E, o.day + ' 10:00:00']);
+    }
+    o.usdc = usdc;
+  }
+  function cryptoAmt(o) {
+    if (o.cc === 'USDC' || o.cc === 'USDT') return o.usdc;
+    if (o.cc === 'BTC') return rd(o.E / 54000, 6);
+    return rd(o.E / 2300, 5);
+  }
+  function pushOm(o, fiatAmt, fee, fiatEur, actEur, actFiat) {
+    omRows.push([o.oid, o.ch === 'CARD' ? o.pid : '', o.ch === 'BANK' ? o.pid : '',
+      o.ch === 'CARD' ? 'CARD_CHANNEL' : 'BANK_TRANSFER', o.type, o.status, o.ccy, fiatAmt, fiatEur, actEur, fee,
+      o.cc, cryptoAmt(o), o.quote, o.lp, stamp(o.day), stamp(o.day), actFiat]);
+  }
+
+  card.forEach(o => {
+    o.bt = o.type === 'SELL' ? 'SELL' : 'BUY';
+    const F = rd(o.E0 / o.r); o.F = F; o.E = rd(F * o.r);
+    mkQuote(o);
+    const rows = cardRows[o.di];
+    if (o.bt === 'BUY') {
+      const gross = rd(o.E * (1 + rf(-0.003, 0.003)));
+      const feeRows = [['Gateway Fixed Fee', -0.04], ['Scheme Fixed Fee', -0.02],
+        ['Scheme Variable Fee', -rd(gross * 0.0035)], ['Interchange Fixed Fee', -rd(gross * 0.0085)], ['Premium Variable Fee', -rd(gross * 0.0025)]];
+      const fa = rd(o.E * (1 - 0.0165 + rf(-0.006, 0.006)));
+      pushOm(o, F, rd(F * 0.018), o.E, fa, F);
+      rows.push([o.day, o.pid, 'Capture', 'Capture', gross]);
+      const feeDay = o.scn === 'lateFee' && o.di < NDAYS - 1 ? o.di + 1 : o.di;
+      feeRows.forEach(f => cardRows[feeDay].push([dates[feeDay], o.pid, 'Capture', f[0], f[1]]));
+      if (o.scn === 'refunded' || o.scn === 'fail' || o.scn === 'expired') rows.push([o.day, o.pid, 'Refund', 'Refund', -gross]);
+      if (o.scn === 'chargeback') {
+        const cd = Math.min(o.di + 1, NDAYS - 1);
+        cardRows[cd].push([dates[cd], o.pid, 'Chargeback', 'Chargeback (ADJM)', -gross]);
+        cardRows[cd].push([dates[cd], o.pid, 'Chargeback', 'Chargeback Fixed Fee', -15]);
+      }
+    } else {
+      const faF = rd(F - F * 0.015);
+      pushOm(o, F, rd(F * 0.015), o.E, rd(faF * o.r), faF);
+      if (o.scn === 'awaitPayout') {
+        rows.push([o.day, o.pid, 'Capture', 'Capture', o.E]);
+        rows.push([o.day, o.pid, 'Capture', 'Gateway Fixed Fee', -0.04]);
+      } else {
+        const payout = rd(faF * o.r * (1 + rf(-0.004, 0.004)));
+        rows.push([o.day, o.pid, 'Card Payout', 'Card Payout', -payout]);
+        rows.push([o.day, o.pid, 'Card Payout', 'Payout Success Variable Fee', -rd(payout * 0.003)]);
+        rows.push([o.day, o.pid, 'Card Payout', 'Payout Confirmed Fixed Fee', -0.03]);
+        if (rnd() < 0.5) rows.push([o.day, o.pid, 'Payout', 'Payout', payout]);
+      }
+    }
+  });
+
+  bank.forEach(o => {
+    o.bt = o.type;
+    const A = rd(o.E0); o.E = A; o.F = A;
+    mkQuote(o);
+    const fa = o.bt === 'BUY' ? rd(A * (1 - rf(-0.001, 0.012))) : rd(A * (1 + rf(-0.001, 0.012)));
+    pushOm(o, A, 0, A, fa, A);
+    bankRows[o.di].push([o.pid, o.bt === 'BUY' ? 'Deposit' : 'Withdrawal', o.bt === 'BUY' ? 'IN' : 'OUT', A, 'EUR', 'Customer transfer', o.day]);
+  });
+
+  // ---- rows that exist in the channel reports but have no order record --------
+  [[1, 'PAY-9001', 142.5], [3, 'PAY-9002', 780], [5, 'PAY-9003', 55.25]].forEach(([di, pid, amt]) => {
+    cardRows[di].push([dates[di], pid, 'Capture', 'Capture', amt]);
+    cardRows[di].push([dates[di], pid, 'Capture', 'Gateway Fixed Fee', -0.04]);
+    cardRows[di].push([dates[di], pid, 'Capture', 'Scheme Variable Fee', -rd(amt * 0.0035)]);
+  });
+  bankRows[2].push(['TRF-9101', 'Deposit', 'IN', 1250, 'EUR', 'Unreferenced transfer', dates[2]]);
+  bankRows[4].push(['TRF-9102', 'Withdrawal', 'OUT', 3100, 'EUR', 'Unreferenced transfer', dates[4]]);
+  bankRows[3].push(['TRF-INT-1', 'Transfer', 'OUT', 25000, 'EUR', 'Internal Transfer', dates[3]]);
+  bankRows[6].push(['TRF-INT-2', 'Transfer', 'OUT', 18000, 'EUR', 'Internal Transfer', dates[6]]);
+
+  // ---- fee-only payment IDs, orphan chargeback, fee events with no payment ID, ignored rows
+  [[1, 'PAY-8001'], [3, 'PAY-8002'], [4, 'PAY-8003']].forEach(([di, pid]) => {
+    cardRows[di].push([dates[di], pid, 'Authorization', 'Gateway Fixed Fee', -0.04]);
+    cardRows[di].push([dates[di], pid, 'Risk Assessment', 'Risk Engine Fixed Fee', -0.03]);
+  });
+  cardRows[5].push([dates[5], 'PAY-8101', 'Chargeback', 'Chargeback (ADJM)', -184.5]);
+  cardRows[5].push([dates[5], 'PAY-8101', 'Chargeback', 'Chargeback Fixed Fee', -15]);
+  [1, 3, 5].forEach(di => cardRows[di].push([dates[di], '', 'Network Token Provisioning', 'Network Token Provisioning Fixed Fee', -rd(rf(1.5, 4.5))]));
+  cardRows[4].push([dates[4], '', 'Account Updater', 'Account Updater Fixed Fee', -2.1]);
+  cardRows[2].push([dates[2], '', 'Payout', 'Payout', 12500]);
+  cardRows[2].push([dates[2], '', 'Adjustment', 'Transaction Amount Discrepancy', 0.37]);
+
+  // ---- assemble files -------------------------------------------------------
+  const files = [];
+  files.push({ name: 'order_management_export.csv', day: -1, label: 'Order management export (all days)',
+    text: csvText(['Order ID', 'External Order ID', 'transferId', 'Channel Name', 'Order Type', 'Order Status', 'Fiat Currency', 'Fiat Amount',
+      'FiatEurAmount', 'fiatActualEurAmount', 'Fee Amount', 'Crypto Currency', 'Crypto Amount', 'Quote Id', 'liquidityProvider',
+      'Create Time', 'Update Time', 'Fiat Actual Amount'], omRows) });
+  files.push({ name: 'provider_a_api_export.csv', day: -1, label: 'Provider A API cost export (all days)',
+    text: csvText(['quoteid', 'settle_coin', 'settle_amount', 'created_at'], apiRows) });
+  files.push({ name: 'provider_b_trades_export.csv', day: -1, label: 'Provider B trade export (all days)',
+    text: csvText(['Trade ID', 'Order ID', 'Pair', 'Side', 'Quantity', 'Price', 'Net Consideration', 'Trade Time'], tradeRows) });
+  dates.forEach((d, di) => {
+    files.push({ name: 'card_report_' + d + '.csv', day: di, label: 'Card channel report ' + d,
+      text: csvText(['Processed On', 'Payment ID', 'Action Type', 'Breakdown Type', 'Holding Currency Amount'], cardRows[di]) });
+    files.push({ name: 'bank_transfers_' + d + '.csv', day: di, label: 'Bank-transfer report ' + d,
+      text: csvText(['Order No.', 'Order Type', 'Direction', 'Amount', 'Currency', 'Reference', 'Booked On'], bankRows[di]) });
+  });
+
+  const spreads = [];
+  Object.keys(SPREADS).forEach(c => { spreads.push([c, 'BUY', SPREADS[c][0]]); spreads.push([c, 'SELL', SPREADS[c][1]]); });
+  return { dates, files, fxText: fxLines.join('\n'), spreads };
+}
+
+let sampleFiles = [];
+function refreshSampleFileList() {
+  const sel = document.getElementById('sampleFileSelect');
+  sel.innerHTML = sampleFiles.map((f, i) => '<option value="' + i + '">' + esc(f.name) + ' — ' + esc(f.label) + '</option>').join('');
+}
+
+async function loadSampleData() {
+  const btn = document.getElementById('btnLoadSample');
+  btn.disabled = true;
+  try {
+    db = new MemDB();
+    document.getElementById('log').innerHTML = '';
+    const S = buildSample();
+    sampleFiles = S.files;
+    refreshSampleFileList();
+    log('Generating sample data: ' + S.files.length + ' files over ' + S.dates.length + ' days.');
+
+    // 1. configuration: FX rates (same paste parser as the FX panel) and spreads
+    ingestFxRates(parseFxPaste(S.fxText), S.dates[0]);
+    runInTransaction(() => {
+      S.spreads.forEach(s => {
+        run(`INSERT INTO spread_setup (currency, order_type, spread_pct, updated_at) VALUES (?,?,?,?)
+             ON CONFLICT(currency, order_type) DO UPDATE SET spread_pct=excluded.spread_pct, updated_at=excluded.updated_at`,
+          [s[0], s[1], s[2], new Date().toISOString()]);
+      });
+    });
+    log('Spread setup: ' + S.spreads.length + ' currency/type spreads saved (NOK is left unconfigured on purpose).');
+    refreshConfigPanels();
+
+    // 2. the files themselves, day by day, through the normal upload path
+    const asFile = f => new File([f.text], f.name, { type: 'text/csv' });
+    for (let di = 0; di < S.dates.length; di++) {
+      const batch = S.files.filter(f => f.day === di || (di === 0 && f.day === -1)).map(asFile);
+      await handleFiles(batch, S.dates[di]);
+    }
+    log('Sample data loaded.');
+  } catch (e) {
+    log('Sample load error: ' + e.message);
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    updateDbStatus();
+  }
+}
+
+document.getElementById('btnLoadSample').addEventListener('click', () => { loadSampleData(); });
+document.getElementById('btnDownloadSample').addEventListener('click', () => {
+  if (!sampleFiles.length) sampleFiles = buildSample().files, refreshSampleFileList();
+  const f = sampleFiles[parseInt(document.getElementById('sampleFileSelect').value || '0', 10)];
+  if (f) downloadText(f.name, f.text);
+});
+sampleFiles = buildSample().files;
+refreshSampleFileList();
+
+
+document.getElementById('reconDateInput').value = todayIso();
+document.getElementById('fxRateDate').value = todayIso();
+
+// Charts follow the colour scheme
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyChartTheme() { Chart.defaults.color = textColor(); Chart.defaults.borderColor = gridColor(); }
+darkQuery.addEventListener('change', () => { applyChartTheme(); refreshAllSections(); });
+applyChartTheme();
+
+refreshAllSections();
+refreshConfigPanels();
+log('Ready. Click "Load sample data" to feed generated files through the pipeline.');
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("btnLoadSample");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

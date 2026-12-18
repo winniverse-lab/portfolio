@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whitelist Address Request — Demo</title>
+<style>
+  :root {
+    --bg:#f6f8fc; --surface:#fff; --text:#202124; --muted:#5f6368; --border:#e3e6ea;
+    --primary:#1a73e8; --primary-dark:#1558b0; --success:#188038; --danger:#c5221f; --amber:#b06000;
+    --ok-bg:#e6f4ea; --err-bg:#fce8e6; --warn-bg:#fef7e0; --chip:#f1f3f4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --surface:#1d2128; --text:#e8eaed; --muted:#9aa0a6; --border:#2f3540;
+      --primary:#8ab4f8; --primary-dark:#aecbfa; --success:#81c995; --danger:#f28b82; --amber:#fdd663;
+      --ok-bg:#1c3326; --err-bg:#3b1f1e; --warn-bg:#3a3217; --chip:#2a2f37; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .demo-bar { background:var(--warn-bg); color:var(--amber); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--border); }
+  .demo-bar a { color:inherit; font-weight:600; }
+  .demo-bar button { margin-left:10px; font:inherit; font-size:12px; padding:2px 10px; border-radius:6px; border:1px solid currentColor; background:transparent; color:inherit; cursor:pointer; }
+  header.app { background:linear-gradient(135deg,#1a73e8,#4f8ff0); color:#fff; padding:16px 20px; }
+  header.app h1 { margin:0; font-size:18px; }
+  header.app p { margin:4px 0 0; font-size:12.5px; opacity:.92; }
+  nav.tabs { display:flex; gap:4px; background:var(--surface); border-bottom:1px solid var(--border); padding:0 12px; overflow-x:auto; }
+  nav.tabs button { border:0; background:none; color:var(--muted); font:inherit; font-weight:600; padding:12px 14px; cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+  nav.tabs button[aria-selected="true"] { color:var(--primary); border-bottom-color:var(--primary); }
+  nav.tabs .count { background:var(--chip); border-radius:20px; font-size:11px; padding:1px 8px; margin-left:6px; color:var(--muted); }
+  main { max-width:820px; margin:0 auto; padding:18px 16px 60px; }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .flow .arrow { opacity:.6; }
+  .banner { border-radius:8px; padding:10px 14px; margin-bottom:14px; font-weight:500; font-size:13px; white-space:pre-wrap; }
+  .banner.ok { background:var(--ok-bg); color:var(--success); border:1px solid var(--success); }
+  .banner.error { background:var(--err-bg); color:var(--danger); border:1px solid var(--danger); }
+  .banner.warn { background:var(--warn-bg); color:var(--amber); border:1px solid var(--amber); }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .panel h3 { margin:0 0 10px; font-size:14px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  @media (max-width:600px){ .grid { grid-template-columns:1fr; } }
+  label { display:block; font-size:11.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin-bottom:3px; }
+  input[type=text], input[type=email], input[type=date], select, textarea {
+    width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font:inherit; background:var(--surface); color:var(--text);
+  }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(26,115,232,.18); }
+  input:disabled, select:disabled { opacity:.5; background:var(--chip); }
+  .full { grid-column:1 / -1; }
+  .hide { display:none !important; }
+  .addr-card { border-left:4px solid var(--primary); }
+  .addr-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .addr-head strong { font-size:13px; }
+  .btn { border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; color:#fff; background:var(--primary); }
+  .btn:hover { background:var(--primary-dark); }
+  .btn.ghost { background:transparent; color:var(--primary); border:1px solid var(--primary); }
+  .btn.ghost:hover { background:var(--chip); }
+  .btn.danger { background:var(--danger); } .btn.success { background:var(--success); }
+  .btn.small { padding:5px 10px; font-size:12px; }
+  .row-actions { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .lookup { display:flex; gap:10px; align-items:flex-end; }
+  .lookup > div { flex:1; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:10px; display:flex; gap:10px; }
+  .card.exec { border-left:4px solid var(--primary); } .card.recall { border-left:4px solid #f7b32b; }
+  .card .main { flex:1; min-width:0; }
+  .row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .net { font-weight:600; }
+  .addr { color:var(--muted); font-family:ui-monospace,Menlo,monospace; font-size:11.5px; word-break:break-all; margin-top:2px; }
+  .meta { color:var(--muted); font-size:12px; margin-top:3px; }
+  .details { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; font-size:12px; }
+  @media (max-width:600px){ .details { grid-template-columns:1fr; } }
+  .details .k { color:var(--muted); display:block; } .details .v { word-break:break-word; }
+  .kv { display:flex; justify-content:space-between; gap:10px; font-size:12.5px; margin-bottom:3px; }
+  .kv .k { color:var(--muted); flex-shrink:0; } .kv .v { text-align:right; word-break:break-all; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .badge.active { background:var(--ok-bg); color:var(--success); }
+  .badge.pending { background:var(--warn-bg); color:var(--amber); }
+  .badge.recalled { background:var(--chip); color:var(--muted); }
+  .badge.rejected { background:var(--err-bg); color:var(--danger); }
+  .quote { background:var(--chip); padding:8px 10px; border-radius:6px; margin:8px 0; font-size:12.5px; }
+  .decide { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .decide input { flex:1; min-width:160px; }
+  .section-title { display:flex; align-items:center; gap:8px; font-weight:700; margin:20px 0 10px; }
+  .pill { background:var(--chip); color:var(--muted); font-size:11px; padding:1px 8px; border-radius:20px; }
+  .empty { text-align:center; color:var(--muted); padding:28px 0; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+  dialog { border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text); max-width:560px; width:92%; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .conflict { background:var(--err-bg); border-radius:8px; padding:10px; margin:8px 0; font-size:12.5px; }
+  .audit { font-size:12px; color:var(--muted); margin-top:30px; }
+</style>
+</head>
+<body>
+
+<div class="demo-bar">
+  Interactive demo with sample data. Nothing is saved or sent anywhere, and no real companies, people or wallets are shown.
+  <button type="button" id="reset">Reset demo</button>
+  <a href="../index.html" style="margin-left:10px">← Back to portfolio</a>
+</div>
+
+<header class="app">
+  <h1>📋 Whitelist Address Request System</h1>
+  <p>Submit wallet addresses for whitelisting, track their status, and request recalls. Every change needs an approver.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="submit" aria-selected="true">Submit request</button>
+  <button role="tab" data-tab="my" aria-selected="false">My requests</button>
+  <button role="tab" data-tab="admin" aria-selected="false">Admin (approver)<span class="count" id="admin-count">0</span></button>
+</nav>
+
+<main>
+  <div class="flow" aria-label="Status flow">
+    <span class="badge pending">Pending Treasury Execution</span><span class="arrow">→</span>
+    <span class="badge active">Active</span><span class="arrow">→</span>
+    <span class="badge pending">Recall Requested</span><span class="arrow">→</span>
+    <span class="badge recalled">Recalled</span>
+    <span style="margin-left:10px">or <span class="badge rejected">Rejected</span> at execution</span>
+  </div>
+  <div id="banner"></div>
+
+  <!-- SUBMIT -->
+  <section id="view-submit">
+    <div class="panel">
+      <h3>Requestor</h3>
+      <div class="grid">
+        <div><label for="reqCompany">Requesting company</label>
+          <select id="reqCompany"><option value="">Select…</option><option>Company A</option><option>Company B</option><option>Company C</option></select></div>
+        <div><label for="reqName">Your name</label><input type="text" id="reqName" placeholder="Alex Demo"></div>
+        <div class="full"><label for="reqEmail">Your email</label><input type="email" id="reqEmail" value="demo.requester@example.com"></div>
+      </div>
+    </div>
+    <div id="rows"></div>
+    <div class="row-actions">
+      <button class="btn ghost" id="addRow" type="button">+ Add another address</button>
+      <button class="btn" id="submitAll" type="button">Submit all</button>
+    </div>
+    <p class="hint">A new submission is never whitelisted immediately. It waits for treasury execution on the Admin tab.</p>
+  </section>
+
+  <!-- MY REQUESTS -->
+  <section id="view-my" class="hide">
+    <div class="panel lookup">
+      <div><label for="lookupEmail">Your email</label><input type="email" id="lookupEmail" value="demo.requester@example.com"></div>
+      <button class="btn" id="loadMy" type="button">View my requests</button>
+    </div>
+    <div id="myList"></div>
+    <div id="recallPanel" class="panel hide">
+      <label for="recallReason">Reason for recall (applies to every address checked above)</label>
+      <textarea id="recallReason" rows="2" placeholder="e.g. address entered in error, no longer needed"></textarea>
+      <div class="hint">Only Active addresses can be recalled. The recall takes effect only after an approver approves it.</div>
+      <div class="row-actions" style="justify-content:flex-end"><button class="btn danger" id="doRecall" type="button">Request recall for selected</button></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="view-admin" class="hide">
+    <div class="hint" style="margin-top:0">In this demo you can act as both requester and approver. In the real tool, only listed approvers can open this page.</div>
+    <div class="section-title">🏦 Pending Treasury Execution <span class="pill" id="execCount">0</span></div>
+    <div id="execList"></div>
+    <div class="section-title">↩️ Pending Recalls <span class="pill" id="recallCount">0</span></div>
+    <div id="recallList"></div>
+  </section>
+
+  <p class="audit">Every submission and every approver decision is recorded with who, when and why, so the Responses sheet doubles as an audit trail. Proof-of-address files are stored privately and shared view-only with approvers and the requestor.</p>
+</main>
+
+<dialog id="conflictDlg">
+  <h3 style="margin-top:0">Submission blocked</h3>
+  <p>These addresses conflict with an earlier submission (VASP vs Self-Custody mismatch). Nothing was submitted.</p>
+  <div id="conflictBody"></div>
+  <div class="row-actions" style="justify-content:flex-end"><button class="btn" id="closeConflict" type="button">Close and fix</button></div>
+</dialog>
+
+<script>
+const NETWORKS = ['Bitcoin (BTC)','Ethereum (ERC20)','Tron (TRC20)','BNB Smart Chain (BEP20)','Polygon','Solana','Avalanche C-Chain','Arbitrum','Optimism','XRP Ledger','Stellar','TON','Other'];
+const TOKENS = ['USDT','USDC','BTC','ETH','BNB','SOL','Other'];
+const COUNTRIES = ['Singapore','United Kingdom','United States','Switzerland','Brazil','Nigeria','Kenya','Other'];
+const ME = 'demo.requester@example.com';
+
+function seed() {
+  const t = (d) => new Date(Date.now() - d * 3600e3).toISOString();
+  return [
+    { id:'WL-0001', ts:t(240), name:'Alex Demo', email:ME, company:'Company A', addressType:'Standard', token:'USDT', otherToken:'', network:'Tron (TRC20)', address:'T-SAMPLE-ADDRESS-0001', ownerType:'Entity', owner:'Sample Trading Ltd', country:'Singapore', countryOther:'', dob:'', custody:'VASP', vasp:'Sample Exchange', label:'Settlement wallet', status:'Active', proof:'proof-0001.pdf', execNote:'Executed after wallet ownership check', execAt:t(230) },
+    { id:'WL-0002', ts:t(120), name:'Alex Demo', email:ME, company:'Company B', addressType:'Universal', token:'', otherToken:'', network:'Ethereum (ERC20)', address:'0xSAMPLE0000000000000000000000000000002', ownerType:'Individual', owner:'Jordan Example', country:'Switzerland', countryOther:'', dob:'1990-04-12', custody:'Self-Custody', vasp:'', label:'', status:'Active', proof:'proof-0002.png', execNote:'', execAt:t(100) },
+    { id:'WL-0003', ts:t(5), name:'Alex Demo', email:ME, company:'Company A', addressType:'Standard', token:'USDC', otherToken:'', network:'Solana', address:'SAMPLE-SOL-ADDRESS-0003', ownerType:'Entity', owner:'Example Payments GmbH', country:'Switzerland', countryOther:'', dob:'', custody:'VASP', vasp:'Sample Custodian', label:'New merchant payout', status:'Pending Treasury Execution', proof:'proof-0003.pdf' },
+    { id:'WL-0004', ts:t(300), name:'Alex Demo', email:ME, company:'Company C', addressType:'Standard', token:'USDT', otherToken:'', network:'Tron (TRC20)', address:'T-SAMPLE-ADDRESS-0004', ownerType:'Entity', owner:'Demo Holdings Inc', country:'United States', countryOther:'', dob:'', custody:'Self-Custody', vasp:'', label:'Duplicate of an earlier request', status:'Rejected', proof:'proof-0004.jpg', execNote:'Duplicate entry', execAt:t(290) },
+    { id:'WL-0005', ts:t(200), name:'Alex Demo', email:ME, company:'Company A', addressType:'Standard', token:'BTC', otherToken:'', network:'Bitcoin (BTC)', address:'bc1-SAMPLE-ADDRESS-0005', ownerType:'Entity', owner:'Sample Trading Ltd', country:'Singapore', countryOther:'', dob:'', custody:'VASP', vasp:'Sample Exchange', label:'Treasury BTC', status:'Recall Requested', proof:'proof-0005.pdf', execAt:t(190), recallReason:'Address entered in error', recallBy:ME, recallAt:t(3) },
+    { id:'WL-0006', ts:t(400), name:'Alex Demo', email:ME, company:'Company B', addressType:'Standard', token:'ETH', otherToken:'', network:'Ethereum (ERC20)', address:'0xSAMPLE0000000000000000000000000000006', ownerType:'Entity', owner:'Example Ventures', country:'United Kingdom', countryOther:'', dob:'', custody:'Self-Custody', vasp:'', label:'', status:'Recalled', proof:'proof-0006.pdf', execAt:t(390), recallReason:'No longer needed', recallBy:ME, recallAt:t(50), recallDecisionAt:t(40), recallNote:'Confirmed with requestor' }
+  ];
+}
+let data = seed();
+let nextId = 7;
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = iso => iso ? new Date(iso).toISOString().slice(0,16).replace('T',' ') : '—';
+const norm = a => /^0x/i.test(a) ? a.toLowerCase() : a;
+const badgeCls = s => s==='Active' ? 'active' : (s==='Recalled' ? 'recalled' : (s==='Rejected' ? 'rejected' : 'pending'));
+
+function banner(msg, kind) { $('#banner').innerHTML = msg ? `<div class="banner ${kind||'ok'}">${esc(msg)}</div>` : ''; }
+function opts(list, ph) { return `<option value="">${ph||'Select…'}</option>` + list.map(o => `<option>${esc(o)}</option>`).join(''); }
+
+/* ---------- tabs ---------- */
+function show(tab) {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  ['submit','my','admin'].forEach(t => $('#view-'+t).classList.toggle('hide', t !== tab));
+  banner('');
+  if (tab === 'my') renderMy();
+  if (tab === 'admin') renderAdmin();
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+$('#reset').addEventListener('click', () => { data = seed(); nextId = 7; $('#rows').innerHTML=''; addRow(); updateCount(); show('submit'); banner('Demo reset to its starting sample data.', 'ok'); });
+
+/* ---------- submit form ---------- */
+let rowCounter = 0;
+function addRow() {
+  rowCounter++;
+  const d = document.createElement('div');
+  d.className = 'panel addr-card';
+  d.innerHTML = `
+    <div class="addr-head"><strong class="rowTitle"></strong><button type="button" class="btn ghost small rm">Remove</button></div>
+    <div class="grid">
+      <div><label>Address type</label><select class="f-addressType">${opts(['Standard','Universal'])}</select></div>
+      <div class="tokenWrap"><label>Token type</label><select class="f-token">${opts(TOKENS)}</select></div>
+      <div class="otherTokenWrap hide"><label>Token name</label><input type="text" class="f-otherToken" placeholder="Name the token"></div>
+      <div><label>Network</label><select class="f-network">${opts(NETWORKS)}</select></div>
+      <div class="full"><label>Wallet address</label><input type="text" class="f-address" placeholder="Paste address"></div>
+      <div><label>Owner type</label><select class="f-ownerType">${opts(['Entity','Individual'])}</select></div>
+      <div><label>Full name of entity / individual</label><input type="text" class="f-owner"></div>
+      <div><label>Country of domicile</label><select class="f-country">${opts(COUNTRIES)}</select></div>
+      <div class="countryOtherWrap hide"><label>Specify country</label><input type="text" class="f-countryOther"></div>
+      <div class="dobWrap hide"><label>Date of birth</label><input type="date" class="f-dob"></div>
+      <div><label>VASP or self-custody</label><select class="f-custody">${opts(['VASP','Self-Custody'])}</select></div>
+      <div><label>VASP name</label><input type="text" class="f-vasp" disabled placeholder="Select VASP first"></div>
+      <div class="full"><label>Label / notes (optional)</label><input type="text" class="f-label"></div>
+      <div class="full"><label>Proof of wallet address (JPG, PNG or PDF)</label><input type="file" class="f-proof" accept=".jpg,.jpeg,.png,.pdf"><div class="hint">In this demo the file is not uploaded; only its name is kept.</div></div>
+    </div>`;
+  $('#rows').appendChild(d);
+  const g = c => d.querySelector(c);
+  const sync = () => {
+    const std = g('.f-addressType').value !== 'Universal';
+    g('.tokenWrap').classList.toggle('hide', !std);
+    g('.otherTokenWrap').classList.toggle('hide', !(std && g('.f-token').value === 'Other'));
+    g('.countryOtherWrap').classList.toggle('hide', g('.f-country').value !== 'Other');
+    g('.dobWrap').classList.toggle('hide', g('.f-ownerType').value !== 'Individual');
+    const v = g('.f-custody').value === 'VASP';
+    g('.f-vasp').disabled = !v; if (!v) g('.f-vasp').value = '';
+    g('.f-vasp').placeholder = v ? 'Name of the VASP' : 'Select VASP first';
+  };
+  d.addEventListener('change', sync);
+  g('.rm').addEventListener('click', () => { if ($('#rows').children.length > 1) { d.remove(); renumber(); } });
+  renumber();
+}
+function renumber() { [...$('#rows').children].forEach((el,i) => el.querySelector('.rowTitle').textContent = 'Address #' + (i+1)); }
+$('#addRow').addEventListener('click', addRow);
+
+function readRows() {
+  return [...$('#rows').children].map(d => {
+    const v = c => d.querySelector(c).value.trim();
+    const f = d.querySelector('.f-proof').files[0];
+    return { addressType:v('.f-addressType'), token:v('.f-token'), otherToken:v('.f-otherToken'), network:v('.f-network'),
+      address:v('.f-address'), ownerType:v('.f-ownerType'), owner:v('.f-owner'), country:v('.f-country'), countryOther:v('.f-countryOther'),
+      dob:v('.f-dob'), custody:v('.f-custody'), vasp:v('.f-vasp'), label:v('.f-label'), proof:f ? f.name : '' };
+  });
+}
+
+function validate(company, email, rows) {
+  if (!company) throw new Error('Please select the Requesting Company.');
+  if (!email) throw new Error('Please enter your email.');
+  rows.forEach((r, i) => {
+    const n = 'Address #' + (i+1) + ': ';
+    if (!r.addressType) throw new Error(n + 'Address Type is required.');
+    if (r.addressType === 'Standard' && !r.token) throw new Error(n + 'Token Type is required for a Standard address.');
+    if (r.addressType === 'Standard' && r.token === 'Other' && !r.otherToken) throw new Error(n + 'Please name the token when Token Type is "Other".');
+    if (!r.network) throw new Error(n + 'Network is required.');
+    if (!r.address) throw new Error(n + 'Wallet Address is required.');
+    if (!r.ownerType) throw new Error(n + 'Owner Type (Entity/Individual) is required.');
+    if (!r.owner) throw new Error(n + 'Full Name of Entity/Individual is required.');
+    if (!r.country) throw new Error(n + 'Country of Domicile is required.');
+    if (r.country === 'Other' && !r.countryOther) throw new Error(n + 'Please specify the country.');
+    if (r.ownerType === 'Individual' && !r.dob) throw new Error(n + 'Date of Birth is required for an Individual.');
+    if (!r.custody) throw new Error(n + 'VASP or Self-Custody is required.');
+    if (r.custody === 'VASP' && !r.vasp) throw new Error(n + 'VASP Name is required when custody is "VASP".');
+    if (!r.proof) throw new Error(n + 'Proof of wallet address (image or PDF) is required.');
+  });
+}
+
+function custodyConflicts(rows) {
+  const history = {};
+  data.filter(d => d.status !== 'Rejected').forEach(d => (history[norm(d.address)] = history[norm(d.address)] || []).push({ label:d.id, custody:d.custody, vasp:d.vasp, status:d.status }));
+  const out = [], seen = {};
+  rows.forEach((r, i) => {
+    const k = norm(r.address);
+    const clashes = (history[k] || []).filter(h => h.custody !== r.custody);
+    if (seen[k] && seen[k].custody !== r.custody) clashes.push({ label:'Address #' + seen[k].index + ' in this submission', custody:seen[k].custody, vasp:seen[k].vasp, status:'Not yet submitted' });
+    if (!seen[k]) seen[k] = { custody:r.custody, vasp:r.vasp, index:i+1 };
+    if (clashes.length) out.push({ n:i+1, address:r.address, newCustody:r.custody, history:clashes });
+  });
+  return out;
+}
+
+$('#submitAll').addEventListener('click', () => {
+  const company = $('#reqCompany').value, email = $('#reqEmail').value.trim();
+  const rows = readRows();
+  try { validate(company, email, rows); } catch (e) { banner(e.message, 'error'); window.scrollTo({top:0,behavior:'smooth'}); return; }
+  const conflicts = custodyConflicts(rows);
+  if (conflicts.length) {
+    $('#conflictBody').innerHTML = conflicts.map(c => `<div class="conflict"><strong>Address #${c.n}</strong> (${esc(c.address)}): you chose <strong>${esc(c.newCustody)}</strong>, but earlier it was:<ul>${c.history.map(h => `<li>${esc(h.label)}: ${esc(h.custody)}${h.vasp ? ' — ' + esc(h.vasp) : ''} (${esc(h.status)})</li>`).join('')}</ul></div>`).join('');
+    $('#conflictDlg').showModal(); return;
+  }
+  const now = new Date().toISOString();
+  rows.forEach(r => data.push({ id:'WL-' + String(nextId++).padStart(4,'0'), ts:now, name:$('#reqName').value.trim(), email, company, ...r, token: r.addressType==='Universal' ? '' : r.token, status:'Pending Treasury Execution' }));
+  $('#rows').innerHTML = ''; addRow(); updateCount();
+  banner(`Submitted ${rows.length} address(es), pending treasury execution before they go Active. Check the My requests tab for status.`, 'ok');
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+$('#closeConflict').addEventListener('click', () => $('#conflictDlg').close());
+
+/* ---------- my requests ---------- */
+function tokenText(r) { return r.addressType === 'Universal' ? 'All tokens (Universal)' : (r.token === 'Other' && r.otherToken ? 'Other — ' + r.otherToken : (r.token || '—')); }
+function renderMy() {
+  const email = $('#lookupEmail').value.trim().toLowerCase();
+  const rows = data.filter(d => d.email.toLowerCase() === email);
+  if (!email) { $('#myList').innerHTML = '<div class="empty">Enter your email above to see your requests.</div>'; $('#recallPanel').classList.add('hide'); return; }
+  if (!rows.length) { $('#myList').innerHTML = '<div class="empty">📭<br>No requests found for this email yet.</div>'; $('#recallPanel').classList.add('hide'); return; }
+  $('#recallPanel').classList.remove('hide');
+  $('#myList').innerHTML = rows.slice().reverse().map(r => `
+    <div class="card">
+      ${r.status === 'Active' ? `<input type="checkbox" class="rc" value="${r.id}" aria-label="Select ${esc(r.id)} for recall">` : '<span style="width:16px"></span>'}
+      <div class="main">
+        <div class="row1"><span class="net">${esc(r.network)}</span><span class="badge ${badgeCls(r.status)}">${esc(r.status)}</span></div>
+        <div class="addr">${esc(r.address)}</div>
+        <div class="meta">${esc(r.owner)}${r.label ? ' · ' + esc(r.label) : ''}</div>
+        <div class="details">
+          <div><span class="k">Reference</span><span class="v">${esc(r.id)}</span></div>
+          <div><span class="k">Submitted</span><span class="v">${fmt(r.ts)}</span></div>
+          <div><span class="k">Proof of address</span><span class="v">${r.proof ? esc(r.proof) + ' ↗' : '—'}</span></div>
+          <div><span class="k">Requesting company</span><span class="v">${esc(r.company)}</span></div>
+          <div><span class="k">Address type</span><span class="v">${esc(r.addressType)}</span></div>
+          <div><span class="k">Token</span><span class="v">${esc(tokenText(r))}</span></div>
+          <div><span class="k">Owner</span><span class="v">${esc(r.owner)} (${esc(r.ownerType)})</span></div>
+          <div><span class="k">Country</span><span class="v">${esc(r.country === 'Other' ? 'Other — ' + r.countryOther : r.country)}</span></div>
+          <div><span class="k">Custody</span><span class="v">${esc(r.custody)}${r.vasp ? ' — ' + esc(r.vasp) : ''}</span></div>
+          ${r.execAt ? `<div><span class="k">Treasury decision</span><span class="v">${r.status === 'Rejected' ? 'Rejected' : 'Executed'} on ${fmt(r.execAt)}${r.execNote ? ' — “' + esc(r.execNote) + '”' : ''}</span></div>` : ''}
+          ${r.recallReason ? `<div><span class="k">Recall reason</span><span class="v">“${esc(r.recallReason)}” (${fmt(r.recallAt)})</span></div>` : ''}
+          ${r.recallDecisionAt ? `<div><span class="k">Recall decision</span><span class="v">${r.status === 'Recalled' ? 'Approved' : 'Denied'} on ${fmt(r.recallDecisionAt)}${r.recallNote ? ' — “' + esc(r.recallNote) + '”' : ''}</span></div>` : ''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+$('#loadMy').addEventListener('click', renderMy);
+$('#doRecall').addEventListener('click', () => {
+  const ids = [...document.querySelectorAll('.rc:checked')].map(c => c.value);
+  const reason = $('#recallReason').value.trim();
+  if (!ids.length) return banner('Select at least one address to recall.', 'error');
+  if (!reason) return banner('Please provide a reason for the recall.', 'error');
+  ids.forEach(id => { const r = data.find(d => d.id === id); if (r && r.status === 'Active') Object.assign(r, { status:'Recall Requested', recallReason:reason, recallBy:r.email, recallAt:new Date().toISOString() }); });
+  $('#recallReason').value = ''; updateCount(); renderMy();
+  banner(`Recall requested for ${ids.length} address(es). It stays Active until an approver approves it.`, 'ok');
+});
+
+/* ---------- admin ---------- */
+function renderAdmin() {
+  const ex = data.filter(d => d.status === 'Pending Treasury Execution');
+  const rc = data.filter(d => d.status === 'Recall Requested');
+  $('#execCount').textContent = ex.length; $('#recallCount').textContent = rc.length;
+  $('#execList').innerHTML = ex.length ? ex.map(x => `
+    <div class="card exec"><div class="main">
+      ${kv('Row ID', x.id)}${kv('Network', x.network)}${kv('Address type', x.addressType)}${kv('Token', tokenText(x))}${kv('Address', x.address)}
+      ${kv('Owner', x.owner + ' (' + x.ownerType + ')')}${kv('Country', x.country === 'Other' ? 'Other — ' + x.countryOther : x.country)}
+      ${kv('Custody', x.custody + (x.vasp ? ' — ' + x.vasp : ''))}${kv('Label / notes', x.label || '—')}${kv('Proof of address', x.proof ? x.proof + ' ↗' : 'No proof attached')}
+      ${kv('Requesting company', x.company)}${kv('Submitted by', x.email)}
+      <div class="decide"><button class="btn success small" data-act="exec-approve" data-id="${x.id}">✓ Mark executed (Active)</button><button class="btn danger small" data-act="exec-reject" data-id="${x.id}">✕ Reject</button><input type="text" placeholder="Optional note…" id="note-${x.id}"></div>
+    </div></div>`).join('') : '<div class="empty">🎉<br>No new submissions are waiting on treasury execution.</div>';
+  $('#recallList').innerHTML = rc.length ? rc.map(r => `
+    <div class="card recall"><div class="main">
+      ${kv('Row ID', r.id)}${kv('Network', r.network)}${kv('Address', r.address)}${kv('Owner', r.owner + ' (' + r.ownerType + ')')}${kv('Requested by', r.recallBy)}
+      <div class="quote">“${esc(r.recallReason)}”</div>
+      <div class="decide"><button class="btn success small" data-act="rc-approve" data-id="${r.id}">✓ Approve recall</button><button class="btn danger small" data-act="rc-deny" data-id="${r.id}">✕ Deny</button><input type="text" placeholder="Optional note…" id="note-${r.id}"></div>
+    </div></div>`).join('') : '<div class="empty">🎉<br>No recall requests are pending right now.</div>';
+}
+function kv(k, v) { return `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`; }
+$('#view-admin').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const r = data.find(d => d.id === b.dataset.id); if (!r) return;
+  const note = ($('#note-' + r.id) || {}).value || '', now = new Date().toISOString();
+  const act = b.dataset.act;
+  if (act === 'exec-approve') { Object.assign(r, { status:'Active', execAt:now, execNote:note }); banner('Address executed. It is now Active.', 'ok'); }
+  if (act === 'exec-reject') { Object.assign(r, { status:'Rejected', execAt:now, execNote:note }); banner('Address rejected. It will not go Active.', 'ok'); }
+  if (act === 'rc-approve') { Object.assign(r, { status:'Recalled', recallDecisionAt:now, recallNote:note }); banner('Recall approved.', 'ok'); }
+  if (act === 'rc-deny') { Object.assign(r, { status:'Active', recallDecisionAt:now, recallNote:note }); banner('Recall denied. The address stays Active.', 'ok'); }
+  updateCount(); renderAdmin();
+});
+function updateCount() { $('#admin-count').textContent = data.filter(d => d.status === 'Pending Treasury Execution' || d.status === 'Recall Requested').length; }
+
+addRow(); updateCount();
+</script>
+</body>
+</html>

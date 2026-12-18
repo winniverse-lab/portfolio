@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P Revenue Reconciliation — Demo</title>
+<style>
+  :root {
+    --bg:#f5f6f4; --surface:#ffffff; --surface2:#f0f2ef; --text:#1b231f; --muted:#5c6862; --border:#e0e3de;
+    --accent:#1f6f5c; --accent-soft:#e3f1ed;
+    --ok:#1a7f37; --ok-bg:#e4f4e8; --bad:#b42318; --bad-bg:#fde8e6; --warn:#8a5a00; --warn-bg:#fdf1d6; --info:#1f4f8a; --info-bg:#eaf0f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#101513; --surface:#171e1b; --surface2:#1d2622; --text:#e8efec; --muted:#9aa8a0; --border:#27312c;
+      --accent:#5cc8ad; --accent-soft:#1b2f29; --ok:#7bd18f; --ok-bg:#183223; --bad:#ff9b90; --bad-bg:#3b1f1d; --warn:#f0c860; --warn-bg:#352c12; --info:#8db8f0; --info-bg:#1b2634; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .demo-bar { background:var(--warn-bg); color:var(--warn); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--border); }
+  .demo-bar a { color:inherit; font-weight:600; margin-left:10px; }
+  .wrap { max-width:1280px; margin:0 auto; padding:0 16px 50px; }
+  h1 { margin:20px 0 2px; font-size:22px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .hint { background:var(--info-bg); border-radius:10px; padding:9px 14px; margin:12px 0; font-size:13.5px; }
+  .hint b { color:var(--info); }
+  button { font:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .menubar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:10px 10px 0 0; padding:8px 12px; }
+  .menubar .lbl { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .btn { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:6px 14px; font-weight:600; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.ghost { background:transparent; color:var(--accent); }
+  .menubar input[type=number], .menubar input[type=search] { font:inherit; padding:5px 8px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); }
+  .menubar input[type=number] { width:80px; }
+  .menubar .sp { flex:1; }
+  .status { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:12.5px; color:var(--muted); background:var(--surface); border:1px solid var(--border); border-top:0; padding:6px 12px; }
+  .status b { color:var(--text); font-variant-numeric:tabular-nums; }
+  .tabrow { display:flex; align-items:stretch; gap:2px; background:var(--surface2); border:1px solid var(--border); border-top:0; padding:6px 8px 0; overflow-x:auto; }
+  .tabgrp { display:flex; align-items:flex-end; gap:2px; }
+  .tabgrp + .tabgrp { margin-left:14px; padding-left:14px; border-left:1px dashed var(--border); }
+  .grplbl { font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); align-self:center; margin-right:6px; white-space:nowrap; }
+  .tab { border:1px solid var(--border); border-bottom:0; background:var(--bg); color:var(--muted); padding:6px 12px; border-radius:7px 7px 0 0; font-size:13px; font-weight:600; white-space:nowrap; }
+  .tab.in { border-top:3px solid #8a948e; }
+  .tab.out { border-top:3px solid var(--accent); }
+  .tab[aria-selected="true"] { background:var(--surface); color:var(--text); }
+  .tab .n { font-size:11px; border-radius:20px; padding:0 7px; margin-left:6px; background:var(--accent-soft); color:var(--accent); }
+  .tab .n.red { background:var(--bad-bg); color:var(--bad); }
+  .sheet { background:var(--surface); border:1px solid var(--border); border-top:0; max-height:56vh; overflow:auto; }
+  .sheetinfo { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; font-size:12px; color:var(--muted); padding:6px 12px; border:1px solid var(--border); border-top:0; background:var(--surface); }
+  table { border-collapse:collapse; font-size:12.5px; width:max-content; min-width:100%; }
+  th, td { padding:5px 10px; border-bottom:1px solid var(--border); border-right:1px solid var(--border); text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:var(--surface2); font-size:11.5px; z-index:1; }
+  th.rn, td.rn { position:sticky; left:0; background:var(--surface2); color:var(--muted); text-align:right; font-size:11px; z-index:2; width:1%; }
+  th.rn { z-index:3; }
+  tr.total td { font-weight:700; background:var(--surface2); }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td.wrapc { white-space:normal; min-width:300px; }
+  td.neg { color:var(--bad); }
+  .pill { display:inline-block; padding:0 9px; border-radius:20px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.bad { background:var(--bad-bg); color:var(--bad); }
+  .pill.warn { background:var(--warn-bg); color:var(--warn); } .pill.mute { background:var(--surface2); color:var(--muted); }
+  .empty { padding:36px 16px; text-align:center; color:var(--muted); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding:12px; }
+  .card { border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--surface); }
+  .card .k { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .card .v { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .card.bad .v { color:var(--bad); } .card.ok .v { color:var(--ok); }
+  .kv td { white-space:pre-wrap; }
+  .kv td:first-child { min-width:340px; }
+  .kv tr.sec td { font-weight:700; background:var(--surface2); }
+  .logwrap { margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:10px; }
+  .logwrap h2 { margin:0; font-size:13px; padding:8px 12px; border-bottom:1px solid var(--border); color:var(--muted); text-transform:uppercase; letter-spacing:.4px; display:flex; justify-content:space-between; }
+  #log { margin:0; padding:10px 12px; font:12.5px/1.55 ui-monospace,Menlo,monospace; max-height:250px; overflow:auto; white-space:pre-wrap; min-height:60px; }
+  #log .warn { color:var(--warn); } #log .done { color:var(--ok); font-weight:700; } #log .err { color:var(--bad); font-weight:700; }
+  .note { font-size:12.5px; color:var(--muted); margin:10px 2px; }
+  input.nt { font:inherit; font-size:12.5px; padding:2px 6px; border:1px solid var(--border); border-radius:5px; background:var(--surface); color:var(--text); width:210px; }
+  .foot { padding:8px 12px; font-size:12px; color:var(--muted); }
+  @media (max-width:600px){ h1{font-size:19px} .menubar .sp{display:none} }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<div class="wrap">
+  <h1>P2P Revenue Reconciliation</h1>
+  <div class="sub">East Africa payouts (KES / UGX / TZS). Each order is matched to an exchange receipt and a fiat-conversion leg; refunds, open items and a rolling Daily Revenue are kept in the workbook.</div>
+  <div class="hint"><b>What this demo shows:</b> run the match, then <em>run it again</em> (nothing changes: idempotent). Import the next day's exports and run: exactly one Daily Revenue row is appended and earlier open items clear.</div>
+
+  <div class="menubar" role="toolbar" aria-label="P2P Recon menu">
+    <span class="lbl">P2P Recon menu</span>
+    <button class="btn" id="runBtn" type="button">▶ Run reconciliation</button>
+    <button class="btn ghost" id="impBtn" type="button">Import next exports</button>
+    <button class="btn ghost" id="clrBtn" type="button">Clear Data_ tabs</button>
+    <button class="btn ghost" id="newBtn" type="button">New sample data</button>
+    <label class="lbl" for="seed">Seed</label><input type="number" id="seed" min="1" max="99999" value="11" aria-label="Random seed">
+    <span class="sp"></span>
+    <label class="lbl" for="filter">Filter</label><input type="search" id="filter" placeholder="Filter rows…" aria-label="Filter rows in the current tab">
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+  <div class="tabrow" id="tabs" role="tablist" aria-label="Sheet tabs"></div>
+  <div class="sheet" id="sheet" role="tabpanel" tabindex="0" aria-label="Sheet contents"></div>
+  <div class="sheetinfo"><span id="info"></span><span id="winfo"></span></div>
+
+  <div class="logwrap">
+    <h2><span>Step log</span><span id="elapsed"></span></h2>
+    <pre id="log" aria-live="polite">Not run yet. Click "Run reconciliation".</pre>
+  </div>
+  <p class="note">The matching engine is a JavaScript port of the production Apps Script (a pure function, no spreadsheet calls). Matched orders are never re-matched; orders still missing a leg are retried every run; Unmatched Lines is rebuilt each run but keeps the analyst notes you type.</p>
+</div>
+
+<script>
+'use strict';
+// ===================== CONSTANTS (as in the script) =====================
+const MERCHANT = 'Merchant A', TEST_MERCHANT = 'Test Account', STD_FEE = 0.0005, MARGIN_FLAG = 0.005, TOL = 1e-6, DAY_MS = 86400000;
+const OP_RECEIPT = 'Fiat Sale Receipt';
+const ORDER_COLS = ['Order Id','Status','Merchant','Date (UTC)','Create Time (UTC)','Payout Ccy','Amount From','From Ccy','Amount To (user)','Payout Fee (fiat)','Channel Fiat Amount','User See Price','Our Fee (USDT)','Exchange Time','Exchange USDT In','Conversion Ref','Conversion Time','Conversion USDT','Conversion Rate','Exchange - Order','Gross Margin (USDT)','FX Spread (USDT)','Match Result','Note'];
+const REFUND_COLS = ['Order Id','Status','Create Time (UTC)','Exchange USDT In','Conversion USDT Out (fiat conv)','Reversal Ref','Reversal Time','Fiat Reconverted','USDT Back from Reversal','USDT Refunded to User','Net P&L (USDT)','Note','Refund Basis','Refund Withdrawal Time'];
+const UNMATCHED_COLS = ['Source','Time (UTC)','Reference','Description','USDT','Fiat','Reason / Action','Status','Analyst Notes'];
+const DAILY_COLS = ['Date (UTC)','Orders','USDT Received (Exchange)','USDT Converted (Provider)','Gross Margin','Our Fee','FX Spread','Margin (bps)','Refund Loss','Net Revenue','Net Margin (bps)','Open Orders','Day Status'];
+const LOG_COLS = ['Run Time (UTC)','Orders in export','New orders','Newly matched','Open orders','New refund rows','Daily rows added','Data cut-off (UTC)'];
+const IN_HEAD = {
+  Data_Orders: ['Order Id','Order Status','Merchant Name','Create Time','Amount From','Amount From Currency','Amount To','Amount To Currency','Payout Fee','Channel Fiat Amount','User See Price','Our Fee','Transaction Type'],
+  Data_Exchange: ['Time','Operation','Coin','Change'],
+  Data_Conversion: ['Transaction Ref','Currency','Convert from','Convert to','From Balance After Transaction','Status','Date Initialized'],
+  Data_Withdrawals: ['Time','Coin','Network','Amount','Fee','TXID','Status']
+};
+const IN_TABS = Object.keys(IN_HEAD), OUT_TABS = ['Summary','Orders','Refunds','Unmatched Lines','Daily Revenue','Run Log'];
+const IN_HINT = { Data_Orders:'Import the order-management export here', Data_Exchange:'Import the exchange transaction history here', Data_Conversion:'Import the conversion-provider log here', Data_Withdrawals:'Import the exchange withdrawal history here' };
+
+// ===================== HELPERS (ported) =====================
+function ms_(v) { if (v === null || v === undefined || v === '') return null; if (v instanceof Date) return v.getTime(); const s = String(v).trim(); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/); if (m) return Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]); const t = Date.parse(s); return isNaN(t) ? null : t; }
+function num_(v) { if (v === null || v === undefined || v === '') return null; if (typeof v === 'number') return v; const n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; }
+const k8_ = x => x.toFixed(8);
+const fmtT_ = t => new Date(t).toISOString().slice(0,16).replace('T',' ');
+const fmtS_ = t => new Date(t).toISOString().slice(0,19).replace('T',' ');
+const minutes_ = (a, b) => (b - a) / 60000;
+const dateOnly_ = t => Math.floor(t / DAY_MS) * DAY_MS;
+function greedy_(pairs) {
+  pairs.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]));
+  const ui = {}, uj = {}, out = {};
+  pairs.forEach(p => { if (ui[p[1]] || uj[p[2]]) return; ui[p[1]] = 1; uj[p[2]] = 1; out[p[1]] = p[2]; });
+  return out;
+}
+function combos_(arr, n) { const res = []; (function rec(start, cur) { if (cur.length === n) { res.push(cur.slice()); return; } for (let i = start; i < arr.length; i++) { cur.push(arr[i]); rec(i + 1, cur); cur.pop(); } })(0, []); return res; }
+function tableIndex_(header) { const ix = {}; header.forEach((h, i) => { const k = String(h).trim(); if (k && ix[k] === undefined) ix[k] = i; }); return ix; }
+function readTab_(inputs, name) {
+  const t = inputs[name];
+  if (!t || t.rows.length < 1) throw new Error('Tab "' + name + '" is empty - import the export first.');
+  return { ix: tableIndex_(t.head), rows: t.rows };
+}
+
+// ===================== READING THE INPUT TABS (ported) =====================
+function readOrdersExport_(inputs) {
+  const t = readTab_(inputs, 'Data_Orders'), ix = t.ix, out = [];
+  ['Order Id','Order Status','Merchant Name','Create Time','Amount From','Amount From Currency','Amount To','Amount To Currency','Payout Fee','Channel Fiat Amount','Our Fee'].forEach(c => { if (ix[c] === undefined) throw new Error('Data_Orders is missing column "' + c + '"'); });
+  t.rows.forEach(r => {
+    if (!r[ix['Order Id']]) return;
+    if (ix['Transaction Type'] !== undefined && r[ix['Transaction Type']] && r[ix['Transaction Type']] !== 'P2P_SELL') return;
+    out.push({ id:String(r[ix['Order Id']]), status:r[ix['Order Status']], merchant:r[ix['Merchant Name']], create:ms_(r[ix['Create Time']]), payoutCcy:r[ix['Amount To Currency']],
+      amtFrom:num_(r[ix['Amount From']]), fromCcy:r[ix['Amount From Currency']], amtTo:num_(r[ix['Amount To']]), feeFiat:num_(r[ix['Payout Fee']]), channelFiat:num_(r[ix['Channel Fiat Amount']]),
+      price:ix['User See Price'] !== undefined ? num_(r[ix['User See Price']]) : null, ourFee:num_(r[ix['Our Fee']]) });
+  });
+  return out;
+}
+function readExchange_(inputs) { const t = readTab_(inputs, 'Data_Exchange'), ix = t.ix, out = []; t.rows.forEach(r => { const tm = ms_(r[ix['Time']]); if (tm === null) return; out.push({ time:tm, op:r[ix['Operation']], coin:r[ix['Coin']], amt:num_(r[ix['Change']]) }); }); return out; }
+function readConv_(inputs) {
+  const t = readTab_(inputs, 'Data_Conversion'), ix = t.ix, out = [];
+  t.rows.forEach(r => {
+    const pair = String(r[ix['Currency']] || ''); if (!pair) return; const parts = pair.split(' to ');
+    out.push({ ref:String(r[ix['Transaction Ref']]), pair, fromCcy:parts[0], toCcy:parts[1] || '', srcAmt:num_(r[ix['Convert from']]), toAmt:num_(r[ix['Convert to']]),
+      fromBal:num_(r[ix['From Balance After Transaction']]), status:String(r[ix['Status']]).trim(), time:ms_(r[ix['Date Initialized']]) });
+  });
+  return out;
+}
+function readWithdrawals_(inputs) {
+  const t = inputs['Data_Withdrawals']; if (!t || t.rows.length < 1) return [];
+  const ix = tableIndex_(t.head), out = [];
+  t.rows.forEach(r => { const tm = ms_(r[ix['Time']]); if (tm === null) return; out.push({ time:tm, coin:r[ix['Coin']], network:r[ix['Network']], amt:num_(r[ix['Amount']]), fee:num_(r[ix['Fee']]) || 0, txid:String(r[ix['TXID']]), status:r[ix['Status']] }); });
+  return out;
+}
+function readExistingOrders_(wb) {
+  const out = { map:{}, count:0 };
+  wb.orders.forEach(o => { out.map[o.id] = Object.assign({}, o, { result:o.result || null, note:o.note || null, scRef:o.scRef || null }); out.count++; });
+  return out;
+}
+function readExistingRefunds_(wb) { const out = {}; wb.refunds.forEach(r => { out[r.id] = { revRef:r.revRef || null, basis:r.basis || '', wdTime:r.wdTime, refunded:r.refunded, note:r.note || '' }; }); return out; }
+function readExistingUnmatchedNotes_(wb) { const out = {}; wb.unmatched.forEach(u => { if (u.note) out[[u.src, u.time, u.ref || '', u.usdt].join('|')] = u.note; }); return out; }
+
+// ===================== THE ENGINE (faithful port of reconcile_) =====================
+function isComplete_(o) { const r = o.result || ''; return r === 'Matched' || r.indexOf('Test') === 0; }
+function reconcile_(ctx) {
+  const exp = ctx.orders, bin = ctx.bin, sc = ctx.sc, wd = ctx.wd || [], existing = ctx.existing || {}, exRefunds = ctx.existingRefunds || {};
+  const cnt = { binExact:0, binFuzzy:0, convMatched:0, retried:0 };
+  bin.forEach((b, i) => { b.i = i; }); sc.forEach((s, i) => { s.i = i; });
+  const wdOff = wd.filter(w => String(w.txid).indexOf('Off-chain transfer') === 0 && w.coin === 'USDT' && w.status === 'Completed');
+
+  // ---- merge export into the order set
+  const orders = {}, newIds = [], inExport = {};
+  Object.keys(existing).forEach(k => { orders[k] = existing[k]; });
+  exp.forEach(e => {
+    inExport[e.id] = 1;
+    let o = orders[e.id];
+    if (!o) {
+      o = { id:e.id, row:null, status:e.status, merchant:e.merchant, create:e.create, payoutCcy:e.payoutCcy, amtFrom:e.amtFrom, fromCcy:e.fromCcy, amtTo:e.amtTo, feeFiat:e.feeFiat,
+        channelFiat:e.channelFiat, price:e.price, ourFee:e.ourFee, binTime:null, binAmt:null, scRef:null, scTime:null, scUsdt:null, result:null, note:null };
+      orders[e.id] = o; newIds.push(e.id);
+    } else { o.status = e.status; if (o.ourFee === null || o.ourFee === undefined) o.ourFee = e.ourFee; }
+  });
+  const cutoff = Math.max.apply(null, exp.map(e => e.create));
+  const binMax = Math.max.apply(null, bin.map(b => b.time));
+  const scMax = Math.max.apply(null, sc.map(s => s.time));
+
+  const usedBin = {}, usedSc = {};
+  Object.keys(existing).forEach(k => { const o = existing[k]; if (o.binTime !== null && o.binAmt !== null) usedBin[o.binTime + '|' + k8_(o.binAmt)] = 1; if (o.scRef) usedSc[o.scRef] = 1; });
+  const todo = Object.keys(orders).map(k => orders[k]).filter(o => inExport[o.id] && !isComplete_(o));
+  todo.forEach(o => { o.isTodo = true; });
+  cnt.retried = todo.length - newIds.length;
+
+  // ---- exchange leg: exact USDT amount, receipt up to ~2 min before the order's create time
+  const elig = bin.filter(b => b.op === OP_RECEIPT && b.coin === 'USDT' && b.amt > 0 && !usedBin[b.time + '|' + k8_(b.amt)]);
+  const byAmt = {}; elig.forEach(b => { (byAmt[k8_(b.amt)] = byAmt[k8_(b.amt)] || []).push(b); });
+  let need = todo.filter(o => o.binAmt === null && o.fromCcy === 'USDT');
+  let pairs = [];
+  need.forEach((o, i) => { (byAmt[k8_(o.amtFrom)] || []).forEach(b => { const d = (o.create - b.time) / 1000; if (d >= -10 && d <= 120) pairs.push([Math.abs(d), i, b.i]); }); });
+  let got = greedy_(pairs);
+  Object.keys(got).forEach(i => { const b = bin[got[i]]; need[i].binTime = b.time; need[i].binAmt = b.amt; usedBin[b.time + '|' + k8_(b.amt)] = 1; cnt.binExact++; });
+  // fuzzy fallback -> flagged as an amount break
+  const left = need.filter(o => o.binAmt === null);
+  const rest = elig.filter(b => !usedBin[b.time + '|' + k8_(b.amt)]);
+  pairs = [];
+  left.forEach((o, i) => { rest.forEach(b => { const d = (o.create - b.time) / 1000; if (d >= -10 && d <= 60 && Math.abs(b.amt - o.amtFrom) / o.amtFrom < 0.01) pairs.push([Math.abs(d), i, b.i]); }); });
+  got = greedy_(pairs);
+  Object.keys(got).forEach(i => { const b = bin[got[i]]; left[i].binTime = b.time; left[i].binAmt = b.amt; usedBin[b.time + '|' + k8_(b.amt)] = 1; cnt.binFuzzy++; });
+
+  // ---- conversion leg: USDT -> payout ccy, fiat amount == order channel fiat amount
+  const scFwd = sc.filter(s => s.fromCcy === 'USDT' && ['USDC','USDT',''].indexOf(s.toCcy) < 0 && s.status === 'successful' && !usedSc[s.ref]);
+  need = todo.filter(o => o.scRef === null && o.fromCcy === 'USDT' && (o.binAmt !== null || o.merchant === TEST_MERCHANT));
+  pairs = [];
+  need.forEach((o, i) => { scFwd.forEach(s => { if (s.toCcy !== o.payoutCcy || Math.abs(s.toAmt - o.channelFiat) > 0.01) return; const d = (s.time - o.create) / 1000; if (d >= -10 && d <= 6 * 3600) pairs.push([Math.abs(d), i, s.i]); }); });
+  got = greedy_(pairs);
+  Object.keys(got).forEach(i => { const s = sc[got[i]]; need[i].scRef = s.ref; need[i].scTime = s.time; need[i].scUsdt = s.srcAmt; usedSc[s.ref] = 1; cnt.convMatched++; });
+
+  // ---- classify
+  todo.forEach(o => {
+    o.resultPrev = o.result;
+    const test = o.merchant === TEST_MERCHANT, notes = []; let res;
+    if (o.fromCcy !== 'USDT') notes.push(o.fromCcy + ' order - no ' + o.fromCcy + ' conversion in the provider log');
+    if (o.binAmt !== null && Math.abs(o.binAmt - o.amtFrom) > TOL) { res = 'Amount break'; notes.push('Exchange ' + o.binAmt.toFixed(8) + ' vs order ' + o.amtFrom.toFixed(8)); }
+    else if (test) res = 'Test - excluded';
+    else if (o.fromCcy !== 'USDT') res = 'Not reconcilable (non-USDT)';
+    else if (o.binAmt === null) res = o.create > binMax - 300000 ? 'Pending exchange data' : 'No exchange receipt';
+    else if (o.scRef === null) res = scMax < o.create + 3600000 ? 'Pending conversion' : 'No conversion';
+    else res = 'Matched';
+    o.result = res;
+    if (o.scTime && minutes_(o.create, o.scTime) >= 3) notes.push('Conversion ' + Math.round(minutes_(o.create, o.scTime)) + ' min after order');
+    if (o.binAmt && o.scUsdt !== null && o.status === 'SUCCESS' && !test) {
+      const gm = o.binAmt - o.scUsdt;
+      if (gm / o.binAmt > MARGIN_FLAG && gm > 0.5) notes.push('Gross margin ' + (gm / o.binAmt * 100).toFixed(2) + '% vs ~' + (STD_FEE * 100).toFixed(2) + '% standard - provider converted less USDT than received, check rate');
+    }
+    if ((o.status === 'FAIL' || o.status === 'REFUNDED') && !test) notes.push((o.status === 'FAIL' ? 'Failed' : 'Refunded') + ' - fiat reconverted to USDT, see Refunds tab');
+    if (!o.note) o.note = notes.length ? notes.join('; ') : null;
+  });
+
+  // ---- refunds: conversion reversal leg + exchange off-chain payout
+  const wdUsed = {}; const wdFree = w => !wdUsed[w.txid];
+  const refundOrders = Object.keys(orders).map(k => orders[k]).filter(o => (o.status === 'FAIL' || o.status === 'REFUNDED') && o.merchant !== TEST_MERCHANT).sort((a, b) => a.create - b.create);
+  const scRev = sc.filter(s => s.toCcy === 'USDT' && ['USDC','USDT',''].indexOf(s.fromCcy) < 0 && s.status === 'successful');
+  const revUsed = {};
+  Object.keys(exRefunds).forEach(id => { if (exRefunds[id].revRef) revUsed[exRefunds[id].revRef] = 1; });
+  const states = refundOrders.map(o => {
+    const ex = exRefunds[o.id] || null; let rev = null;
+    if (ex && ex.revRef) rev = scRev.filter(s => s.ref === ex.revRef)[0] || null;
+    if (!rev) {
+      const floor = o.scTime || o.create;
+      const c = scRev.filter(s => !revUsed[s.ref] && Math.abs(s.srcAmt - (o.channelFiat || 0)) < 0.01 && s.fromCcy === o.payoutCcy && s.time >= floor - 10000);
+      if (c.length) { rev = c.reduce((a, b) => b.time < a.time ? b : a); revUsed[rev.ref] = 1; }
+    }
+    const settled = !!(ex && /^(Manual|Actual|Exact|Probable)/.test(ex.basis) && ex.wdTime);
+    if (settled) wdOff.forEach(w => { if (w.time === ex.wdTime && ex.refunded !== null && Math.abs(w.amt - ex.refunded) < 1e-9) wdUsed[w.txid] = 1; });
+    return { o, rev, ex, settled, wd:null, basis:null };
+  });
+  states.forEach(st => {   // exact: withdrawal == USDT received (6dp truncation)
+    if (st.settled) return;
+    const x = st.o.binAmt || 0;
+    for (let i = 0; i < wdOff.length; i++) { const w = wdOff[i]; if (wdFree(w) && x && Math.abs(w.amt - x) < 1.1e-6 && w.amt <= x + 1e-9 && w.time >= st.o.create) { st.wd = w; st.basis = 'Exact (withdrawal = USDT received, 6dp)'; wdUsed[w.txid] = 1; break; } }
+  });
+  states.forEach(st => {   // probable: amount between reversal USDT and USDT received, after reversal
+    if (st.settled || st.wd || !st.rev) return;
+    const x = st.o.binAmt || 0, back = st.rev.toAmt;
+    const c = wdOff.filter(w => wdFree(w) && w.time >= st.rev.time && back * 0.99 <= w.amt && w.amt <= x + 1.1e-6);
+    if (c.length) { const w = c.reduce((a, b) => b.time < a.time ? b : a); st.wd = w; st.basis = 'Probable (amount and timing vs reversal)'; wdUsed[w.txid] = 1; }
+  });
+  const refunds = states.map(st => {
+    const o = st.o, rev = st.rev;
+    const r = { id:o.id, status:o.status, create:o.create, binIn:o.binAmt || 0, scOut:o.scUsdt || 0, revRef:rev ? rev.ref : null, revTime:rev ? rev.time : null, fiatBack:rev ? rev.srcAmt : null, usdtBack:rev ? rev.toAmt : 0, keep:st.settled, isNew:!st.ex };
+    if (st.settled) { r.refunded = st.ex.refunded; r.basis = st.ex.basis; r.wdTime = st.ex.wdTime; r.note = st.ex.note; }
+    else if (st.wd) { r.refunded = st.wd.amt; r.basis = st.basis; r.wdTime = st.wd.time; r.note = 'Refund paid out by exchange off-chain transfer ' + st.wd.txid.split(' ').pop(); }
+    else { r.refunded = o.binAmt || 0; r.basis = 'Assumed (no withdrawal found)'; r.wdTime = null; r.note = 'Refund payout not found in withdrawal history - confirm user was refunded'; }
+    return r;
+  });
+
+  // ---- unmatched lines
+  const live = Object.keys(orders).map(k => orders[k]).filter(o => o.merchant !== TEST_MERCHANT);
+  const firstLive = Math.min.apply(null, live.map(o => o.create));
+  const unm = [];
+  bin.forEach(b => {
+    const key = b.time + '|' + k8_(b.amt);
+    if (b.op === OP_RECEIPT && b.coin === 'USDT' && b.amt > 0) {
+      if (usedBin[key]) return;
+      let w = null;
+      for (let i = 0; i < wdOff.length; i++) { const c = wdOff[i]; if (wdFree(c) && Math.abs(c.amt - b.amt) < 1.1e-6 && c.amt <= b.amt + 1e-9 && c.time >= b.time) { w = c; break; } }
+      if (w) { wdUsed[w.txid] = 1; unm.push(['Exchange', b.time, '', b.op, b.amt, '', 'Refunded to sender: off-chain transfer ' + w.amt + ' at ' + fmtT_(w.time) + ' UTC (ref ' + w.txid.split(' ').pop() + ')', 'Resolved']); }
+      else if (b.time < firstLive) unm.push(['Exchange', b.time, '', b.op, b.amt, '', 'Before first live order; no order or conversion - likely test. Confirm.', 'Open']);
+      else if (b.time > cutoff - 300000) unm.push(['Exchange', b.time, '', b.op, b.amt, '', 'After order-export cutoff - carry to next recon', 'Carried']);
+      else unm.push(['Exchange', b.time, '', b.op, b.amt, '', 'USDT received, no order in export and no conversion - no payout made. Check admin for missing/cancelled order; refund or pay out.', 'Open']);
+    } else if (b.op !== OP_RECEIPT && b.coin === 'USDT') {
+      let reason = 'Internal transfer, not order flow. Confirm purpose.', status = 'Open';
+      if (b.amt < 0) {
+        const win = wdOff.filter(w => w.time >= b.time && w.time <= b.time + 3600000);
+        for (let n = 1; n <= 3 && status === 'Open'; n++) {
+          const hit = combos_(win, n).filter(cb => Math.abs(cb.reduce((s, w) => s + w.amt, 0) + b.amt) < 1e-4)[0];
+          if (hit) { reason = 'Sub-account transfer funding refund withdrawals: ' + hit.map(w => w.amt).join(' + '); status = 'Resolved'; }
+        }
+      }
+      unm.push(['Exchange', b.time, '', b.op, b.amt, '', reason, status]);
+    }
+  });
+  sc.forEach(s => {
+    if (usedSc[s.ref] || revUsed[s.ref] || s.status !== 'successful') return;
+    if ((s.fromCcy === 'USDT' && s.toCcy === 'USDC') || (s.toCcy === 'USDT' && s.fromCcy === 'USDC')) unm.push(['Conversion provider', s.time, s.ref, s.pair, s.srcAmt, s.toAmt, 'USDT/USDC treasury swap - not order flow', 'Resolved']);
+    else if (s.time > cutoff) unm.push(['Conversion provider', s.time, s.ref, s.pair, s.srcAmt, s.toAmt, 'After order-export cutoff (' + fmtT_(cutoff) + ' UTC) - carry to next recon', 'Carried']);
+    else unm.push(['Conversion provider', s.time, s.ref, s.pair, s.srcAmt, s.toAmt, 'Conversion with no matching order - investigate', 'Open']);
+  });
+  sc.forEach(s => { if (revUsed[s.ref]) unm.push(['Conversion provider', s.time, s.ref, s.pair, s.toAmt, s.srcAmt, 'Reversal of refunded/failed order - see Refunds tab', 'Resolved']); });
+  unm.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]);
+
+  const fwd = sc.filter(s => s.fromCcy === 'USDT' && ['USDC',''].indexOf(s.toCcy) < 0);
+  const lastFwd = fwd.reduce((a, b) => b.time > a.time ? b : a);
+  const wdOffIds = {}; wdOff.forEach(w => { wdOffIds[w.txid] = 1; });
+  const otherWd = wd.filter(w => !wdOffIds[w.txid]).reduce((s, w) => s + w.amt, 0);
+  return { orders, newIds, todo, inExport, refunds, unmatched:unm, cnt, stats:{ cutoff, binMax, scMax, lastFwd, otherWithdrawals:otherWd } };
+}
+
+// ===================== WORKBOOK (state that persists between runs) =====================
+function newWorkbook() { return { orders:[], refunds:[], unmatched:[], days:[], runLog:[], stats:null }; }
+function writeOrders_(wb, res) {
+  let newly = 0;
+  wb.orders.forEach(o => {   // existing rows: refresh Status, exchange/conversion columns, Match Result and Note in place
+    const n = res.orders[o.id]; if (!n || !res.inExport[o.id]) return;
+    o.status = n.status;
+    if (n.isTodo) {
+      o.binTime = n.binTime; o.binAmt = n.binAmt; o.scRef = n.scRef; o.scTime = n.scTime; o.scUsdt = n.scUsdt; o.result = n.result; o.note = n.note || '';
+      if (n.result === 'Matched' && n.resultPrev !== 'Matched') newly++;
+    }
+  });
+  res.newIds.forEach(id => {   // new rows appended at the bottom
+    const n = res.orders[id];
+    if (n.isTodo && n.result === 'Matched') newly++;
+    const o = {}; ['id','status','merchant','create','payoutCcy','amtFrom','fromCcy','amtTo','feeFiat','channelFiat','price','ourFee','binTime','binAmt','scRef','scTime','scUsdt','result'].forEach(k => { o[k] = n[k]; });
+    o.note = n.note || ''; wb.orders.push(o);
+  });
+  return newly;
+}
+function writeRefunds_(wb, res) { let nw = 0; wb.refunds = res.refunds.map(r => { if (r.isNew) nw++; return { id:r.id, status:r.status, create:r.create, binIn:r.binIn, scOut:r.scOut, revRef:r.revRef, revTime:r.revTime, fiatBack:r.fiatBack, usdtBack:r.usdtBack, refunded:r.refunded, note:r.note, basis:r.basis, wdTime:r.wdTime }; }); return nw; }
+function writeUnmatched_(wb, res, noteKeep) { wb.unmatched = res.unmatched.map(u => ({ src:u[0], time:u[1], ref:u[2], desc:u[3], usdt:u[4], fiat:u[5], reason:u[6], status:u[7], note:noteKeep[[u[0], u[1], u[2] || '', u[4]].join('|')] || '' })); }
+const refundNet = r => r.binIn - r.scOut + r.usdtBack - r.refunded;
+const bothLegs = o => o.binAmt !== null && o.scUsdt !== null && o.binAmt !== undefined && o.scUsdt !== undefined;
+const grossOf = o => (o.status === 'SUCCESS' && bothLegs(o)) ? o.binAmt - o.scUsdt : null;
+function dailyRows_(wb) {   // what the Daily Revenue formulas compute
+  const mer = wb.orders.filter(o => o.merchant === MERCHANT); if (!mer.length) return { days:[], rows:[], total:null };
+  const ds = mer.map(o => dateOnly_(o.create)), first = Math.min.apply(null, ds), last = Math.max.apply(null, ds), days = [];
+  for (let t = first; t <= last; t += DAY_MS) days.push(t);
+  const cutoff = wb.stats ? dateOnly_(wb.stats.cutoff) : 0, S = (a, f) => a.reduce((s, x) => s + f(x), 0);
+  const rows = days.map(d => {
+    const os = mer.filter(o => dateOnly_(o.create) === d), succ = os.filter(o => o.status === 'SUCCESS'), both = succ.filter(bothLegs);
+    const recv = S(both, o => o.binAmt), conv = S(both, o => o.scUsdt), gm = S(both, o => grossOf(o)), fee = S(both, o => o.ourFee || 0);
+    const loss = S(wb.refunds.filter(r => r.create >= d && r.create < d + DAY_MS), refundNet), open = os.filter(o => o.result !== 'Matched').length;
+    const net = gm + loss;
+    return { d, orders:succ.length, recv, conv, gm, fee, fx:gm - fee, gmBps:recv ? gm / recv * 1e4 : 0, loss, net, netBps:recv ? net / recv * 1e4 : 0, open, status:d < cutoff ? (open === 0 ? 'Final' : 'Open items') : 'Partial day' };
+  });
+  const T = k => S(rows, r => r[k]), recv = T('recv'), net = T('net');
+  return { days, rows, total:{ orders:T('orders'), recv, conv:T('conv'), gm:T('gm'), fee:T('fee'), fx:T('fx'), gmBps:recv ? T('gm') / recv * 1e4 : 0, loss:T('loss'), net, netBps:recv ? net / recv * 1e4 : 0, open:T('open') } };
+}
+function fingerprint_(wb) {   // hash of everything the run writes (not Run Log / analyst notes)
+  const j = JSON.stringify([wb.orders, wb.refunds, wb.unmatched.map(u => [u.src, u.time, u.ref, u.desc, u.usdt, u.fiat, u.reason, u.status]), dailyRows_(wb)]);
+  let h = 0x811c9dc5; for (let i = 0; i < j.length; i++) { h ^= j.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+function runRecon_(wb, inputs) {
+  const log = []; const L = (m, c) => log.push({ m, c });
+  const t0 = performance.now();
+  const ordersX = readOrdersExport_(inputs), bin = readExchange_(inputs), sc = readConv_(inputs), wd = readWithdrawals_(inputs);
+  L('▶ Spreadsheet time zone set to GMT (all times UTC)');
+  L('▶ Read Data_Orders: ' + ordersX.length + ' P2P orders   Data_Exchange: ' + bin.length + ' lines   Data_Conversion: ' + sc.length + ' lines   Data_Withdrawals: ' + wd.length + ' lines');
+  const before = fingerprint_(wb);
+  const ex = readExistingOrders_(wb), exRef = readExistingRefunds_(wb), noteKeep = readExistingUnmatchedNotes_(wb);
+  L('▶ Existing workbook: ' + ex.count + ' orders, ' + wb.refunds.length + ' refund rows, ' + Object.keys(noteKeep).length + ' analyst note(s) to keep');
+  const res = reconcile_({ orders:ordersX, bin, sc, wd, existing:ex.map, existingRefunds:exRef });
+  L('▶ Merge: ' + res.newIds.length + ' new order(s) to append, ' + (ordersX.length - res.newIds.length) + ' already in workbook (' + res.cnt.retried + ' still incomplete, retried; the rest are skipped)');
+  L('▶ Exchange leg: ' + res.cnt.binExact + ' exact-amount match(es), ' + res.cnt.binFuzzy + ' fuzzy (flagged Amount break)');
+  L('▶ Conversion leg: ' + res.cnt.convMatched + ' matched on payout currency + fiat amount');
+  const newly = writeOrders_(wb, res);
+  const refundNew = writeRefunds_(wb, res);
+  const bas = k => wb.refunds.filter(r => r.basis.indexOf(k) === 0).length;
+  L('▶ Refunds: ' + wb.refunds.length + ' (' + refundNew + ' new)  payout basis: exact ' + bas('Exact') + ' / probable ' + bas('Probable') + ' / assumed ' + bas('Assumed'));
+  writeUnmatched_(wb, res, noteKeep);
+  const stc = s => wb.unmatched.filter(u => u.status === s).length;
+  L('▶ Unmatched Lines rebuilt: ' + wb.unmatched.length + ' (open ' + stc('Open') + ', carried ' + stc('Carried') + ', resolved ' + stc('Resolved') + '); analyst notes re-attached');
+  wb.stats = res.stats;
+  const dr = dailyRows_(wb), newDays = dr.days.filter(d => wb.days.indexOf(d) < 0).length; wb.days = dr.days.slice();
+  L('▶ Daily Revenue: ' + dr.days.length + ' day row(s), ' + newDays + ' appended this run', newDays ? '' : '');
+  const openOrders = wb.orders.filter(o => o.merchant !== TEST_MERCHANT && o.result !== 'Matched').length;
+  const openUnm = stc('Open');
+  wb.runLog.push({ run:fmtS_(Date.now()), exp:ordersX.length, nw:res.newIds.length, newly, open:openOrders, refundNew, newDays, cutoff:res.stats.cutoff });
+  L('▶ Summary and Run Log updated');
+  const after = fingerprint_(wb);
+  L('');
+  L('Reconciliation done', 'done');
+  L('  Orders in export: ' + ordersX.length + '   New orders appended: ' + res.newIds.length + '   Newly matched: ' + newly);
+  L('  Open orders: ' + openOrders + '   New Daily Revenue rows: ' + newDays + '   Open unmatched lines: ' + openUnm, openOrders ? 'warn' : '');
+  L(before === after ? '  Workbook fingerprint ' + before + ' → ' + after + ': UNCHANGED (idempotent re-run, only a Run Log line was added)' : '  Workbook fingerprint ' + before + ' → ' + after + ': changed (' + res.newIds.length + ' new order(s), ' + newly + ' newly matched, ' + newDays + ' new day row(s))', before === after ? 'done' : '');
+  return { log, ms:performance.now() - t0, fp:after, unchanged:before === after };
+}
+
+// ===================== SAMPLE DATA GENERATOR (seeded) =====================
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function genExports(seed) {
+  const rng = mulberry32(seed >>> 0), ri = (a, b) => a + Math.floor(rng() * (b - a + 1)), rf = (a, b) => a + rng() * (b - a), pick = a => a[Math.floor(rng() * a.length)];
+  const DAYS = [Date.UTC(2026,11,15), Date.UTC(2026,11,16)];
+  const CC = { KES:{ rate:129.4, fee:[25,60] }, UGX:{ rate:3655, fee:[1000,2500] }, TZS:{ rate:2478, fee:[600,1500] } };
+  const orders = [], bin = [], conv = [], wd = [], used = new Set();
+  let ordN = 100400, convN = 500200, wdN = 81000;
+  const slot = (D, lo, hi) => { let s; do { s = ri(lo, hi); } while (used.has(D + ':' + s)); used.add(D + ':' + s); return D + s * 1000; };
+  const clk = (D, h, m, s) => D + ((h * 60 + m) * 60 + s) * 1000;
+  const wdId = () => 'Off-chain transfer ' + (++wdN) + String(ri(1000,9999));
+  function mkOrder(o) {
+    const ccy = o.ccy || pick(['KES','KES','KES','UGX','TZS']), from = o.from || 'USDT';
+    const amt = o.amt !== undefined ? o.amt : +rf(150, 6000).toFixed(2);
+    const scUsdt = +(amt * (o.scF !== undefined ? o.scF : (1 - 0.0005 - rf(0, 0.00025)))).toFixed(6);
+    const channelFiat = +(scUsdt * CC[ccy].rate * (1 + rf(-0.004, 0.004))).toFixed(2);
+    const feeFiat = ri(CC[ccy].fee[0], CC[ccy].fee[1]), amtTo = +(channelFiat - feeFiat).toFixed(2);
+    const rec = { id:'ORD-' + (++ordN), status:o.status || 'SUCCESS', merchant:o.merchant || MERCHANT, t:o.t, ccy, amt, from, amtTo, feeFiat, channelFiat, price:+(amtTo / amt).toFixed(4), ourFee:+(amt * 0.0005).toFixed(6), scUsdt };
+    orders.push(rec);
+    if (!o.noBin) bin.push({ t:o.t - (o.binLead !== undefined ? o.binLead : ri(8, 100)) * 1000, op:OP_RECEIPT, coin:from, amt:o.binAmt !== undefined ? o.binAmt : amt });
+    if (!o.noConv && from === 'USDT') { rec.convT = o.t + (o.convDelay !== undefined ? o.convDelay : ri(15, 200)) * 1000; conv.push({ t:rec.convT, pair:'USDT to ' + ccy, from:scUsdt, to:channelFiat, status:'successful', ref:'CV-' + (++convN) }); }
+    return rec;
+  }
+  function mkRefund(t, status, basis) {
+    const o = mkOrder({ t, status, convDelay:ri(20, 90), amt:+rf(300, 2500).toFixed(2) });
+    const revT = o.convT + ri(900, 2400) * 1000, back = +(o.scUsdt * (1 - 0.0008)).toFixed(6);
+    conv.push({ t:revT, pair:o.ccy + ' to USDT', from:o.channelFiat, to:back, status:'successful', ref:'CV-' + (++convN) });
+    if (basis !== 'assumed') {
+      const wt = revT + ri(300, 900) * 1000, wa = basis === 'exact' ? o.amt : +(o.amt - 0.9).toFixed(2);
+      wd.push({ t:wt, coin:'USDT', net:'Off-chain', amt:wa, fee:0, txid:wdId(), status:'Completed' });
+      if (basis === 'exact') bin.push({ t:wt - 240000, op:'Account Transfer', coin:'USDT', amt:-wa });
+    }
+  }
+  function genDay(di) {
+    const D = DAYS[di];
+    for (let i = 0; i < 12; i++) mkOrder({ t:slot(D, 1800, 82000) });
+    mkOrder({ t:slot(D, 8 * 3600, 20 * 3600), scF:1 - 0.012 });                   // margin well above standard
+    if (di === 0) {
+      mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), noBin:true, noConv:true });         // order with no exchange receipt
+      const a = +rf(400, 3000).toFixed(2); mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), amt:a, binAmt:+(a * 0.999).toFixed(2), binLead:ri(8, 50) }); // short payment
+      mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), from:'USDC' });                    // non-USDT order
+      mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), merchant:TEST_MERCHANT, amt:10, noBin:true });
+      mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), convDelay:ri(380, 520) });         // slow conversion
+      mkRefund(slot(D, 10 * 3600, 16 * 3600), 'FAIL', 'exact');
+      mkRefund(slot(D, 10 * 3600, 16 * 3600), 'REFUNDED', 'assumed');
+      bin.push({ t:slot(D, 11 * 3600, 17 * 3600), op:OP_RECEIPT, coin:'USDT', amt:+rf(200, 900).toFixed(2) });   // receipt with no order
+      conv.push({ t:slot(D, 11 * 3600, 17 * 3600), pair:'USDT to UGX', from:+rf(300, 900).toFixed(6), to:+rf(1e6, 3e6).toFixed(2), status:'successful', ref:'CV-' + (++convN) });
+      bin.push({ t:slot(D, 6 * 3600, 8 * 3600), op:'Deposit', coin:'USDT', amt:5000 });
+      conv.push({ t:slot(D, 12 * 3600, 14 * 3600), pair:'USDT to USDC', from:20000, to:20000, status:'successful', ref:'CV-' + (++convN) });
+    } else {
+      mkOrder({ t:slot(D, 9 * 3600, 20 * 3600), noBin:true, noConv:true });
+      mkRefund(slot(D, 10 * 3600, 16 * 3600), 'FAIL', 'probable');
+      const ra = +rf(150, 600).toFixed(2), rt = slot(D, 9 * 3600, 15 * 3600);
+      bin.push({ t:rt, op:OP_RECEIPT, coin:'USDT', amt:ra });                      // receipt with no order, returned to sender
+      wd.push({ t:rt + 1500000, coin:'USDT', net:'Off-chain', amt:ra, fee:0, txid:wdId(), status:'Completed' });
+      conv.push({ t:slot(D, 12 * 3600, 14 * 3600), pair:'USDC to USDT', from:12000, to:12000, status:'successful', ref:'CV-' + (++convN) });
+    }
+    wd.push({ t:slot(D, 7 * 3600, 9 * 3600), coin:'USDT', net:'On-chain', amt:15000, fee:1, txid:'0x' + Array.from({ length:20 }, () => '0123456789abcdef'[ri(0, 15)]).join(''), status:'Completed' });
+    // end-of-day story: an order whose conversion lands after the window, and a receipt that arrives just before its order does
+    mkOrder({ t:clk(D, 23, 12, ri(0, 40)), convDelay:19 * 60 + ri(0, 60) });
+    mkOrder({ t:clk(D, 23, 33, ri(0, 20)), binLead:ri(60, 100), convDelay:150 });
+  }
+  genDay(0); genDay(1);
+  // running balance on the conversion log
+  conv.sort((a, b) => a.t - b.t); let bal = 400000;
+  conv.forEach(c => { if (c.pair.endsWith(' to USDT')) bal += c.to; else bal -= c.from; c.bal = +bal.toFixed(2); });
+  const win = di => { const D = DAYS[di]; return { oEnd:clk(D, 23, 30, 0), bEnd:clk(D, 23, 40, 0), cEnd:clk(D, 23, 15, 0), label:'15 Dec 00:00' + (di ? ' to 16 Dec 23:30 UTC (rolling window incl. day 1)' : ' to 15 Dec 23:30 UTC (day 1)') }; };
+  const S = (a, f) => a.slice().sort((x, y) => x.t - y.t).map(f);
+  const make = di => { const w = win(di);
+    return { label:w.label, Data_Orders:S(orders.filter(o => o.t <= w.oEnd), o => [o.id, o.status, o.merchant, fmtS_(o.t), o.amt, o.from, o.amtTo, o.ccy, o.feeFiat, o.channelFiat, o.price, o.ourFee, 'P2P_SELL']),
+      Data_Exchange:S(bin.filter(b => b.t <= w.bEnd), b => [fmtS_(b.t), b.op, b.coin, b.amt]),
+      Data_Conversion:S(conv.filter(c => c.t <= w.cEnd), c => [c.ref, c.pair, c.from, c.to, c.bal, c.status, fmtS_(c.t)]),
+      Data_Withdrawals:S(wd.filter(x => x.t <= w.bEnd), x => [fmtS_(x.t), x.coin, x.net, x.amt, x.fee, x.txid, x.status]) }; };
+  return [make(0), make(1)];
+}
+
+// ===================== UI =====================
+const $ = id => document.getElementById(id);
+const st = { seed:11, sets:null, stage:0, imported:true, wb:null, tab:'Data_Orders', running:false, lastRun:null };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]);
+const fmt = v => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(8))) : (v === null || v === undefined ? '' : String(v));
+const f4 = v => v === null || v === undefined || v === '' ? '' : (Math.abs(v) < 5e-5 ? '0.0000' : v.toFixed(4));
+const f2 = v => v === null || v === undefined || v === '' ? '' : v.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const P = (cls, t) => ({ p:cls, t });
+function inputs() { return st.imported ? st.sets[st.stage] : null; }
+function inputTables() { const s = inputs(), o = {}; IN_TABS.forEach(t => { o[t] = { head:IN_HEAD[t], rows:s ? s[t] : [] }; }); return o; }
+
+function cell(v) {
+  if (v && typeof v === 'object') {
+    if (v.p) return '<td><span class="pill ' + v.p + '">' + esc(v.t) + '</span></td>';
+    if (v.w !== undefined) return '<td class="wrapc">' + esc(v.w) + '</td>';
+    if (v.note !== undefined) return '<td><input class="nt" type="text" data-nk="' + v.note + '" value="' + esc(v.v) + '" placeholder="Add a note…" aria-label="Analyst note for line ' + (v.note + 2) + '"></td>';
+    if (v.n !== undefined) return '<td class="num' + (v.n < 0 ? ' neg' : '') + '">' + esc(v.t) + '</td>';
+  }
+  return '<td' + (typeof v === 'number' ? ' class="num"' : '') + '>' + esc(fmt(v)) + '</td>';
+}
+const cellText = v => v && typeof v === 'object' ? (v.t !== undefined ? v.t : v.w !== undefined ? v.w : v.v) : fmt(v);
+function tableHtml(cols, rows, o) {
+  o = o || {}; const q = $('filter').value.trim().toLowerCase(); let shown = 0;
+  const body = rows.map((r, i) => {
+    if (q && !r.some(c => String(cellText(c)).toLowerCase().includes(q))) return '';
+    shown++; return '<tr' + (o.totalFirst && i === 0 ? ' class="total"' : '') + '><td class="rn">' + (i + 2) + '</td>' + r.map(cell).join('') + '</tr>';
+  }).join('');
+  const dataRows = rows.length - (o.totalFirst ? 1 : 0);
+  $('info').textContent = (q ? shown + ' of ' : '') + dataRows + ' data row' + (dataRows === 1 ? '' : 's') + ' · ' + cols.length + ' columns';
+  return '<table><thead><tr><th class="rn">1</th>' + cols.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>' +
+    (shown ? '' : '<div class="empty">No rows' + (q ? ' match the filter.' : '.') + '</div>') + (o.foot ? '<div class="foot">' + o.foot + '</div>' : '');
+}
+const resPill = r => P(r === 'Matched' ? 'ok' : /^Test|Not reconc/.test(r) ? 'mute' : /^Pending/.test(r) ? 'warn' : 'bad', r);
+function ordersRows() {
+  return st.wb.orders.map(o => {
+    const gm = grossOf(o), t = v => v === null || v === undefined ? '' : fmtS_(v);
+    return [o.id, o.status, o.merchant, fmtS_(dateOnly_(o.create)).slice(0, 10), fmtS_(o.create), o.payoutCcy, o.amtFrom, o.fromCcy, o.amtTo, o.feeFiat, o.channelFiat, o.price, o.ourFee,
+      t(o.binTime), o.binAmt === null ? '' : o.binAmt, o.scRef || '', t(o.scTime), o.scUsdt === null ? '' : o.scUsdt, o.scUsdt ? +(o.channelFiat / o.scUsdt).toFixed(4) : '',
+      o.binAmt === null ? '' : { n:o.binAmt - o.amtFrom, t:f4(o.binAmt - o.amtFrom) }, gm === null ? '' : f4(gm), gm === null ? '' : f4(gm - o.ourFee), resPill(o.result), { w:o.note || '' }];
+  });
+}
+function dailyRowsView() {
+  const d = dailyRows_(st.wb); if (!d.total) return [];
+  const R = (label, r) => [label, r.orders, f4(r.recv), f4(r.conv), f4(r.gm), f4(r.fee), f4(r.fx), r.gmBps.toFixed(2), { n:r.loss, t:f4(r.loss) }, f4(r.net), r.netBps.toFixed(2), r.open, r.status ? P(r.status === 'Final' ? 'ok' : r.status === 'Open items' ? 'bad' : 'warn', r.status) : ''];
+  return [R('Total', d.total)].concat(d.rows.map(r => R(fmtS_(r.d).slice(0, 10), r)));
+}
+function summaryData() {
+  const wb = st.wb, orders = wb.orders, mer = orders.filter(o => o.merchant === MERCHANT), succ = mer.filter(o => o.status === 'SUCCESS'), both = succ.filter(bothLegs);
+  const S = (a, f) => a.reduce((s, x) => s + f(x), 0), dr = dailyRows_(wb);
+  const matched = orders.filter(o => o.result === 'Matched').length, tests = orders.filter(o => o.merchant === TEST_MERCHANT).length;
+  const recv = S(both, o => o.binAmt), conv = S(both, o => o.scUsdt), gm = S(both, grossOf), fee = S(both, o => o.ourFee || 0), loss = S(wb.refunds, refundNet), net = gm + loss;
+  const un = wb.unmatched, s = wb.stats, lf = s.lastFwd;
+  const d1 = dr.days.length ? fmtS_(dr.days[0]).slice(0, 10) : '', d2 = dr.days.length ? fmtS_(dr.days[dr.days.length - 1]).slice(0, 10) : '';
+  const rows = [
+    ['P2P Reconciliation - ' + MERCHANT + ', ' + d1 + ' to ' + d2 + ' (UTC)', ''],
+    ['Sources: order-management export, conversion-provider log, exchange transaction history, exchange withdrawal history', ''], ['', ''],
+    ['Match results', ''], ['Orders in workbook', orders.length], ['Fully matched (order + exchange receipt + conversion)', matched], ['Test Account orders (excluded)', tests],
+    ['Order vs exchange amount breaks (USDT)', f4(S(orders, o => o.binAmt === null ? 0 : o.binAmt - o.amtFrom))], ['Open orders (not matched, excl. tests)', orders.length - matched - tests],
+    ['Revenue (USDT) - successful ' + MERCHANT + ' orders (with both legs)', ''], ['Successful orders', succ.length], ['USDT received on the exchange', f4(recv)], ['USDT converted by the provider', f4(conv)],
+    ['Gross margin', f4(gm)], ['  of which Our Fee (0.05%)', f4(fee)], ['  of which FX spread / rounding', f4(gm - fee)], ['Less: refund / failed-order reconversion loss', f4(loss)], ['Net revenue', f4(net)],
+    ['Net margin (bps of volume)', recv ? (net / recv * 1e4).toFixed(2) : '0.00'], ['', ''], ['Open items', ''],
+    ['Exchange inflows with no order - still open (USDT)', f4(S(un.filter(u => u.src === 'Exchange' && u.usdt > 0 && u.status === 'Open'), u => u.usdt))],
+    ['Refund payouts assumed, not evidenced by withdrawal history (USDT)', f4(S(wb.refunds.filter(r => r.basis.indexOf('Assumed') === 0), r => r.refunded))],
+    ['Lines carried to next recon (USDT)', f4(S(un.filter(u => u.status === 'Carried'), u => u.usdt))],
+    ['Provider USDT balance at last conversion (' + fmtT_(lf.time) + ' UTC)', f2(lf.fromBal)],
+    ['Other exchange withdrawals in file (treasury, not reconciled) - USDT/USDC', f2(Math.round(s.otherWithdrawals * 100) / 100)], ['Order export cut-off (UTC)', fmtS_(s.cutoff)]
+  ];
+  return { rows, orders:orders.length, matched, open:orders.length - matched - tests, net, bps:recv ? net / recv * 1e4 : 0, days:dr.days.length };
+}
+
+function renderStatus() {
+  const wb = st.wb, dr = dailyRows_(wb);
+  const fp = wb.runLog.length ? fingerprint_(wb) : '--------';
+  $('status').innerHTML = '<span>Workbook: <b>' + wb.orders.length + '</b> orders</span><span><b>' + wb.refunds.length + '</b> refund rows</span><span><b>' + dr.days.length + '</b> Daily Revenue row' + (dr.days.length === 1 ? '' : 's') + '</span><span><b>' + wb.runLog.length + '</b> run' + (wb.runLog.length === 1 ? '' : 's') + '</span><span>Fingerprint of written tabs: <b>' + fp + '</b></span>';
+}
+function tabCount(t) {
+  if (IN_TABS.includes(t)) return st.imported ? st.sets[st.stage][t].length : 0;
+  const wb = st.wb; if (!wb.runLog.length) return null;
+  return ({ Orders:wb.orders.length, Refunds:wb.refunds.length, 'Unmatched Lines':wb.unmatched.length, 'Daily Revenue':dailyRows_(wb).days.length, 'Run Log':wb.runLog.length })[t] ?? null;
+}
+function renderTabs() {
+  const mk = (t, cls) => { const n = tabCount(t), red = t === 'Unmatched Lines' && n && st.wb.unmatched.some(u => u.status === 'Open');
+    return '<button class="tab ' + cls + '" role="tab" data-tab="' + esc(t) + '" aria-selected="' + (st.tab === t) + '"' + (IN_TABS.includes(t) ? ' title="Grey Data_ tab: import target for an export"' : '') + '>' + esc(t) + (n !== null ? '<span class="n' + (red ? ' red' : '') + '">' + n + '</span>' : '') + '</button>'; };
+  $('tabs').innerHTML = '<div class="tabgrp"><span class="grplbl">Inputs</span>' + IN_TABS.map(t => mk(t, 'in')).join('') + '</div><div class="tabgrp"><span class="grplbl">Outputs</span>' + OUT_TABS.map(t => mk(t, 'out')).join('') + '</div>';
+}
+function renderSheet() {
+  const t = st.tab, el = $('sheet'); $('info').textContent = ''; el.setAttribute('aria-label', t + ' sheet');
+  $('winfo').textContent = st.imported ? 'Imported exports: ' + st.sets[st.stage].label : 'Data_ tabs are empty';
+  if (IN_TABS.includes(t)) {
+    const rows = st.imported ? st.sets[st.stage][t] : [];
+    if (!rows.length) { el.innerHTML = '<table><tbody><tr><td class="rn">1</td><td>' + esc(IN_HINT[t]) + '</td></tr></tbody></table><div class="empty">Tab is empty. Use <b>Import next exports</b> to load an export.</div>'; return; }
+    el.innerHTML = tableHtml(IN_HEAD[t], rows); return;
+  }
+  const wb = st.wb;
+  if (!wb.runLog.length) { el.innerHTML = '<div class="empty">This tab is empty until the first <b>Run reconciliation</b>.</div>'; return; }
+  if (t === 'Summary') return renderSummary();
+  if (t === 'Orders') el.innerHTML = tableHtml(ORDER_COLS, ordersRows());
+  else if (t === 'Refunds') el.innerHTML = wb.refunds.length ? tableHtml(REFUND_COLS, wb.refunds.map(r => [r.id, r.status, fmtS_(r.create), r.binIn, r.scOut, r.revRef || '', r.revTime === null ? '' : fmtS_(r.revTime), r.fiatBack === null ? '' : r.fiatBack, r.usdtBack, r.refunded, { n:refundNet(r), t:f4(refundNet(r)) }, { w:r.note }, P(r.basis.indexOf('Exact') === 0 ? 'ok' : r.basis.indexOf('Probable') === 0 ? 'warn' : 'bad', r.basis), r.wdTime === null ? '' : fmtS_(r.wdTime)])) : '<div class="empty">No refunds.</div>';
+  else if (t === 'Unmatched Lines') el.innerHTML = wb.unmatched.length ? tableHtml(UNMATCHED_COLS, wb.unmatched.map((u, i) => [u.src, fmtS_(u.time), u.ref, u.desc, u.usdt, u.fiat, { w:u.reason }, P(u.status === 'Open' ? 'bad' : u.status === 'Carried' ? 'warn' : 'ok', u.status), { note:i, v:u.note }])) : '<div class="empty">Nothing unmatched.</div>';
+  else if (t === 'Daily Revenue') el.innerHTML = tableHtml(DAILY_COLS, dailyRowsView(), { totalFirst:true, foot:'Row 2 is the running total, so appended days never collide with it. USDT columns count orders with both legs matched; orders still missing a leg show under Open Orders and clear once matched. A day is "Partial day" until the order export has moved past it.' });
+  else if (t === 'Run Log') el.innerHTML = tableHtml(LOG_COLS, wb.runLog.map(r => [r.run, r.exp, r.nw, r.newly, r.open, r.refundNew, r.newDays, fmtS_(r.cutoff)]));
+}
+function renderSummary() {
+  const d = summaryData(), q = $('filter').value.trim().toLowerCase();
+  const c = (k, v, cls) => '<div class="card ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+  let n = 0;
+  const rows = d.rows.map(r => { if (q && !(r[0] + ' ' + r[1]).toLowerCase().includes(q)) return ''; n++; const sec = r[1] === '' && r[0] !== '' && !/^\s/.test(r[0]) && !/^(P2P|Sources)/.test(r[0]); return '<tr' + (sec ? ' class="sec"' : '') + '><td>' + esc(r[0]) + '</td><td class="num">' + esc(fmt(r[1])) + '</td></tr>'; }).join('');
+  $('sheet').innerHTML = '<div class="cards">' + c('Orders in workbook', d.orders) + c('Fully matched', d.matched, 'ok') + c('Open orders', d.open, d.open ? 'bad' : 'ok') + c('Net revenue (USDT)', f2(d.net)) + c('Net margin (bps)', d.bps.toFixed(2)) + c('Daily rows', d.days) + '</div><table class="kv"><tbody>' + rows + '</tbody></table>';
+  $('info').textContent = n + ' summary lines';
+}
+function renderButtons() {
+  const last = st.stage === st.sets.length - 1;
+  $('impBtn').textContent = !st.imported ? 'Import day ' + (st.stage + 1) + ' exports' : last ? 'Day 2 exports imported' : 'Import next exports (day 2)';
+  $('impBtn').disabled = st.running || (st.imported && last);
+  $('clrBtn').disabled = st.running || !st.imported;
+  $('runBtn').disabled = st.running; $('newBtn').disabled = st.running;
+}
+function renderAll() { renderTabs(); renderSheet(); renderStatus(); renderButtons(); }
+function setTab(t) { st.tab = t; renderTabs(); renderSheet(); }
+function resetAll(seed) {
+  st.seed = seed; st.sets = genExports(seed); st.stage = 0; st.imported = true; st.wb = newWorkbook(); st.tab = 'Data_Orders';
+  $('log').textContent = 'New sample data (seed ' + seed + '). Day 1 exports are loaded in the grey Data_ tabs.\nClick "Run reconciliation".'; $('elapsed').textContent = '';
+  renderAll();
+}
+async function onRun() {
+  if (st.running) return;
+  st.running = true; renderButtons(); $('runBtn').textContent = 'Running…';
+  const logEl = $('log'); logEl.innerHTML = '';
+  let out;
+  try { out = runRecon_(st.wb, inputTables()); }
+  catch (e) { logEl.innerHTML = '<div class="err">⚠ Reconciliation stopped: ' + esc(e.message) + '</div>'; st.running = false; $('runBtn').textContent = '▶ Run reconciliation'; renderAll(); return; }
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const l of out.log) {
+    const d = document.createElement('div'); d.textContent = l.m || ' '; if (l.c) d.className = l.c; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+    if (!reduce) await new Promise(r => setTimeout(r, 70));
+  }
+  $('elapsed').textContent = 'finished in ' + (out.ms / 1000).toFixed(2) + 's';
+  st.lastRun = out; st.running = false; $('runBtn').textContent = '▶ Run reconciliation';
+  if (IN_TABS.includes(st.tab)) st.tab = 'Summary';
+  renderAll();
+}
+
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+$('tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const all = IN_TABS.concat(OUT_TABS), i = all.indexOf(st.tab), n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+  setTab(n); const b = document.querySelector('[data-tab="' + n + '"]'); if (b) b.focus();
+});
+$('runBtn').addEventListener('click', onRun);
+$('impBtn').addEventListener('click', () => {
+  if (!st.imported) st.imported = true; else if (st.stage < st.sets.length - 1) st.stage++;
+  $('log').textContent = 'Imported ' + st.sets[st.stage].label + ' into the Data_ tabs (File > Import > Replace current sheet).\nClick "Run reconciliation".'; $('elapsed').textContent = '';
+  renderAll();
+});
+$('clrBtn').addEventListener('click', () => { st.imported = false; $('log').textContent = 'Data_ tabs cleared. Import exports before the next run (a run on empty tabs stops with an error, as in the sheet).'; renderAll(); });
+$('newBtn').addEventListener('click', () => { const s = 1 + Math.floor(Math.random() * 9999); $('seed').value = s; resetAll(s); });
+$('seed').addEventListener('change', () => { const s = Math.max(1, Math.min(99999, parseInt($('seed').value, 10) || 11)); $('seed').value = s; resetAll(s); });
+$('filter').addEventListener('input', renderSheet);
+$('sheet').addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.nk; if (k !== undefined && k !== null && st.wb.unmatched[+k]) st.wb.unmatched[+k].note = e.target.value; });
+resetAll(11);
+</script>
+</body>
+</html>

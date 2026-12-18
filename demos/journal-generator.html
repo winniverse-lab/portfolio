@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Journal Generator — Demo</title>
+<script src="vendor/xlsx.full.min.js"></script>
+<style>
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222535;
+    --border: #2e3248;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --success: #3ecf8e;
+    --warn: #f5a623;
+    --danger: #f56565;
+    --text: #e8eaf0;
+    --muted: #7b82a0;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header .logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 13px; font-weight: 600;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); }
+  header span { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-left: 4px; }
+
+  .main { display: grid; grid-template-columns: 210px 1fr; flex: 1; overflow: hidden; }
+
+  nav { border-right: 1px solid var(--border); padding: 16px 0; display: flex; flex-direction: column; gap: 2px; }
+  nav .nav-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; padding: 8px 16px 4px; margin-top: 8px; }
+  nav button {
+    background: none; border: none; color: var(--muted); font-family: var(--sans); font-size: 13px;
+    padding: 8px 16px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s; border-left: 2px solid transparent; width: 100%;
+  }
+  nav button:hover { color: var(--text); background: var(--surface); }
+  nav button.active { color: var(--accent); background: rgba(79, 142, 247, 0.08); border-left-color: var(--accent); }
+  nav button .icon { font-size: 14px; width: 16px; text-align: center; }
+
+  .panel { padding: 28px 32px; overflow-y: auto; display: none; flex-direction: column; gap: 22px; }
+  .panel.active { display: flex; }
+  .panel-title { font-size: 18px; font-weight: 600; color: var(--text); }
+  .panel-desc { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+  .drop-zone {
+    border: 1.5px dashed var(--border); border-radius: 10px; padding: 30px; text-align: center;
+    cursor: pointer; transition: all 0.2s; background: var(--surface);
+  }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(79,142,247,0.05); }
+  .drop-zone .drop-icon { font-size: 28px; margin-bottom: 8px; }
+  .drop-zone p { font-size: 13px; color: var(--muted); }
+  .drop-zone strong { color: var(--text); }
+  .drop-zone input { display: none; }
+
+  .file-list { display: flex; flex-direction: column; gap: 6px; }
+  .file-item {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; font-size: 12px;
+  }
+  .file-item .fname { font-family: var(--mono); color: var(--text); }
+  .file-item .fmeta { color: var(--muted); margin-top: 2px; }
+  .file-item .remove-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+  .file-item .remove-btn:hover { color: var(--danger); }
+
+  .section { display: flex; flex-direction: column; gap: 10px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .section-title { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .section-hint { font-size: 11.5px; color: var(--muted); }
+
+  table.cfg { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.cfg th {
+    background: var(--surface2); color: var(--muted); padding: 7px 10px; text-align: left;
+    font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  table.cfg td { padding: 4px 6px; border-bottom: 1px solid var(--border); color: var(--text); }
+  table.cfg tr:last-child td { border-bottom: none; }
+  table.cfg input, table.cfg select {
+    width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+    padding: 6px 8px; font-size: 12px; font-family: var(--mono); color: var(--text); outline: none;
+  }
+  table.cfg input:focus, table.cfg select:focus { border-color: var(--accent); }
+  .cfg-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .cfg-scroll { max-height: 300px; overflow-y: auto; }
+  .row-flag td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .field input, .field select {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+    font-size: 13px; font-family: var(--mono); color: var(--text); outline: none;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+
+  .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .checkbox-row input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+
+  .btn {
+    padding: 10px 20px; border-radius: 7px; border: none; font-size: 13px; font-weight: 600;
+    font-family: var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #3d7de6; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 5px; }
+
+  .log-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px;
+    font-family: var(--mono); font-size: 11px; color: var(--muted); max-height: 160px; overflow-y: auto; line-height: 1.7;
+  }
+  .log-box .log-ok { color: var(--success); }
+  .log-box .log-warn { color: var(--warn); }
+  .log-box .log-err { color: var(--danger); }
+  .log-box .log-info { color: var(--accent); }
+
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+  .tag-blue { background: rgba(79,142,247,0.15); color: var(--accent); }
+  .tag-green { background: rgba(62,207,142,0.15); color: var(--success); }
+  .tag-warn { background: rgba(245,166,35,0.15); color: var(--warn); }
+  .tag-purple { background: rgba(124,92,252,0.15); color: var(--accent2); }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .stat-label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .stat-value { font-size: 19px; font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .toolbar .field { min-width: 130px; }
+  .toolbar input[type=text] { min-width: 180px; }
+
+  .preview-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: var(--mono); }
+  .preview-table th {
+    background: var(--surface2); color: var(--muted); padding: 6px 9px; text-align: left; font-weight: 600;
+    border-bottom: 1px solid var(--border); white-space: pre-line; position: sticky; top: 0;
+  }
+  .preview-table td { padding: 5px 9px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  .preview-table tr:hover td { background: var(--surface2); }
+  .preview-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; max-height: 480px; }
+
+  .group-section { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .group-summary {
+    cursor: pointer; list-style: none; padding: 12px 14px; background: var(--surface); display: flex;
+    align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px;
+  }
+  .group-summary::-webkit-details-marker { display: none; }
+  .group-summary:hover { background: var(--surface2); }
+  .group-summary .gtitle { font-weight: 600; color: var(--text); font-family: var(--mono); }
+  .group-summary .gmeta { color: var(--muted); font-size: 11.5px; display: flex; gap: 12px; }
+  .group-body { padding: 10px; background: var(--bg); }
+  .pager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+  .pager button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 5px; padding: 4px 9px; cursor: pointer; font-size: 11px; }
+  .pager button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .info-banner {
+    background: rgba(79,142,247,0.08); border: 1px solid rgba(79,142,247,0.2); border-radius: 8px;
+    padding: 12px 16px; font-size: 12px; color: var(--muted); line-height: 1.6;
+  }
+  .info-banner strong { color: var(--text); }
+  .warn-banner {
+    background: rgba(245,166,35,0.08); border: 1px solid rgba(245,166,35,0.25); border-radius: 8px;
+    padding: 12px 16px; font-size: 12px; color: var(--text); line-height: 1.6;
+  }
+  .demo-bar { background:#3a2f10; color:#f5d27a; font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid #5a4a1c; }
+  .demo-bar a { color:inherit; font-weight:600; margin-left:10px; }
+  .hint-line { font-size:13px; color:var(--muted); border-left:3px solid var(--accent); padding:2px 0 2px 10px; line-height:1.5; }
+  .hint-line strong { color:var(--text); }
+  .sample-card { background:linear-gradient(135deg, rgba(79,142,247,0.14), rgba(124,92,252,0.14)); border:1px solid var(--accent); border-radius:10px; padding:16px 18px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .sample-card .txt { flex:1; min-width:240px; font-size:12.5px; color:var(--muted); line-height:1.55; }
+  .sample-card .txt strong { color:var(--text); font-size:14px; display:block; margin-bottom:2px; }
+  .btn-big { padding:12px 22px; font-size:14px; }
+  .tag-ovr { background:rgba(124,92,252,0.18); color:#b6a3ff; margin-left:6px; }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  @media (max-width: 760px) {
+    header { padding:14px 16px; }
+    .main { grid-template-columns: 1fr; overflow:visible; }
+    nav { border-right:none; border-bottom:1px solid var(--border); flex-direction:row; padding:6px 8px; overflow-x:auto; }
+    nav .nav-label { display:none; }
+    nav button { width:auto; white-space:nowrap; border-left:none; border-bottom:2px solid transparent; }
+    nav button.active { border-bottom-color:var(--accent); }
+    .panel { padding:18px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+
+<header>
+  <div class="logo">CJ</div>
+  <h1>Crypto Journal Generator <span>demo</span></h1>
+</header>
+
+<div class="main">
+  <nav>
+    <div class="nav-label">Workflow</div>
+    <button class="active" onclick="switchTab('import')"><span class="icon">📥</span> Import &amp; Setup</button>
+    <button onclick="switchTab('journal')"><span class="icon">📒</span> Journal</button>
+  </nav>
+
+  <!-- ============ IMPORT & SETUP ============ -->
+  <div class="panel active" id="panel-import">
+    <div>
+      <div class="panel-title">Import &amp; Setup</div>
+      <div class="panel-desc">Drop in one or more raw exchange transaction exports (columns: User ID, Time, Account, Operation, Coin, Change, Remark). Review the mapping tables below, then generate the journal.</div>
+    </div>
+
+    <div class="hint-line"><strong>What this demo shows:</strong> a raw custody/exchange export is mapped to categories (with pattern-override rules), given COA and cash-flow labels and running balances, and turned into a journal ready for export.</div>
+
+    <div class="sample-card">
+      <div class="txt"><strong>Start here: load a generated sample export</strong>It builds a synthetic CSV (columns User ID, Time, Account, Operation, Coin, Change, Remark), adds it as a file and runs the same Generate Journal pipeline an uploaded file goes through. All users, wallets and amounts are made up.</div>
+      <button class="btn btn-primary btn-big" id="btn-sample" onclick="loadSampleExport()">▶ Load sample export</button>
+      <button class="btn btn-ghost" onclick="resetDemo()">Reset demo</button>
+    </div>
+
+    <div class="drop-zone" id="dz-raw" onclick="document.getElementById('fi-raw').click()">
+      <div class="drop-icon">📂</div>
+      <p><strong>Click to browse</strong> or drag files here</p>
+      <p>CSV or XLSX transaction history exports</p>
+      <input type="file" id="fi-raw" multiple accept=".csv,.xlsx,.xls" onchange="addFiles(this)">
+    </div>
+    <div class="file-list" id="fl-raw"></div>
+    <div class="log-box" id="log-raw"></div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">Operation → Category mapping</div>
+        <div class="section-hint">Every raw Operation value gets tagged with a category. New operations found in your file are added automatically — set their category before generating.</div>
+      </div>
+      <div class="cfg-wrap"><div class="cfg-scroll">
+        <table class="cfg" id="tbl-opmap">
+          <thead><tr><th style="width:40%">Operation</th><th>Default category</th><th style="width:70px"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div></div>
+      <button class="btn btn-ghost btn-sm" style="align-self:flex-start" onclick="addOpMapRow()">+ Add operation</button>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">Pattern override rules</div>
+        <div class="section-hint">Optional. If a row's Remark <em>or</em> raw Operation text contains the pattern below (case-insensitive), its category is overridden — checked top to bottom, first match wins. Use this for exceptions (e.g. a "Distribution" that's actually a loan repayment), and for exchanges that fold a free-text, date-specific description into Operation itself (e.g. "Settlement with Partner Co - 17 July to 19 July (Retail)") — a single rule matching "Settlement with Partner Co" covers every date range automatically instead of needing one entry per period.</div>
+      </div>
+      <div class="cfg-wrap"><div class="cfg-scroll">
+        <table class="cfg" id="tbl-overrides">
+          <thead><tr><th style="width:35%">Remark contains…</th><th>Override category</th><th style="width:70px"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div></div>
+      <button class="btn btn-ghost btn-sm" style="align-self:flex-start" onclick="addOverrideRow()">+ Add rule</button>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">Category → COA / Cash-flow rules</div>
+        <div class="section-hint">COA and Cash-flow Category text applied per category. The Category field doesn't need to be the exact category name — it's matched as a keyword contained in the category (e.g. a row keyed just "Customer" matches "Customer Funds"); an exact match always wins first, then keyword rows are checked in the order shown here. Incoming/Outgoing let a category read differently depending on whether the row is an inflow or outflow (leave them the same for non-directional categories like internal transfers).</div>
+      </div>
+      <div class="cfg-wrap"><div class="cfg-scroll">
+        <table class="cfg" id="tbl-catrules">
+          <thead><tr><th style="width:24%">Category</th><th style="width:26%">COA</th><th>Cash-flow (Inflow)</th><th>Cash-flow (Outflow)</th><th style="width:70px"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div></div>
+      <button class="btn btn-ghost btn-sm" style="align-self:flex-start" onclick="addCatRuleRow()">+ Add category</button>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">User directory</div>
+        <div class="section-hint">User IDs found in your file, auto-added. Fill in once — saved locally in this browser and reused for future imports.</div>
+      </div>
+      <div class="cfg-wrap"><div class="cfg-scroll">
+        <table class="cfg" id="tbl-userdir">
+          <thead><tr><th style="width:18%">User ID</th><th>Email</th><th>Region</th><th>Account Number</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">Opening balances (Qty)</div>
+        <div class="section-hint">Per User ID + Currency. Running Balance (Qty) in the journal starts from this value and carries forward. Saved locally so tomorrow's import continues from today's closing balance — update these after each run if needed.</div>
+      </div>
+      <div class="row" style="position:relative;">
+        <label style="font-size:11.5px;color:var(--muted);">Show currencies:</label>
+        <button type="button" class="btn btn-ghost btn-sm" id="opening-cur-dd-btn" onclick="toggleOpeningCurrencyDropdown(event)" style="justify-content:space-between; min-width:160px;">
+          <span id="opening-cur-dd-label">All currencies</span><span>▾</span>
+        </button>
+        <div id="opening-cur-dd-panel" style="display:none; position:absolute; top:100%; left:0; z-index:20; background:var(--surface2); border:1px solid var(--border); border-radius:8px; max-height:260px; overflow-y:auto; min-width:190px; margin-top:4px;">
+          <div style="display:flex; gap:6px; padding:8px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--surface2);">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="setAllOpeningCurrencies(true)">All</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="setAllOpeningCurrencies(false)">None</button>
+          </div>
+          <div id="opening-cur-dd-list" style="padding:6px 10px;"></div>
+        </div>
+      </div>
+      <div class="cfg-wrap"><div class="cfg-scroll">
+        <table class="cfg" id="tbl-opening">
+          <thead><tr><th style="width:22%">User ID</th><th style="width:22%">Currency</th><th>Opening balance (Qty)</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div></div>
+    </div>
+
+    <div class="row">
+      <button class="btn btn-primary" onclick="generateJournal()">📒 Generate Journal</button>
+      <button class="btn btn-ghost" onclick="clearAll()">Clear file(s)</button>
+    </div>
+  </div>
+
+  <!-- ============ JOURNAL ============ -->
+  <div class="panel" id="panel-journal">
+    <div>
+      <div class="panel-title">Journal</div>
+      <div class="panel-desc">Generated journal entries. Filter, split by currency/user, and export to CSV or Excel.</div>
+    </div>
+
+    <div id="journal-empty" class="info-banner">No journal generated yet — go to <strong>Import &amp; Setup</strong>, load a file, and click <strong>Generate Journal</strong>.</div>
+
+    <div id="journal-content" style="display:none; flex-direction:column; gap:22px;">
+      <div class="stat-grid" id="stat-grid"></div>
+      <div id="flag-banner"></div>
+
+      <div class="toolbar">
+        <label class="checkbox-row"><input type="checkbox" id="split-currency" onchange="renderJournal()"> Split by Currency</label>
+        <label class="checkbox-row"><input type="checkbox" id="split-user" onchange="renderJournal()"> Split by User ID</label>
+        <label class="checkbox-row"><input type="checkbox" id="aggregate-day" onchange="renderJournal()"> Aggregate by day</label>
+        <div id="dd-container-currency" class="field" style="position:relative;"></div>
+        <div id="dd-container-user" class="field" style="position:relative;"></div>
+        <div id="dd-container-category" class="field" style="position:relative;"></div>
+        <div class="field"><label>Search remarks</label><input type="text" id="filter-search" placeholder="e.g. Retail Partner" oninput="renderJournal()"></div>
+        <div style="flex:1"></div>
+        <button class="btn btn-ghost btn-sm" onclick="exportJournal('csv')">⬇ Export CSV</button>
+        <button class="btn btn-primary btn-sm" onclick="exportJournal('xlsx')">⬇ Export Excel</button>
+      </div>
+
+      <div id="journal-render"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Constants ────────────────────────────────────────────────────────────
+const LS = {
+  opmap: 'cjg_opmap', overrides: 'cjg_overrides', catrules: 'cjg_catrules',
+  userdir: 'cjg_userdir', opening: 'cjg_opening', openingCurFilter: 'cjg_opening_cur_filter'
+};
+
+const DEFAULT_OPMAP = {
+  'Exchange Convert': 'Customer Funds',
+  'Buy Crypto With Fiat': 'Customer Funds',
+  'Batch Transfer': 'Customer Funds',
+  'Deposit': 'Customer Funds',
+  'Sell Crypto to Fiat': 'Customer Funds',
+  'Withdraw': 'Customer Funds',
+  'Distribution': 'Customer Funds'
+};
+
+const DEFAULT_OVERRIDES = [
+  { pattern: 'Retail Partner', category: 'Prefunding to Convert for Retail Partner' },
+  { pattern: 'Settlement with Partner Co', category: 'Partner Settlement' },
+  { pattern: 'Gas fee', category: 'Network Fees' }
+];
+
+const DEFAULT_CATRULES = {
+  'Customer Funds': { coa: 'Customer fund liabilities / Crypto:2109', in: 'Customer Deposit', out: 'Customer Withdrawal' },
+  'Prefunding to Convert for Retail Partner': { coa: 'Deposits / Others:1109', in: 'Internal Transfer', out: 'Internal Transfer' },
+  'Partner Settlement': { coa: 'Intercompany receivable:1301', in: 'Partner Settlement (Incoming)', out: 'Partner Settlement (Outgoing)' },
+  'Network Fees': { coa: 'Network and gas expense:6120', in: 'Fee Rebate', out: 'Network Fees' },
+  'Unmapped': { coa: '', in: 'Needs Review', out: 'Needs Review' }
+};
+
+const RAW_ALIASES = {
+  userId: ['user id','userid','user_id'],
+  time: ['time','date','timestamp'],
+  account: ['account'],
+  operation: ['operation','op','type'],
+  coin: ['coin','currency','asset'],
+  change: ['change','amount','qty'],
+  remark: ['remark','remarks','note','notes']
+};
+
+const TEMPLATE_HEADERS = [
+  'Date','Region','Email','Account Number','Currency','Beneficiary USER ID/ Wallet Address',
+  'Description','Request Currency','Request Amount','Fees','Inflow\n(Qty)','Outflow\n(Qty)',
+  'Balance\n(Qty)','Reconciliation','Transaction Hash','Ledger Ref ID','Cash-flow Category','COA',
+  'Product / BU','Operation (source)'
+];
+
+const memStore = {};
+// ── State ────────────────────────────────────────────────────────────────
+let rawFiles = [];
+let opmap = loadJSON(LS.opmap, DEFAULT_OPMAP);
+let overrides = loadJSON(LS.overrides, DEFAULT_OVERRIDES);
+let catrules = loadJSON(LS.catrules, DEFAULT_CATRULES);
+let userdir = loadJSON(LS.userdir, {});
+let opening = loadJSON(LS.opening, {});
+let openingCurFilter = new Set(loadJSON(LS.openingCurFilter, []));
+
+let journalRows = [];   // full generated set
+let pageState = {};     // per-group-key pagination cursor
+let openingAtGenerationStart = {}; // opening balances as of the start of the last generateJournal() run
+
+// Demo: settings live in memory only (nothing is written to browser storage).
+function loadJSON(key, fallback) {
+  return JSON.parse(JSON.stringify(key in memStore ? memStore[key] : fallback));
+}
+function saveJSON(key, val) { memStore[key] = JSON.parse(JSON.stringify(val)); }
+
+// ── Tabs ─────────────────────────────────────────────────────────────────
+function switchTab(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  const navBtns = document.querySelectorAll('nav button');
+  navBtns[id === 'journal' ? 1 : 0].classList.add('active');
+}
+
+// ── Drag & drop / file handling ────────────────────────────────────────
+const dz = document.getElementById('dz-raw');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  handleFiles(Array.from(e.dataTransfer.files));
+});
+function addFiles(input) { handleFiles(Array.from(input.files)); input.value = ''; }
+function handleFiles(files) {
+  files.forEach(f => { if (!rawFiles.find(x => x.name === f.name && x.size === f.size)) rawFiles.push(f); });
+  renderFileList();
+}
+function renderFileList() {
+  const el = document.getElementById('fl-raw');
+  el.innerHTML = rawFiles.map((f,i) => `
+    <div class="file-item">
+      <div><div class="fname">${esc(f.name)}</div><div class="fmeta">${formatBytes(f.size)}</div></div>
+      <button class="remove-btn" onclick="removeFile(${i})">×</button>
+    </div>`).join('');
+}
+function removeFile(i) { rawFiles.splice(i,1); renderFileList(); }
+function clearAll() {
+  rawFiles = []; renderFileList();
+  document.getElementById('log-raw').innerHTML = '';
+}
+function log(msg, type='') {
+  const el = document.getElementById('log-raw');
+  el.innerHTML += `<div class="${type ? 'log-'+type : ''}">${esc(msg)}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+function formatBytes(b) { if (b<1024) return b+' B'; if (b<1024*1024) return (b/1024).toFixed(1)+' KB'; return (b/1024/1024).toFixed(1)+' MB'; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+// parseFloat() alone stops at the first non-numeric character, so a thousands-separated
+// value like " 157,934.00 " silently becomes 157 instead of 157934 — some exports quote
+// and comma-format large Change values this way. Strip separators/whitespace first.
+function parseAmount(v) {
+  const cleaned = String(v ?? '').replace(/,/g, '').trim();
+  return parseFloat(cleaned) || 0;
+}
+
+// ── File reading (CSV, parsed locally) ──────────────────────────────────
+function parseCsv(text) {
+  const out = []; let row = [], cur = '', q = false;
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); cur = ''; out.push(row); row = [];
+    } else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); out.push(row); }
+  return out.filter(r => r.some(v => v !== ''));
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const isCsv = /\.csv$/i.test(file.name);
+    if (!isCsv && !window.XLSX) { reject(new Error('Excel files need the bundled spreadsheet library; save the sheet as CSV instead.')); return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        if (!isCsv) {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          resolve({ rows, headers: rows.length ? Object.keys(rows[0]) : [] }); return;
+        }
+        const table = parseCsv(String(e.target.result));
+        if (!table.length) { resolve({ rows: [], headers: [] }); return; }
+        const headers = table[0].map(h => h.trim());
+        const rows = table.slice(1).map(cells => {
+          const o = {}; headers.forEach((h, k) => { o[h] = cells[k] === undefined ? '' : cells[k]; }); return o;
+        });
+        resolve({ rows, headers });
+      } catch(err) { reject(err); }
+    };
+    reader.onerror = () => reject(new Error('Could not read file'));
+    if (isCsv) reader.readAsText(file); else reader.readAsArrayBuffer(file);
+  });
+}
+
+function detectCol(headers, aliases) {
+  const lower = headers.map(h => h.toLowerCase().trim());
+  for (const a of aliases) {
+    const idx = lower.indexOf(a);
+    if (idx !== -1) return headers[idx];
+  }
+  return null;
+}
+
+// ── Export (CSV + a tiny dependency-free .xlsx writer) ──────────────────
+function cellText(v) { return v === undefined || v === null ? '' : String(v); }
+function toCsv(rows, headers) {
+  const q = v => { const t = cellText(v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  return [headers.map(q).join(',')].concat(rows.map(r => headers.map(h => q(r[h])).join(','))).join('\r\n');
+}
+function colName(n) { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEsc(t) { return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''); }
+function sheetXml(rows, headers) {
+  const all = [headers].concat(rows.map(r => headers.map(h => r[h])));
+  const body = all.map((row, ri) => '<row r="' + (ri + 1) + '">' + row.map((v, ci) => {
+    if (v === undefined || v === null || v === '') return '';
+    const ref = colName(ci) + (ri + 1);
+    return typeof v === 'number' && isFinite(v)
+      ? '<c r="' + ref + '"><v>' + v + '</v></c>'
+      : '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>';
+  }).join('') + '</row>').join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + body + '</sheetData></worksheet>';
+}
+let _crcTable = null;
+function crc32(bytes) {
+  if (!_crcTable) { _crcTable = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; _crcTable[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = _crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files) {
+  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0;
+  const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const local = Uint8Array.from([0x50,0x4b,3,4, 20,0, 0,8, 0,0, 0,0, 0x21,0, ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), 0,0]);
+    chunks.push(local, name, data);
+    central.push({ name, crc, size: data.length, offset });
+    offset += local.length + name.length + data.length;
+  });
+  let cdSize = 0;
+  central.forEach(c => {
+    const hdr = Uint8Array.from([0x50,0x4b,1,2, 20,0, 20,0, 0,8, 0,0, 0,0, 0x21,0, ...u32(c.crc), ...u32(c.size), ...u32(c.size), ...u16(c.name.length), 0,0, 0,0, 0,0, 0,0, 0,0,0,0, ...u32(c.offset)]);
+    chunks.push(hdr, c.name); cdSize += hdr.length + c.name.length;
+  });
+  chunks.push(Uint8Array.from([0x50,0x4b,5,6, 0,0, 0,0, ...u16(central.length), ...u16(central.length), ...u32(cdSize), ...u32(offset), 0,0]));
+  return new Blob(chunks, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function buildXlsx(sheets) {
+  const files = [
+    { name: '[Content_Types].xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name: '_rels/.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name: 'xl/workbook.xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheets.map((sh, i) => '<sheet name="' + xmlEsc(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>' }
+  ];
+  sheets.forEach((sh, i) => files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', text: sheetXml(sh.rows, sh.headers) }));
+  return zipStore(files);
+}
+function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 500);
+}
+function downloadAs(rows, headers, filename, format) {
+  if (format === 'csv') saveBlob(new Blob([toCsv(rows, headers)], { type: 'text/csv' }), filename + '.csv');
+  else saveBlob(buildXlsx([{ name: 'Journal', rows, headers }]), filename + '.xlsx');
+}
+
+// ── Settings tables: render + edit + persist ────────────────────────────
+function categoryOptions(selected) {
+  const cats = Object.keys(catrules);
+  return cats.map(c => `<option value="${esc(c)}" ${c===selected?'selected':''}>${esc(c)}</option>`).join('')
+    + `<option value="__new__">+ New category…</option>`;
+}
+
+function renderOpMapTable() {
+  const tb = document.querySelector('#tbl-opmap tbody');
+  tb.innerHTML = Object.keys(opmap).sort().map(op => `
+    <tr>
+      <td><input type="text" value="${esc(op)}" onchange="renameOpMapKey('${esc(op)}', this.value)"></td>
+      <td><select onchange="handleOpCatChange('${esc(op)}', this)">${categoryOptions(opmap[op])}</select></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="deleteOpMapRow('${esc(op)}')">Delete</button></td>
+    </tr>`).join('');
+}
+function handleOpCatChange(op, sel) {
+  if (sel.value === '__new__') {
+    const name = prompt('New category name:');
+    if (!name) { sel.value = opmap[op]; return; }
+    if (!catrules[name]) { catrules[name] = { coa: '', in: '', out: '' }; saveJSON(LS.catrules, catrules); renderCatRulesTable(); }
+    opmap[op] = name;
+  } else {
+    opmap[op] = sel.value;
+  }
+  saveJSON(LS.opmap, opmap);
+  renderOpMapTable();
+}
+function renameOpMapKey(oldKey, newKey) {
+  newKey = newKey.trim();
+  if (!newKey || newKey === oldKey) return;
+  opmap[newKey] = opmap[oldKey];
+  delete opmap[oldKey];
+  saveJSON(LS.opmap, opmap);
+  renderOpMapTable();
+}
+function deleteOpMapRow(op) { delete opmap[op]; saveJSON(LS.opmap, opmap); renderOpMapTable(); }
+function addOpMapRow() { opmap['New Operation ' + (Object.keys(opmap).length+1)] = Object.keys(catrules)[0] || ''; saveJSON(LS.opmap, opmap); renderOpMapTable(); }
+
+function renderOverridesTable() {
+  const tb = document.querySelector('#tbl-overrides tbody');
+  tb.innerHTML = overrides.map((r,i) => `
+    <tr>
+      <td><input type="text" value="${esc(r.pattern)}" onchange="overrides[${i}].pattern=this.value; saveJSON(LS.overrides, overrides)"></td>
+      <td><select onchange="handleOverrideCatChange(${i}, this)">${categoryOptions(r.category)}</select></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="overrides.splice(${i},1); saveJSON(LS.overrides, overrides); renderOverridesTable()">Delete</button></td>
+    </tr>`).join('');
+}
+function handleOverrideCatChange(i, sel) {
+  if (sel.value === '__new__') {
+    const name = prompt('New category name:');
+    if (!name) { sel.value = overrides[i].category; return; }
+    if (!catrules[name]) { catrules[name] = { coa:'', in:'', out:'' }; saveJSON(LS.catrules, catrules); renderCatRulesTable(); }
+    overrides[i].category = name;
+  } else overrides[i].category = sel.value;
+  saveJSON(LS.overrides, overrides);
+  renderOverridesTable();
+}
+function addOverrideRow() { overrides.push({ pattern: '', category: Object.keys(catrules)[0] || '' }); saveJSON(LS.overrides, overrides); renderOverridesTable(); }
+
+function renderCatRulesTable() {
+  const tb = document.querySelector('#tbl-catrules tbody');
+  tb.innerHTML = Object.keys(catrules).map(cat => {
+    const r = catrules[cat];
+    return `<tr>
+      <td><input type="text" value="${esc(cat)}" onchange="renameCatRuleKey('${esc(cat)}', this.value)"></td>
+      <td><input type="text" value="${esc(r.coa)}" onchange="catrules['${esc(cat)}'].coa=this.value; saveJSON(LS.catrules, catrules)"></td>
+      <td><input type="text" value="${esc(r.in)}" onchange="catrules['${esc(cat)}'].in=this.value; saveJSON(LS.catrules, catrules)"></td>
+      <td><input type="text" value="${esc(r.out)}" onchange="catrules['${esc(cat)}'].out=this.value; saveJSON(LS.catrules, catrules)"></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="deleteCatRuleRow('${esc(cat)}')">Delete</button></td>
+    </tr>`;
+  }).join('');
+}
+function renameCatRuleKey(oldKey, newKey) {
+  newKey = newKey.trim();
+  if (!newKey || newKey === oldKey) return;
+  catrules[newKey] = catrules[oldKey];
+  delete catrules[oldKey];
+  Object.keys(opmap).forEach(op => { if (opmap[op] === oldKey) opmap[op] = newKey; });
+  overrides.forEach(r => { if (r.category === oldKey) r.category = newKey; });
+  saveJSON(LS.catrules, catrules); saveJSON(LS.opmap, opmap); saveJSON(LS.overrides, overrides);
+  renderCatRulesTable(); renderOpMapTable(); renderOverridesTable();
+}
+function deleteCatRuleRow(cat) { delete catrules[cat]; saveJSON(LS.catrules, catrules); renderCatRulesTable(); renderOpMapTable(); renderOverridesTable(); }
+function addCatRuleRow() { catrules['New Category ' + (Object.keys(catrules).length+1)] = { coa:'', in:'', out:'' }; saveJSON(LS.catrules, catrules); renderCatRulesTable(); }
+
+function renderUserDirTable() {
+  const tb = document.querySelector('#tbl-userdir tbody');
+  tb.innerHTML = Object.keys(userdir).sort().map(uid => {
+    const u = userdir[uid];
+    return `<tr>
+      <td><input type="text" value="${esc(uid)}" disabled></td>
+      <td><input type="text" value="${esc(u.email||'')}" onchange="userdir['${esc(uid)}'].email=this.value; saveJSON(LS.userdir, userdir)"></td>
+      <td><input type="text" value="${esc(u.region||'')}" onchange="userdir['${esc(uid)}'].region=this.value; saveJSON(LS.userdir, userdir)"></td>
+      <td><input type="text" value="${esc(u.account||uid)}" onchange="userdir['${esc(uid)}'].account=this.value; saveJSON(LS.userdir, userdir)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function openingKey(uid, cur) { return uid + '||' + cur; }
+
+function openingCurrencies() {
+  return [...new Set(Object.keys(opening).map(k => k.split('||')[1]))].sort();
+}
+
+function renderOpeningCurrencyDropdown() {
+  const all = openingCurrencies();
+  // Default to showing everything the first time we see a currency; keep the user's narrowed choice otherwise.
+  const list = document.getElementById('opening-cur-dd-list');
+  list.innerHTML = all.map(c => `
+    <label class="checkbox-row" style="padding:3px 0; white-space:nowrap;">
+      <input type="checkbox" ${openingCurFilter.has(c)?'checked':''} onchange="toggleOpeningCurrency('${esc(c)}', this.checked)"> ${esc(c)}
+    </label>`).join('');
+  updateOpeningCurrencyLabel(all);
+}
+function updateOpeningCurrencyLabel(all) {
+  all = all || openingCurrencies();
+  const label = document.getElementById('opening-cur-dd-label');
+  if (openingCurFilter.size === all.length) label.textContent = 'All currencies';
+  else if (openingCurFilter.size === 0) label.textContent = 'None selected';
+  else if (openingCurFilter.size <= 2) label.textContent = [...openingCurFilter].join(', ');
+  else label.textContent = openingCurFilter.size + ' of ' + all.length + ' selected';
+}
+function toggleOpeningCurrency(c, checked) {
+  if (checked) openingCurFilter.add(c); else openingCurFilter.delete(c);
+  saveJSON(LS.openingCurFilter, [...openingCurFilter]);
+  updateOpeningCurrencyLabel();
+  renderOpeningTable();
+}
+function setAllOpeningCurrencies(all) {
+  const allCur = openingCurrencies();
+  openingCurFilter = new Set(all ? allCur : []);
+  saveJSON(LS.openingCurFilter, [...openingCurFilter]);
+  renderOpeningCurrencyDropdown();
+  renderOpeningTable();
+}
+function toggleOpeningCurrencyDropdown(e) {
+  e.stopPropagation();
+  const panel = document.getElementById('opening-cur-dd-panel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  const panel = document.getElementById('opening-cur-dd-panel');
+  const btn = document.getElementById('opening-cur-dd-btn');
+  if (panel && panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+    panel.style.display = 'none';
+  }
+});
+
+function renderOpeningTable() {
+  renderOpeningCurrencyDropdown();
+  const tb = document.querySelector('#tbl-opening tbody');
+  tb.innerHTML = Object.keys(opening).filter(k => openingCurFilter.has(k.split('||')[1])).sort().map(k => {
+    const [uid, cur] = k.split('||');
+    return `<tr>
+      <td><input type="text" value="${esc(uid)}" disabled></td>
+      <td><input type="text" value="${esc(cur)}" disabled></td>
+      <td><input type="text" value="${esc(opening[k])}" onchange="opening['${esc(k)}']=parseFloat(this.value)||0; saveJSON(LS.opening, opening)"></td>
+    </tr>`;
+  }).join('');
+}
+
+function seedSettingsFromRows(rawRows, cols) {
+  const ops = new Set(), users = new Set(), pairs = new Set();
+  rawRows.forEach(r => {
+    const op = String(r[cols.operation] ?? '').trim();
+    const uid = String(r[cols.userId] ?? '').trim();
+    const cur = String(r[cols.coin] ?? '').trim();
+    ops.add(op);
+    users.add(uid);
+    if (uid && cur) pairs.add(openingKey(uid, cur));
+  });
+  // Skip auto-adding an operation that a pattern override already covers — otherwise an
+  // exchange that folds a free-text/date-specific description into Operation (e.g. a new
+  // "Settlement with Partner Co - <date range>" string every period) would clutter this table
+  // with a fresh one-off row every single import instead of being handled by one rule.
+  ops.forEach(op => {
+    if (!op || op in opmap) return;
+    const matchesOverride = overrides.some(rule => rule.pattern && op.toLowerCase().includes(rule.pattern.toLowerCase()));
+    if (!matchesOverride) opmap[op] = 'Unmapped';
+  });
+  if (!catrules['Unmapped']) catrules['Unmapped'] = { coa:'', in:'Needs Review', out:'Needs Review' };
+  users.forEach(uid => { if (uid && !userdir[uid]) userdir[uid] = { email:'', region:'', account: uid }; });
+  const currenciesBefore = new Set(openingCurrencies());
+  pairs.forEach(k => { if (!(k in opening)) opening[k] = 0; });
+  // Show newly-discovered currencies by default; leave any previously-narrowed selection alone.
+  openingCurrencies().forEach(c => { if (!currenciesBefore.has(c)) openingCurFilter.add(c); });
+  saveJSON(LS.opmap, opmap); saveJSON(LS.userdir, userdir); saveJSON(LS.opening, opening); saveJSON(LS.openingCurFilter, [...openingCurFilter]);
+  renderOpMapTable(); renderOverridesTable(); renderCatRulesTable(); renderUserDirTable(); renderOpeningTable();
+}
+
+// ── Journal generation ───────────────────────────────────────────────────
+function resolveCategory(operation, remark) {
+  // Matched against BOTH remark and the raw Operation text — some exports fold a
+  // free-text, period-specific description straight into Operation (e.g. "Settlement
+  // with Partner Co - 17 July to 19 July (Retail)"), so a new distinct string appears every
+  // period and can never be pinned down by exact match in the Operation map.
+  for (const rule of overrides) {
+    if (!rule.pattern) continue;
+    const p = rule.pattern.toLowerCase();
+    if (remark.toLowerCase().includes(p) || operation.toLowerCase().includes(p)) return rule.category;
+  }
+  return opmap[operation] || 'Unmapped';
+}
+// Same lookup, but returns the rule that fired (or null) so the preview can show which rows were overridden.
+function matchingRule(operation, remark) {
+  for (const rule of overrides) {
+    if (!rule.pattern) continue;
+    const p = rule.pattern.toLowerCase();
+    if (remark.toLowerCase().includes(p) || operation.toLowerCase().includes(p)) return rule;
+  }
+  return null;
+}
+
+// Looks up the COA/Cash-flow rule for a resolved category. An exact match wins first;
+// otherwise the Category field in the rules table is treated as a keyword — the first
+// rule (in table order) whose keyword is contained in the category name applies. So a
+// row keyed just "Customer" covers "Customer Funds" without needing the exact string.
+function getCatRule(category) {
+  if (catrules[category]) return catrules[category];
+  const lower = category.toLowerCase();
+  for (const key of Object.keys(catrules).sort()) {
+    if (key && lower.includes(key.toLowerCase())) return catrules[key];
+  }
+  return { coa: '', in: '', out: '' };
+}
+
+function pad2(n) { return String(n).padStart(2,'0'); }
+
+// Recognizes the raw Time text as one of the export formats we've seen in the wild:
+// ISO "2026-07-10 00:00:24", ISO date-only "2026-07-10", or day-first slash form
+// "17/7/26 0:49" (no leading zeros, 2-digit year — what some regional Excel/exchange
+// exports produce). Values >12 in the first slash field confirm day-first, not
+// month-first. Returns {y,mo,d,h,mi,se} (numbers) or null if nothing matches.
+function parseFlexibleDateTime(raw) {
+  const s = String(raw ?? '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return { y:+m[1], mo:+m[2], d:+m[3], h:+m[4], mi:+m[5], se:+(m[6]||0) };
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return { y:+m[1], mo:+m[2], d:+m[3], h:0, mi:0, se:0 };
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m) return { y: pivotYear(m[3]), mo:+m[2], d:+m[1], h:+m[4], mi:+m[5], se:+(m[6]||0) };
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) return { y: pivotYear(m[3]), mo:+m[2], d:+m[1], h:0, mi:0, se:0 };
+  return null;
+}
+function pivotYear(yStr) {
+  if (yStr.length > 2) return +yStr;
+  const y = +yStr;
+  return (y < 70 ? 2000 : 1900) + y;
+}
+function fmtParsed(p) {
+  return `${p.y}-${pad2(p.mo)}-${pad2(p.d)} ${pad2(p.h)}:${pad2(p.mi)}:${pad2(p.se)}`;
+}
+
+function parseTime(v) {
+  if (v instanceof Date) return v;
+  const p = parseFlexibleDateTime(v);
+  // Built purely for chronological ordering (ts) — using local-timezone components is
+  // fine here since we never format from this object, only compare relative order.
+  if (p) return new Date(p.y, p.mo - 1, p.d, p.h, p.mi, p.se);
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+
+// Formats the transaction time WITHOUT round-tripping through UTC, so a wall-clock
+// value like "2026-07-10 00:00:24" from a CSV never shifts to the previous day
+// under a non-UTC browser/system timezone (Date/toISOString always converts to UTC).
+function formatDateTime(raw, dateObj) {
+  const p = parseFlexibleDateTime(raw);
+  if (p) return fmtParsed(p);
+  if (dateObj instanceof Date && !isNaN(dateObj)) {
+    // Value came from a spreadsheet reader, which encodes the sheet's naive date/time as UTC.
+    return fmtParsed({ y:dateObj.getUTCFullYear(), mo:dateObj.getUTCMonth()+1, d:dateObj.getUTCDate(), h:dateObj.getUTCHours(), mi:dateObj.getUTCMinutes(), se:dateObj.getUTCSeconds() });
+  }
+  return String(raw ?? '').trim();
+}
+
+async function generateJournal() {
+  if (!rawFiles.length) { alert('Add at least one raw transaction file first.'); return; }
+  document.getElementById('log-raw').innerHTML = '';
+  let allRows = [], cols = null;
+
+  for (const file of rawFiles) {
+    try {
+      log(`Reading ${file.name}…`, 'info');
+      const { rows, headers } = await readFile(file);
+      const detected = {
+        userId: detectCol(headers, RAW_ALIASES.userId),
+        time: detectCol(headers, RAW_ALIASES.time),
+        account: detectCol(headers, RAW_ALIASES.account),
+        operation: detectCol(headers, RAW_ALIASES.operation),
+        coin: detectCol(headers, RAW_ALIASES.coin),
+        change: detectCol(headers, RAW_ALIASES.change),
+        remark: detectCol(headers, RAW_ALIASES.remark)
+      };
+      const missing = Object.entries(detected).filter(([k,v]) => !v && k !== 'account' && k !== 'remark');
+      if (missing.length) { log(`✗ ${file.name}: couldn't detect column(s): ${missing.map(m=>m[0]).join(', ')}`, 'err'); continue; }
+      cols = cols || detected;
+      allRows = allRows.concat(rows);
+      log(`  +${rows.length.toLocaleString()} rows from ${file.name}`, 'ok');
+    } catch(e) {
+      log(`✗ ${file.name}: ${e.message}`, 'err');
+    }
+  }
+
+  if (!allRows.length || !cols) { log('No usable rows found.', 'err'); return; }
+
+  seedSettingsFromRows(allRows, cols);
+
+  // Build parsed rows
+  const parsed = allRows.map((r, idx) => {
+    const uid = String(r[cols.userId] ?? '').trim();
+    const cur = String(r[cols.coin] ?? '').trim();
+    const op = String(r[cols.operation] ?? '').trim();
+    const remark = String(cols.remark ? (r[cols.remark] ?? '') : '');
+    const timeRaw = r[cols.time];
+    const t = parseTime(timeRaw);
+    const change = parseAmount(r[cols.change]);
+    return { idx, uid, cur, op, remark, t, timeRaw, ts: t ? t.getTime() : idx, change };
+  }).filter(r => r.uid && r.cur);
+
+  // Running balance per (uid, cur), sorted by time
+  const groups = {};
+  parsed.forEach(r => { const k = openingKey(r.uid, r.cur); (groups[k] = groups[k] || []).push(r); });
+  // Snapshot the balances as they stood BEFORE this run, since `opening` gets rolled
+  // forward to each ledger's closing balance below (for next time) — daily aggregation
+  // needs the true pre-run opening balance for its first day, not the post-roll value.
+  openingAtGenerationStart = JSON.parse(JSON.stringify(opening));
+  Object.entries(groups).forEach(([k, arr]) => {
+    arr.sort((a,b) => a.ts - b.ts);
+    let bal = parseFloat(opening[k]) || 0;
+    arr.forEach(r => { bal += r.change; r.balance = bal; });
+  });
+
+  journalRows = parsed.sort((a,b) => a.ts - b.ts).map(r => {
+    const category = resolveCategory(r.op, r.remark);
+    const rule = getCatRule(category);
+    const dirLabel = r.change >= 0 ? rule.in : rule.out;
+    const reqAmount = Math.abs(r.change);
+    const u = userdir[r.uid] || {};
+    const flagged = category === 'Unmapped';
+    const viaRule = matchingRule(r.op, r.remark);
+    return {
+      uid: r.uid, cur: r.cur, op: r.op, category, ts: r.ts, flagged, remark: r.remark, overridden: !!viaRule, rulePattern: viaRule ? viaRule.pattern : '',
+      cells: {
+        // Blank fields are left as `undefined` rather than '' — SheetJS omits the cell
+        // entirely instead of writing a full <c><v></v></c> tag for nothing, which at
+        // 24k+ rows was the single biggest driver of exported file size.
+        'Date': formatDateTime(r.timeRaw, r.t),
+        'Region': u.region || undefined,
+        'Email': u.email || undefined,
+        'Account Number': u.account || r.uid,
+        'Currency': r.cur,
+        'Beneficiary USER ID/ Wallet Address': r.uid,
+        'Description': category,
+        'Request Currency': r.cur,
+        'Request Amount': reqAmount,
+        'Fees': undefined,
+        'Inflow\n(Qty)': r.change > 0 ? r.change : undefined,
+        'Outflow\n(Qty)': r.change < 0 ? -r.change : undefined,
+        'Balance\n(Qty)': r.balance,
+        'Reconciliation': 'Completed',
+        'Transaction Hash': undefined,
+        'Ledger Ref ID': undefined,
+        'Cash-flow Category': dirLabel || undefined,
+        'COA': rule.coa || undefined,
+        'Product / BU': /retail partner/i.test(r.remark) ? 'Retail Partner' : undefined,
+        'Operation (source)': r.op
+      }
+    };
+  });
+
+  // opening balances now roll forward to each group's closing balance for next run
+  Object.entries(groups).forEach(([k, arr]) => { if (arr.length) opening[k] = arr[arr.length-1].balance; });
+  saveJSON(LS.opening, opening);
+  renderOpeningTable();
+
+  log(`✓ Generated ${journalRows.length.toLocaleString()} journal rows across ${Object.keys(groups).length} user/currency ledgers.`, 'ok');
+  populateFilters();
+  switchToJournalTab();
+  renderJournal();
+}
+
+function switchToJournalTab() {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-journal').classList.add('active');
+  document.querySelectorAll('nav button')[1].classList.add('active');
+  document.getElementById('journal-empty').style.display = 'none';
+  document.getElementById('journal-content').style.display = 'flex';
+}
+
+// Generic multi-select-with-search dropdown, used for the Currency/User ID/Category
+// journal filters. Each instance tracks its own option list, current selection, and
+// in-panel search text, keyed by name (e.g. 'currency').
+const dd = {
+  currency: { label: 'Currency', all: [], selected: new Set(), search: '' },
+  user: { label: 'User ID', all: [], selected: new Set(), search: '' },
+  category: { label: 'Category', all: [], selected: new Set(), search: '' }
+};
+
+function ddShell(name) {
+  const d = dd[name];
+  return `
+    <label>${esc(d.label)}</label>
+    <button type="button" class="btn btn-ghost btn-sm" id="${name}-dd-btn" onclick="ddToggleOpen('${name}', event)" style="justify-content:space-between; min-width:160px;">
+      <span id="${name}-dd-label">All</span><span>▾</span>
+    </button>
+    <div id="${name}-dd-panel" style="display:none; position:absolute; top:100%; left:0; z-index:20; background:var(--surface2); border:1px solid var(--border); border-radius:8px; max-height:300px; overflow-y:auto; min-width:190px; margin-top:4px;">
+      <div style="padding:8px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--surface2); display:flex; flex-direction:column; gap:6px;">
+        <input type="text" placeholder="Type to filter…" oninput="ddSetSearch('${name}', this.value)" style="background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:6px 8px; font-size:12px; font-family:var(--mono); color:var(--text); outline:none;">
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="ddSetAll('${name}', true)">All</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="ddSetAll('${name}', false)">None</button>
+        </div>
+      </div>
+      <div id="${name}-dd-list" style="padding:6px 10px;"></div>
+    </div>`;
+}
+['currency','user','category'].forEach(name => {
+  document.getElementById('dd-container-' + name).innerHTML = ddShell(name);
+});
+
+function ddPopulate(name, values) {
+  const d = dd[name];
+  d.all = values;
+  const prior = [...d.selected].filter(v => values.includes(v));
+  d.selected = new Set(prior.length ? prior : values);
+  ddRenderList(name);
+}
+function ddRenderList(name) {
+  const d = dd[name];
+  const q = d.search.trim().toLowerCase();
+  const visible = q ? d.all.filter(v => v.toLowerCase().includes(q)) : d.all;
+  const list = document.getElementById(name + '-dd-list');
+  list.innerHTML = visible.length
+    ? visible.map(v => `
+      <label class="checkbox-row" style="padding:3px 0; white-space:nowrap;">
+        <input type="checkbox" ${d.selected.has(v)?'checked':''} onchange="ddToggleValue('${name}', '${esc(v)}', this.checked)"> ${esc(v)}
+      </label>`).join('')
+    : `<div style="color:var(--muted); font-size:12px; padding:6px 0;">No matches</div>`;
+  ddUpdateLabel(name);
+}
+function ddUpdateLabel(name) {
+  const d = dd[name];
+  const label = document.getElementById(name + '-dd-label');
+  if (d.selected.size === d.all.length) label.textContent = 'All';
+  else if (d.selected.size === 0) label.textContent = 'None selected';
+  else if (d.selected.size <= 2) label.textContent = [...d.selected].join(', ');
+  else label.textContent = d.selected.size + ' of ' + d.all.length + ' selected';
+}
+function ddToggleValue(name, value, checked) {
+  const d = dd[name];
+  if (checked) d.selected.add(value); else d.selected.delete(value);
+  ddUpdateLabel(name);
+  renderJournal();
+}
+function ddSetAll(name, all) {
+  const d = dd[name];
+  // "All"/"None" act on whatever the search has currently narrowed the list to,
+  // not the full option set, so you can e.g. search "US" then click All to select
+  // just USDC/USDT without affecting currencies outside the search.
+  const q = d.search.trim().toLowerCase();
+  const scope = q ? d.all.filter(v => v.toLowerCase().includes(q)) : d.all;
+  scope.forEach(v => all ? d.selected.add(v) : d.selected.delete(v));
+  ddRenderList(name);
+  renderJournal();
+}
+function ddSetSearch(name, text) {
+  dd[name].search = text;
+  ddRenderList(name);
+}
+function ddToggleOpen(name, e) {
+  e.stopPropagation();
+  const panel = document.getElementById(name + '-dd-panel');
+  const isOpening = panel.style.display === 'none';
+  ['currency','user','category'].forEach(n => { document.getElementById(n + '-dd-panel').style.display = 'none'; });
+  panel.style.display = isOpening ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  ['currency','user','category'].forEach(name => {
+    const panel = document.getElementById(name + '-dd-panel');
+    const btn = document.getElementById(name + '-dd-btn');
+    if (panel && panel.style.display !== 'none' && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+      panel.style.display = 'none';
+    }
+  });
+});
+
+function populateFilters() {
+  ddPopulate('currency', [...new Set(journalRows.map(r => r.cur))].sort());
+  ddPopulate('user', [...new Set(journalRows.map(r => r.uid))].sort());
+  ddPopulate('category', [...new Set(journalRows.map(r => r.category))].sort());
+}
+
+// ── Journal rendering ────────────────────────────────────────────────────
+function computeFiltered() {
+  const search = document.getElementById('filter-search').value.trim().toLowerCase();
+  return journalRows.filter(r =>
+    dd.currency.selected.has(r.cur) &&
+    dd.user.selected.has(r.uid) &&
+    dd.category.selected.has(r.category) &&
+    (!search || r.remark.toLowerCase().includes(search))
+  );
+}
+
+function renderStats(rows) {
+  const byCat = {};
+  rows.forEach(r => byCat[r.category] = (byCat[r.category]||0) + 1);
+  const flaggedCount = rows.filter(r => r.flagged).length;
+  const el = document.getElementById('stat-grid');
+  el.innerHTML = `
+    <div class="stat-card"><div class="stat-label">Rows</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
+    <div class="stat-card"><div class="stat-label">Currencies</div><div class="stat-value">${new Set(rows.map(r=>r.cur)).size}</div></div>
+    <div class="stat-card"><div class="stat-label">User IDs</div><div class="stat-value">${new Set(rows.map(r=>r.uid)).size}</div></div>
+    <div class="stat-card"><div class="stat-label">Rule overrides</div><div class="stat-value" style="color:var(--accent2)">${rows.filter(r => r.overridden).length}</div></div>
+    <div class="stat-card"><div class="stat-label">Needs review</div><div class="stat-value" style="color:${flaggedCount?'var(--warn)':'var(--text)'}">${flaggedCount}</div></div>
+    ` + Object.entries(byCat).map(([c,n]) => `<div class="stat-card"><div class="stat-label">${esc(c)}</div><div class="stat-value">${n.toLocaleString()}</div></div>`).join('');
+
+  const flagBanner = document.getElementById('flag-banner');
+  flagBanner.innerHTML = flaggedCount
+    ? `<div class="warn-banner">⚠ ${flaggedCount} row(s) are <strong>Unmapped</strong> — check the Operation → Category mapping in Import &amp; Setup.</div>`
+    : '';
+}
+
+function tableHtml(rows, tableId) {
+  const cols = TEMPLATE_HEADERS;
+  const displayHeaders = cols.map(h => h.replace(/\n/g,'<br>'));
+  return `<div class="preview-wrap"><table class="preview-table" id="${tableId}">
+    <thead><tr>${displayHeaders.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr class="${r.flagged?'row-flag':''}">${cols.map(c => `<td>${fmtCell(r.cells[c])}${c === 'Description' && r.overridden ? `<span class="tag tag-ovr" title="Category set by override rule: ${esc(r.rulePattern)}">rule</span>` : ''}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+function fmtCell(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined,{maximumFractionDigits:8});
+  return esc(v);
+}
+
+const PAGE_SIZE = 150;
+function paginated(rows, key) {
+  pageState[key] = pageState[key] || 0;
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  if (pageState[key] >= totalPages) pageState[key] = totalPages - 1;
+  const start = pageState[key] * PAGE_SIZE;
+  return { slice: rows.slice(start, start + PAGE_SIZE), page: pageState[key], totalPages };
+}
+function pagerHtml(key, totalPages, page) {
+  return `<div class="pager">
+    <span>Page ${page+1} / ${totalPages}</span>
+    <button ${page<=0?'disabled':''} onclick="changePage('${key}',-1)">‹ Prev</button>
+    <button ${page>=totalPages-1?'disabled':''} onclick="changePage('${key}',1)">Next ›</button>
+  </div>`;
+}
+function changePage(key, delta) {
+  pageState[key] = (pageState[key]||0) + delta;
+  renderJournal();
+}
+
+// Collapses granular per-transaction rows into one row per Day + User + Currency + Category
+// + direction (inflow/outflow) — mirrors the original journal template, which showed a single
+// net Incoming row and a single net Outgoing row per day rather than every transaction.
+// Balance is recomputed as a true running total per (User, Currency) wallet: the opening
+// balance for a day comes from the full unfiltered granular series (not just the filtered
+// rows), so narrowing to one category/search term never corrupts the wallet's real balance.
+function dayOf(dateStr) { return String(dateStr).slice(0, 10); }
+
+function buildDailyAggregate(filteredRows) {
+  const walletSeries = {};
+  journalRows.forEach(r => {
+    const key = r.uid + '||' + r.cur;
+    (walletSeries[key] = walletSeries[key] || []).push({ day: dayOf(r.cells['Date']), balance: r.cells['Balance\n(Qty)'], ts: r.ts });
+  });
+  Object.values(walletSeries).forEach(arr => arr.sort((a,b) => a.ts - b.ts));
+
+  function openingBalanceForDay(uid, cur, day) {
+    const arr = walletSeries[uid + '||' + cur] || [];
+    let bal = null;
+    for (const item of arr) { if (item.day < day) bal = item.balance; else break; }
+    return bal !== null ? bal : (parseFloat(openingAtGenerationStart[openingKey(uid, cur)]) || 0);
+  }
+
+  const walletDayGroups = {};
+  filteredRows.forEach(r => {
+    const day = dayOf(r.cells['Date']);
+    const key = r.uid + '||' + r.cur + '||' + day;
+    (walletDayGroups[key] = walletDayGroups[key] || { uid: r.uid, cur: r.cur, day, rows: [] }).rows.push(r);
+  });
+
+  const aggregated = [];
+  Object.keys(walletDayGroups).sort().forEach(key => {
+    const { uid, cur, day, rows } = walletDayGroups[key];
+    const subGroups = {};
+    rows.forEach(r => {
+      const dir = r.cells['Inflow\n(Qty)'] ? 'in' : 'out';
+      const subKey = r.category + '||' + dir;
+      (subGroups[subKey] = subGroups[subKey] || { category: r.category, dir, rows: [] }).rows.push(r);
+    });
+    let running = openingBalanceForDay(uid, cur, day);
+    // Sorting "category||dir" alphabetically also sorts 'in' before 'out' within a category,
+    // matching the template's Incoming-row-then-Outgoing-row convention.
+    Object.keys(subGroups).sort().forEach(subKey => {
+      const g = subGroups[subKey];
+      const inflow = g.dir === 'in' ? g.rows.reduce((s,r) => s + (r.cells['Inflow\n(Qty)']||0), 0) : 0;
+      const outflow = g.dir === 'out' ? g.rows.reduce((s,r) => s + (r.cells['Outflow\n(Qty)']||0), 0) : 0;
+      running += inflow - outflow;
+      const first = g.rows[0];
+      const rule = getCatRule(g.category);
+      const ops = [...new Set(g.rows.map(r => r.op))].sort().join(', ');
+      const hasPartner = g.rows.some(r => r.cells['Product / BU'] === 'Retail Partner');
+      aggregated.push({
+        uid, cur, op: ops, category: g.category, ts: first.ts,
+        flagged: g.rows.some(r => r.flagged),
+        overridden: g.rows.some(r => r.overridden), rulePattern: [...new Set(g.rows.map(r => r.rulePattern).filter(Boolean))].join(', '),
+        remark: [...new Set(g.rows.map(r => r.remark).filter(Boolean))].join(' | '),
+        cells: {
+          'Date': day,
+          'Region': first.cells['Region'],
+          'Email': first.cells['Email'],
+          'Account Number': first.cells['Account Number'],
+          'Currency': cur,
+          'Beneficiary USER ID/ Wallet Address': uid,
+          'Description': g.category,
+          'Request Currency': cur,
+          'Request Amount': inflow || outflow,
+          'Fees': undefined,
+          'Inflow\n(Qty)': inflow || undefined,
+          'Outflow\n(Qty)': outflow || undefined,
+          'Balance\n(Qty)': running,
+          'Reconciliation': 'Completed',
+          'Transaction Hash': undefined,
+          'Ledger Ref ID': undefined,
+          'Cash-flow Category': (g.dir === 'in' ? rule.in : rule.out) || undefined,
+          'COA': rule.coa || undefined,
+          'Product / BU': hasPartner ? 'Retail Partner' : undefined,
+          'Operation (source)': ops
+        }
+      });
+    });
+  });
+  return aggregated;
+}
+
+function splitGroups(rows, byUser, byCurrency) {
+  const groups = {};
+  rows.forEach(r => {
+    const parts = [];
+    if (byUser) parts.push('User ' + r.uid);
+    if (byCurrency) parts.push(r.cur);
+    const key = parts.join(' — ') || 'All';
+    (groups[key] = groups[key] || []).push(r);
+  });
+  return Object.keys(groups).sort().map(key => ({ key, rows: groups[key] }));
+}
+
+function renderJournal() {
+  if (!journalRows.length) return;
+  let filtered = computeFiltered();
+  if (document.getElementById('aggregate-day').checked) filtered = buildDailyAggregate(filtered);
+  renderStats(filtered);
+  const byCurrency = document.getElementById('split-currency').checked;
+  const byUser = document.getElementById('split-user').checked;
+  const container = document.getElementById('journal-render');
+
+  if (!byCurrency && !byUser) {
+    const { slice, page, totalPages } = paginated(filtered, 'flat');
+    container.innerHTML = tableHtml(slice, 'tbl-flat') + pagerHtml('flat', totalPages, page);
+    return;
+  }
+
+  const groupList = splitGroups(filtered, byUser, byCurrency);
+  const groups = {}; groupList.forEach(g => groups[g.key] = g.rows);
+  const sortedKeys = groupList.map(g => g.key);
+  container.innerHTML = sortedKeys.map(key => {
+    const grp = groups[key];
+    const inflow = grp.reduce((s,r)=> s + (r.cells['Inflow\n(Qty)']||0), 0);
+    const outflow = grp.reduce((s,r)=> s + (r.cells['Outflow\n(Qty)']||0), 0);
+    const closing = grp.length ? grp[grp.length-1].cells['Balance\n(Qty)'] : 0;
+    const gkey = 'grp_' + key;
+    const { slice, page, totalPages } = paginated(grp, gkey);
+    return `<details class="group-section" open>
+      <summary class="group-summary">
+        <span class="gtitle">${esc(key)}</span>
+        <span class="gmeta">
+          <span>${grp.length.toLocaleString()} rows</span>
+          <span>In: ${inflow.toLocaleString(undefined,{maximumFractionDigits:6})}</span>
+          <span>Out: ${outflow.toLocaleString(undefined,{maximumFractionDigits:6})}</span>
+          <span>Closing bal: ${Number(closing).toLocaleString(undefined,{maximumFractionDigits:6})}</span>
+        </span>
+      </summary>
+      <div class="group-body">
+        ${tableHtml(slice, 'tbl_' + gkey)}
+        ${pagerHtml(gkey, totalPages, page)}
+      </div>
+    </details>`;
+  }).join('');
+}
+
+// Excel sheet names: max 31 chars, no : \ / ? * [ ], must be unique per workbook.
+function sheetName(key, used) {
+  let name = key.replace(/[:\\/?*[\]]/g, '-').slice(0, 31);
+  let base = name, n = 2;
+  while (used.has(name)) { const suffix = '~' + n++; name = base.slice(0, 31 - suffix.length) + suffix; }
+  used.add(name);
+  return name;
+}
+
+function exportJournal(format) {
+  if (!journalRows.length) { alert('Generate a journal first.'); return; }
+  let filtered = computeFiltered();
+  if (!filtered.length) { alert('No rows match the current filters.'); return; }
+  if (document.getElementById('aggregate-day').checked) filtered = buildDailyAggregate(filtered);
+  const byCurrency = document.getElementById('split-currency').checked;
+  const byUser = document.getElementById('split-user').checked;
+  const stamp = new Date().toISOString().slice(0,10);
+  const filenameBase = 'Crypto_Journal_' + stamp;
+
+  if (!byCurrency && !byUser) {
+    downloadAs(filtered.map(r => r.cells), TEMPLATE_HEADERS, filenameBase, format);
+    return;
+  }
+
+  const groupList = splitGroups(filtered, byUser, byCurrency);
+
+  if (format === 'xlsx') {
+    // One sheet per split group, so the workbook actually reflects the split.
+    const used = new Set();
+    const sheets = groupList.map(g => ({ name: sheetName(g.key, used), rows: g.rows.map(r => r.cells), headers: TEMPLATE_HEADERS }));
+    saveBlob(buildXlsx(sheets), filenameBase + '.xlsx');
+  } else {
+    // CSV is a single flat file with no sheet concept — group the rows together
+    // with a labeled separator row between groups so the split is still visible.
+    const rows = [];
+    groupList.forEach((g, i) => {
+      if (i > 0) rows.push({ [TEMPLATE_HEADERS[0]]: '' });
+      rows.push({ [TEMPLATE_HEADERS[0]]: '=== ' + g.key + ' ===' });
+      g.rows.forEach(r => rows.push(r.cells));
+    });
+    downloadAs(rows, TEMPLATE_HEADERS, filenameBase, format);
+    log('CSV has no tabs, so groups are stacked in one file with "=== group ===" separators — use Export Excel for one sheet per group.', 'info');
+  }
+}
+
+// ── Sample data (synthetic) ──────────────────────────────────────────────
+function mulberry32(a) { return function() { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SAMPLE_USERS = [
+  { id: '300114', name: 'Alex Demo', region: 'SG' },
+  { id: '300287', name: 'Sam Sample', region: 'EU' },
+  { id: '300455', name: 'Jordan Example', region: 'US' },
+  { id: '300602', name: 'Taylor Test', region: 'HK' }
+];
+function buildSampleCsv() {
+  const rnd = mulberry32(20260713);
+  const rows = [];
+  const amt = (lo, hi, dp) => +(lo + rnd() * (hi - lo)).toFixed(dp);
+  const p2 = n => String(n).padStart(2, '0');
+  const stamp = (day, slash) => {
+    const h = 6 + Math.floor(rnd() * 15), m = Math.floor(rnd() * 60), sec = Math.floor(rnd() * 60);
+    return slash ? day + '/7/26 ' + h + ':' + p2(m) : '2026-07-' + p2(day) + ' ' + p2(h) + ':' + p2(m) + ':' + p2(sec);
+  };
+  const add = (uid, day, acct, op, coin, change, remark, slash) => rows.push([uid, stamp(day, slash), acct, op, coin, change, remark || '']);
+  const num = (v, dp) => v.toFixed(dp);
+  [13, 14, 15, 16, 17].forEach((day, di) => {
+    SAMPLE_USERS.forEach((u, ui) => {
+      const slash = (di + ui) % 4 === 0;                    // some rows use the day-first export format
+      const dep = amt(20000, 250000, 2);
+      add(u.id, day, 'Funding', 'Deposit', rnd() > 0.5 ? 'USDT' : 'USDC', dep > 150000 ? '"' + dep.toLocaleString('en-US', { minimumFractionDigits: 2 }) + '"' : num(dep, 2), 'Wire in', slash);
+      add(u.id, day, 'Spot', 'Buy Crypto With Fiat', 'BTC', num(amt(0.05, 1.2, 6), 6), 'Card purchase', false);
+      if (rnd() > 0.35) {
+        const t = stamp(day, false), usd = amt(8000, 60000, 2);
+        rows.push([u.id, t, 'Spot', 'Exchange Convert', 'USDT', '-' + num(usd, 2), '']);
+        rows.push([u.id, t, 'Spot', 'Exchange Convert', 'ETH', num(usd / 3150, 6), '']);
+      }
+      if (rnd() > 0.4) add(u.id, day, 'Funding', 'Withdraw', 'USDT', '-' + num(amt(5000, 80000, 2), 2), 'Customer withdrawal', false);
+      if (rnd() > 0.55) add(u.id, day, 'Spot', 'Sell Crypto to Fiat', 'BTC', '-' + num(amt(0.02, 0.3, 6), 6), '', false);
+      if (rnd() > 0.7) add(u.id, day, 'Funding', 'Batch Transfer', 'USDC', '-' + num(amt(2000, 40000, 2), 2), 'Payout batch ' + (100 + di * 7 + ui), false);
+    });
+  });
+  // Specials that exercise the rule overrides and the review flag
+  add('300114', 13, 'Funding', 'Distribution', 'USDC', num(500000, 2), 'Retail Partner prefund tranche 1', false);   // override: Retail Partner
+  add('300114', 15, 'Funding', 'Distribution', 'USDC', '-' + num(125000, 2), 'Retail Partner prefund return', false);   // override
+  add('300287', 14, 'Funding', 'Distribution', 'USDC', num(1840.55, 2), 'Quarterly volume rebate', false);             // plain Distribution -> Customer Funds
+  add('300455', 14, 'Funding', 'Settlement with Partner Co - 13 July to 14 July (Retail)', 'USDC', '-' + num(120000.5, 2), '', false);  // override on Operation text
+  add('300455', 17, 'Funding', 'Settlement with Partner Co - 15 July to 17 July (Retail)', 'USDC', num(96450.25, 2), '', false);        // same rule, new date range
+  [['300114', 14], ['300287', 15], ['300602', 16]].forEach(([uid, d]) => add(uid, d, 'Funding', 'Withdraw', 'ETH', '-0.002100', 'Gas fee reimbursement', false)); // override: Gas fee
+  add('300602', 14, 'Spot', 'Staking Rewards', 'ETH', '0.031400', 'Not in the operation map yet', false);                // unmapped -> needs review
+  add('300602', 16, 'Spot', 'Staking Rewards', 'ETH', '0.029800', 'Not in the operation map yet', false);
+  const head = ['User ID', 'Time', 'Account', 'Operation', 'Coin', 'Change', 'Remark'];
+  const q = v => /[",\n]/.test(v) && v[0] !== '"' ? '"' + v.replace(/"/g, '""') + '"' : v;
+  return [head.join(',')].concat(rows.map(r => r.map(q).join(','))).join('\n');
+}
+
+function applySampleSettings() {
+  opmap = JSON.parse(JSON.stringify(DEFAULT_OPMAP));
+  overrides = JSON.parse(JSON.stringify(DEFAULT_OVERRIDES));
+  catrules = JSON.parse(JSON.stringify(DEFAULT_CATRULES));
+  userdir = {}; opening = {}; openingCurFilter = new Set();
+  const openings = { USDT: 500000, USDC: 750000, BTC: 5, ETH: 40 };
+  SAMPLE_USERS.forEach(u => {
+    userdir[u.id] = { email: u.name.toLowerCase().replace(/ /g, '.') + '@example.com', region: u.region, account: 'ACC-' + u.id };
+    Object.keys(openings).forEach(c => { opening[openingKey(u.id, c)] = openings[c]; openingCurFilter.add(c); });
+  });
+  saveJSON(LS.opmap, opmap); saveJSON(LS.overrides, overrides); saveJSON(LS.catrules, catrules);
+  saveJSON(LS.userdir, userdir); saveJSON(LS.opening, opening); saveJSON(LS.openingCurFilter, [...openingCurFilter]);
+  renderOpMapTable(); renderOverridesTable(); renderCatRulesTable(); renderUserDirTable(); renderOpeningTable();
+}
+
+// Builds a synthetic export, adds it as a real File object and runs the normal Generate Journal path.
+async function loadSampleExport() {
+  applySampleSettings();
+  const csv = buildSampleCsv();
+  const file = new File([csv], 'sample_custody_export.csv', { type: 'text/csv' });
+  rawFiles = [file];
+  renderFileList();
+  document.getElementById('log-raw').innerHTML = '';
+  log('Sample export generated: ' + (csv.split('\n').length - 1) + ' rows, 4 users, 4 currencies.', 'info');
+  await generateJournal();
+}
+
+function resetDemo() {
+  Object.keys(memStore).forEach(k => delete memStore[k]);
+  opmap = loadJSON(LS.opmap, DEFAULT_OPMAP); overrides = loadJSON(LS.overrides, DEFAULT_OVERRIDES);
+  catrules = loadJSON(LS.catrules, DEFAULT_CATRULES); userdir = {}; opening = {}; openingCurFilter = new Set();
+  rawFiles = []; journalRows = []; pageState = {};
+  renderFileList(); document.getElementById('log-raw').innerHTML = '';
+  renderOpMapTable(); renderOverridesTable(); renderCatRulesTable(); renderUserDirTable(); renderOpeningTable();
+  document.getElementById('journal-empty').style.display = ''; document.getElementById('journal-content').style.display = 'none';
+  ['split-currency','split-user','aggregate-day'].forEach(id => { document.getElementById(id).checked = false; }); document.getElementById('filter-search').value = '';
+  switchTab('import');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────
+renderOpMapTable(); renderOverridesTable(); renderCatRulesTable(); renderUserDirTable(); renderOpeningTable();
+</script>
+<script>/* AUTOLOAD_SAMPLE: open pre-filled so visitors can explore straight away */
+window.addEventListener("load",function(){setTimeout(function(){var b=document.getElementById("btn-sample");if(b&&!b.disabled)b.click();},400);});
+</script>
+</body>
+</html>

@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChainLens — Demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg:#f4f5f8; --surface:#fff; --text:#1c1e23; --muted:#5d6370; --border:#dfe2e8; --grid:#eceef2;
+    --primary:#4a3fb5; --primary-ink:#fff; --head-bg:#1a1a2e; --head-ink:#fff;
+    --warn-bg:#fff6e0; --warn-ink:#7a5200; --warn-bd:#f4dc9e;
+    --in-bg:#eaf3de; --in-ink:#3b6d11; --out-bg:#fceaea; --out-ink:#a32d2d;
+    --self-bg:#fff8e1; --self-ink:#856404; --swap-bg:#f3e8ff; --swap-ink:#7c3aed;
+    --band-bg:#e8e4f7; --band-ink:#3c3489; --sum-bg:#f5f5f5; --note-bg:#fff9c4;
+    --c-eth:#4b63c9; --c-bsc:#a07a00; --c-gno:#3e6957;
+    --err-bg:#fdeeee; --err-ink:#a32626; --ok-ink:#1d7a1d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#14151b; --surface:#1c1e26; --text:#e6e7ec; --muted:#9a9fae; --border:#31343f; --grid:#262933;
+      --primary:#9b92f0; --primary-ink:#14151b; --head-bg:#0d0d1a; --head-ink:#f0f0f6;
+      --warn-bg:#3a3217; --warn-ink:#fdd663; --warn-bd:#5a4c1f;
+      --in-bg:#1b2b16; --in-ink:#8fd06a; --out-bg:#3a1c1e; --out-ink:#f4908e;
+      --self-bg:#37301a; --self-ink:#f0cf6b; --swap-bg:#2c2146; --swap-ink:#c4a7ff;
+      --band-bg:#2a2750; --band-ink:#c9c4f5; --sum-bg:#23252e; --note-bg:#3b3716;
+      --c-eth:#8fa3ff; --c-bsc:#f0b90b; --c-gno:#6fc09a;
+      --err-bg:#3b1f1e; --err-ink:#f28b82; --ok-ink:#81c995;
+    }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .demo-bar { background:var(--warn-bg); color:var(--warn-ink); font-size:13px; padding:8px 16px; text-align:center; border-bottom:1px solid var(--warn-bd); }
+  .demo-bar a { color:inherit; font-weight:600; margin-left:10px; white-space:nowrap; }
+  .wrap { max-width:1500px; margin:0 auto; padding:16px 16px 40px; }
+  h1 { font-size:20px; margin:0; }
+  .hint { margin:4px 0 12px; color:var(--muted); font-size:13px; }
+  .hint b { color:var(--text); }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:8px; }
+  .menu { position:relative; }
+  .btn { font:inherit; font-size:13px; padding:6px 12px; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:7px; cursor:pointer; }
+  .btn:hover { border-color:var(--primary); }
+  .btn.primary { background:var(--primary); color:var(--primary-ink); border-color:var(--primary); font-weight:600; }
+  .btn[disabled] { opacity:.5; cursor:default; }
+  .btn:focus-visible, .tab:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  .menu-list { position:absolute; z-index:20; top:100%; left:0; margin-top:4px; min-width:230px; background:var(--surface); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 24px rgba(0,0,0,.2); padding:4px; }
+  .menu-list[hidden] { display:none; }
+  .menu-list button { display:block; width:100%; text-align:left; font:inherit; font-size:13px; background:none; color:var(--text); border:0; padding:8px 10px; border-radius:6px; cursor:pointer; }
+  .menu-list button:hover, .menu-list button:focus-visible { background:var(--grid); outline:none; }
+  #status { color:var(--muted); font-size:12.5px; min-height:18px; }
+  .tabs { display:flex; gap:2px; overflow-x:auto; border-bottom:1px solid var(--border); background:var(--surface); border-radius:8px 8px 0 0; padding:4px 4px 0; }
+  .tab { flex:none; font:inherit; font-size:13px; background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); padding:8px 12px; cursor:pointer; white-space:nowrap; }
+  .tab[aria-selected="true"] { color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
+  .tab .n { background:var(--grid); border-radius:10px; font-size:11px; padding:0 7px; margin-left:5px; }
+  .tab.walletTab { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+  .panel { background:var(--surface); border:1px solid var(--border); border-top:0; border-radius:0 0 8px 8px; padding:14px; min-height:260px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h3 { font-size:14px; margin:18px 0 8px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  .mono { font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace; }
+
+  .cfg-grid { display:grid; grid-template-columns:minmax(150px,220px) 1fr; gap:10px 14px; align-items:center; max-width:880px; }
+  .cfg-grid label.k { font-weight:600; }
+  input[type=text], input[type=number], select { font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); max-width:100%; }
+  input.addr { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; width:100%; min-width:330px; }
+  .chk { display:inline-flex; align-items:center; gap:5px; margin-right:14px; }
+  .scroll { overflow-x:auto; border:1px solid var(--border); border-radius:6px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--grid); white-space:nowrap; font-size:12.5px; }
+  th { background:var(--head-bg); color:var(--head-ink); font-weight:600; position:sticky; top:0; z-index:1; font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .wallet-table td { padding:4px 6px; }
+  .bu-head { display:flex; align-items:center; gap:10px; margin:18px 0 6px; }
+  .bu-head h3 { margin:0; }
+
+  .filters { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:end; margin-bottom:10px; }
+  .filters label { display:flex; flex-direction:column; font-size:11.5px; color:var(--muted); gap:2px; }
+  .filters label.inline { flex-direction:row; align-items:center; gap:5px; font-size:13px; color:var(--text); padding-bottom:6px; }
+  .tx-scroll { max-height:68vh; overflow:auto; border:1px solid var(--border); border-radius:6px; }
+  .tx-scroll table td { font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace; font-size:12px; }
+  tr.in td { background:var(--in-bg); } tr.out td { background:var(--out-bg); } tr.self td { background:var(--self-bg); }
+  tr.swap td { background:var(--swap-bg); }
+  tr.err td { color:var(--muted); }
+  .dir-IN { color:var(--in-ink); font-weight:700; } .dir-OUT { color:var(--out-ink); font-weight:700; } .dir-SELF { color:var(--self-ink); font-weight:700; }
+  .ch-ETH { color:var(--c-eth); font-weight:700; } .ch-BSC { color:var(--c-bsc); font-weight:700; } .ch-GNO { color:var(--c-gno); font-weight:700; }
+  .swapchip { display:inline-block; font:inherit; font-size:11px; font-weight:700; color:var(--swap-ink); background:transparent; border:1px solid var(--swap-ink); border-radius:10px; padding:0 7px; cursor:pointer; }
+  .swapchip:hover { background:var(--swap-ink); color:var(--surface); }
+  td.detail { color:var(--swap-ink); font-weight:600; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .sw { display:inline-block; width:11px; height:11px; border-radius:3px; vertical-align:-1px; margin-right:4px; border:1px solid var(--border); }
+
+  .metrics { max-width:520px; }
+  .metrics td:first-child { font-weight:600; }
+  .empty { color:var(--muted); padding:30px 8px; text-align:center; }
+
+  .ledger-title { background:var(--head-bg); color:var(--head-ink); font-size:15px; font-weight:700; padding:10px 12px; border-radius:6px 6px 0 0; }
+  .ledger-meta { font-size:11.5px; color:var(--muted); margin:4px 0; }
+  .filtered-note { background:var(--self-bg); color:var(--self-ink); font-size:12px; padding:5px 10px; border-radius:4px; margin:6px 0; }
+  .band { background:var(--band-bg); color:var(--band-ink); font-weight:700; padding:7px 10px; border-radius:4px 4px 0 0; margin-top:16px; font-size:13px; }
+  .subsum { background:var(--sum-bg); font-size:12px; padding:4px 10px; display:flex; flex-wrap:wrap; gap:4px 18px; }
+  .pos { color:var(--in-ink); font-weight:700; } .neg { color:var(--out-ink); font-weight:700; }
+  .ledger-scroll { overflow-x:auto; border:1px solid var(--border); }
+  .ledger-scroll td { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; }
+  td.notes { background:var(--note-bg) !important; }
+  td.notes input { width:150px; background:transparent; border:0; font:inherit; color:inherit; padding:0; }
+  td.remark { color:var(--swap-ink); font-weight:600; }
+
+  details.log { margin-top:14px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+  details.log summary { cursor:pointer; padding:10px 14px; font-weight:600; font-size:13px; }
+  details.log .inner { padding:0 14px 14px; }
+  .logbox { max-height:260px; overflow:auto; border:1px solid var(--border); border-radius:6px; }
+  .logbox td { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11.5px; white-space:nowrap; }
+  .logbox th { font-size:11px; }
+  .retry { color:var(--warn-ink); background:var(--warn-bg); }
+  .fail { color:var(--err-ink); }
+
+  dialog { border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); max-width:min(560px,92vw); padding:18px 20px; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { margin-bottom:8px; }
+  dialog pre { white-space:pre-wrap; word-break:break-word; margin:0 0 14px; font:inherit; font-size:13px; max-height:55vh; overflow:auto; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; }
+
+  @media (max-width:640px) {
+    .wrap { padding:12px 10px 32px; }
+    .cfg-grid { grid-template-columns:1fr; gap:4px; }
+    .cfg-grid label.k { margin-top:8px; }
+    input.addr { min-width:300px; }
+  }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+
+<div class="wrap">
+  <h1>ChainLens — On-Chain Transaction Fetcher</h1>
+  <p class="hint"><b>What this demo shows:</b> a Google Sheets tool, rebuilt here with a mocked Etherscan V2 API: run <b>ChainLens → Fetch transactions</b> to pull native, token and internal txns for up to 10 wallets per business unit across three chains, then see per-wallet ledger tabs and swaps detected by correlating inflows and outflows per tx hash.</p>
+
+  <div class="toolbar">
+    <div class="menu">
+      <button class="btn primary" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuList">⛓ ChainLens ▾</button>
+      <div class="menu-list" id="menuList" role="menu" hidden>
+        <button role="menuitem" data-m="fetch">🔄 Fetch transactions</button>
+        <button role="menuitem" data-m="clear">🗑️ Clear all data</button>
+        <button role="menuitem" data-m="reset">↺ Reset demo config</button>
+      </div>
+    </div>
+    <span id="status" role="status" aria-live="polite">Ready. Open the ChainLens menu and choose “Fetch transactions”.</span>
+  </div>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Sheet tabs"></div>
+  <div class="panel" id="panel" role="tabpanel" tabindex="-1"></div>
+
+  <details class="log" id="logWrap">
+    <summary>Mock API request log <span class="muted" id="logCount">(0 requests)</span></summary>
+    <div class="inner">
+      <p class="small muted">Every call the script makes goes through a mock of <span class="mono">UrlFetchApp.fetch</span>. Nothing leaves your browser. The key is masked. Page size is 12 here (the real script uses 10,000) so you can watch it page backwards by block window.</p>
+      <div class="logbox"><table><thead><tr><th>#</th><th>Request</th><th>Result</th></tr></thead><tbody id="logBody"></tbody></table></div>
+      <p><button class="btn" id="logClear">Clear log</button></p>
+    </div>
+  </details>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <h2 id="dlgTitle"></h2>
+  <pre id="dlgMsg"></pre>
+  <div class="row"><button class="btn" id="dlgNo" type="button">Cancel</button><button class="btn primary" id="dlgYes" type="button">OK</button></div>
+</dialog>
+
+<script>
+(function () {
+'use strict';
+
+/* ======================================================================
+   1. CONFIG CONSTANTS  (ported from ChainLens.gs)
+   ====================================================================== */
+var PLACEHOLDER_KEY = 'YOUR_ETHERSCAN_KEY_HERE';
+var CONFIG = { MAX_RESULTS: 20000 };
+var V2_BASE = 'https://api.etherscan.io/v2/api';
+var CHAIN_CONFIG = {
+  eth:    { chainId: 1,   name: 'ETH', nativeSymbol: 'ETH',  explorer: 'https://etherscan.io' },
+  bsc:    { chainId: 56,  name: 'BSC', nativeSymbol: 'BNB',  explorer: 'https://bscscan.com' },
+  gnosis: { chainId: 100, name: 'GNO', nativeSymbol: 'xDAI', explorer: 'https://gnosisscan.io' }
+};
+var DEMO_PAGE_SIZE = 12;   // source: 10000. Small here so block-window paging is visible.
+var DUST_FILTER = { TOKEN_MIN_AMOUNT: 0.001, FILTER_ZERO_NATIVE: true, FILTER_ERRORS: true };
+
+/* ======================================================================
+   2. SYNTHETIC CHAIN DATA  (everything below is generated, nothing real)
+   ====================================================================== */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function strSeed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 16777619); } return h >>> 0; }
+function addr(n) { return '0x' + n.toString(16).padStart(40, '0'); }      // 0x000…0001 style fake addresses
+var HEX = '0123456789abcdef';
+function mkHash(rng) { var s = '0x'; for (var i = 0; i < 64; i++) s += HEX[Math.floor(rng() * 16)]; return s; }
+function toRaw(x, d) { return (BigInt(Math.round(x * 1e6)) * (10n ** BigInt(d)) / 1000000n).toString(); }
+
+var T0 = Date.UTC(2026, 10, 20) / 1000, WINDOW = 26 * 86400;
+var BASE_BLOCK = { eth: 21500000, bsc: 44000000, gnosis: 37000000 };
+var BLOCK_TIME = { eth: 12, bsc: 3, gnosis: 5 };
+var NSCALE = { eth: 1, bsc: 6, gnosis: 3000 };            // native amount scale
+var NPRICE = { eth: 3200, bsc: 600, gnosis: 1 };          // synthetic native price in USD
+var GAS_GWEI = { eth: 12, bsc: 0.1, gnosis: 2 };
+var CHAIN_IDX = { eth: 0, bsc: 1, gnosis: 2 };
+var LLAMA = { eth: 'ethereum', bsc: 'bsc', gnosis: 'xdai' };
+var TOKENS = {
+  eth:    [{ s: 'USDT', d: 6, p: 1 }, { s: 'USDC', d: 6, p: 1 }, { s: 'DAI', d: 18, p: 1 }],
+  bsc:    [{ s: 'USDT', d: 18, p: 1 }, { s: 'USDC', d: 18, p: 1 }, { s: 'WBNB', d: 18, p: 600 }],
+  gnosis: [{ s: 'USDC', d: 6, p: 1 }, { s: 'WXDAI', d: 18, p: 1 }]
+};
+Object.keys(TOKENS).forEach(function (ck) { TOKENS[ck].forEach(function (t, i) { t.c = addr(0xc0de00 + CHAIN_IDX[ck] * 16 + i); }); });
+var ROUTER = addr(0x5001);   // fake DEX router
+var PRESETS = {
+  heavy: { nIn: 3, nOut: 3, tIn: 5, tOut: 4, swTT: 2, swNT: 1, swTN: 1, fail: 1, spam: 1, dust: 1, same: 1, self: 1, appr: 1 },
+  med:   { nIn: 2, nOut: 2, tIn: 3, tOut: 2, swTT: 1, swNT: 1, swTN: 1, fail: 0, spam: 1, dust: 1, same: 0, self: 0, appr: 1 },
+  light: { nIn: 2, nOut: 1, tIn: 2, tOut: 1, swTT: 1, swNT: 0, swTN: 0, fail: 0, spam: 0, dust: 0, same: 0, self: 0, appr: 0 }
+};
+var WALLET_PRESET = {
+  1: { eth: 'heavy', bsc: 'med',   gnosis: 'light' },
+  2: { eth: 'med',   bsc: 'heavy', gnosis: 'light' },
+  3: { eth: 'light', bsc: 'med',   gnosis: 'light' },
+  4: { eth: 'med',   bsc: 'med',   gnosis: 'light' },
+  5: { eth: 'light', bsc: 'light', gnosis: 'light' }
+};
+function blockAt(ck, ts) { return BASE_BLOCK[ck] + Math.floor((ts - T0) / BLOCK_TIME[ck]); }
+function newHistory() {
+  var h = {};
+  Object.keys(CHAIN_CONFIG).forEach(function (k) { h[CHAIN_CONFIG[k].chainId] = { normal: [], internal: [], token: [] }; });
+  return h;
+}
+function put(db, a, cid, kind, row) { if (db[a]) db[a][cid][kind].push(Object.assign({}, row)); }
+
+function makeCtx(db, ck, rng) {
+  var cid = CHAIN_CONFIG[ck].chainId;
+  var seq = 0;
+  function base(hash, t) { return { blockNumber: String(blockAt(ck, t)), timeStamp: String(t), hash: hash, transactionIndex: String(Math.floor(rng() * 120)) }; }
+  function parties(from, to) { return from === to ? [from] : [from, to]; }
+  return {
+    cid: cid, ck: ck,
+    normal: function (hash, t, from, to, val, gasUsed, fail) {
+      var r = Object.assign(base(hash, t), { from: from, to: to, value: toRaw(val, 18), gas: String(gasUsed * 2), gasPrice: String(Math.round(GAS_GWEI[ck] * (0.8 + rng() * 0.5) * 1e9)), gasUsed: String(gasUsed), isError: fail ? '1' : '0' });
+      parties(from, to).forEach(function (a) { put(db, a, cid, 'normal', r); });
+    },
+    internal: function (hash, t, from, to, val) {
+      var r = Object.assign(base(hash, t), { from: from, to: to, value: toRaw(val, 18), traceId: '0_' + (++seq), isError: '0' });
+      parties(from, to).forEach(function (a) { put(db, a, cid, 'internal', r); });
+    },
+    token: function (hash, t, from, to, tok, amount) {
+      var r = Object.assign(base(hash, t), { from: from, to: to, value: toRaw(amount, tok.d), contractAddress: tok.c, tokenSymbol: tok.s, tokenDecimal: String(tok.d), logIndex: String(++seq) });
+      parties(from, to).forEach(function (a) { put(db, a, cid, 'token', r); });
+    }
+  };
+}
+
+function genWallet(db, w, ck, P, rng) {
+  var ctx = makeCtx(db, ck, rng), toks = TOKENS[ck], ns = NSCALE[ck], np = NPRICE[ck];
+  var stables = toks.filter(function (t) { return t.p === 1; });
+  var ts = function () { return T0 + Math.floor(rng() * WINDOW); };
+  var pick = function (a) { return a[Math.floor(rng() * a.length)]; };
+  var cp = function () { return addr(0x1000 + Math.floor(rng() * 40)); };
+  var rnd = function (lo, hi, dp) { return +(lo + rng() * (hi - lo)).toFixed(dp); };
+  var other = function (t) { var o = stables.filter(function (s) { return s !== t; }); return pick(o); };
+  var i;
+  for (i = 0; i < P.nIn; i++) ctx.normal(mkHash(rng), ts(), cp(), w, rnd(4, 40, 4) * ns, 21000);
+  for (i = 0; i < P.nOut; i++) ctx.normal(mkHash(rng), ts(), w, cp(), rnd(0.5, 6, 4) * ns, 21000);
+  for (i = 0; i < P.tIn; i++) { var tk = pick(stables); ctx.token(mkHash(rng), ts(), cp(), w, tk, rnd(20000, 150000, 2)); }
+  for (i = 0; i < P.tOut; i++) { var h = mkHash(rng), t = ts(), tk2 = pick(stables); var to = cp(); ctx.normal(h, t, w, tk2.c, 0, 65000); ctx.token(h, t, w, to, tk2, rnd(2000, 40000, 2)); }
+  // token -> token swaps (OUT one stable, IN another, same tx hash)
+  for (i = 0; i < P.swTT; i++) {
+    var hs = mkHash(rng), tt = ts(), a = pick(stables), b = other(a), amt = rnd(5000, 30000, 2);
+    ctx.normal(hs, tt, w, ROUTER, 0, 180000);
+    ctx.token(hs, tt, w, ROUTER, a, amt);
+    ctx.token(hs, tt, ROUTER, w, b, +(amt * (0.997 + rng() * 0.002)).toFixed(2));
+  }
+  // native -> token swaps
+  for (i = 0; i < P.swNT; i++) {
+    var hn = mkHash(rng), tn = ts(), nv = rnd(1, 5, 4) * ns, s = pick(stables);
+    ctx.normal(hn, tn, w, ROUTER, nv, 160000);
+    ctx.token(hn, tn, ROUTER, w, s, +(nv * np * 0.996).toFixed(2));
+  }
+  // token -> native swaps (first one pays out as 2 internal transfers so aggregation is visible)
+  for (i = 0; i < P.swTN; i++) {
+    var hi = mkHash(rng), ti = ts(), s2 = pick(stables), usd = rnd(8000, 25000, 2), nat = usd / np * 0.996;
+    ctx.normal(hi, ti, w, ROUTER, 0, 190000);
+    ctx.token(hi, ti, w, ROUTER, s2, usd);
+    if (i === 0) { ctx.internal(hi, ti, ROUTER, w, +(nat * 0.6).toFixed(6)); ctx.internal(hi, ti, ROUTER, w, +(nat * 0.4).toFixed(6)); }
+    else ctx.internal(hi, ti, ROUTER, w, +nat.toFixed(6));
+  }
+  for (i = 0; i < P.fail; i++) ctx.normal(mkHash(rng), ts(), w, ROUTER, rnd(1, 3, 4) * ns, 90000, true);
+  for (i = 0; i < P.spam; i++) {
+    var sp = { s: pick(['=CLAIM-REWARD', 'FREE-AIRDROP']), d: 18, c: addr(0xdead00 + Math.floor(rng() * 99)) };
+    ctx.token(mkHash(rng), ts(), cp(), w, sp, 1000000);
+  }
+  for (i = 0; i < P.dust; i++) ctx.token(mkHash(rng), ts(), cp(), w, stables[0], 0.0004);
+  for (i = 0; i < P.same; i++) {   // pass-through: same token in and out in one tx, NOT a swap
+    var hp = mkHash(rng), tp = ts(), st = stables[0];
+    ctx.normal(hp, tp, w, ROUTER, 0, 120000);
+    ctx.token(hp, tp, w, cp(), st, 3000);
+    ctx.token(hp, tp, cp(), w, st, 3000);
+  }
+  for (i = 0; i < P.self; i++) ctx.normal(mkHash(rng), ts(), w, w, 0.5 * ns, 21000);
+  for (i = 0; i < P.appr; i++) ctx.normal(mkHash(rng), ts(), w, pick(stables).c, 0, 46000);
+}
+
+var SEEDED = [1, 2, 3, 4, 5].map(addr);
+var DB = (function () {
+  var db = {};
+  SEEDED.forEach(function (a) { db[a] = newHistory(); });
+  SEEDED.forEach(function (a, idx) {
+    ['eth', 'bsc', 'gnosis'].forEach(function (ck) {
+      genWallet(db, a, ck, PRESETS[WALLET_PRESET[idx + 1][ck]], mulberry32(strSeed(a + ck)));
+    });
+  });
+  // wallet-to-wallet movements (same hash shows up in both wallets' histories)
+  function xfer(ck, from, to, tokSym, amount, seed) {
+    var rng = mulberry32(seed), ctx = makeCtx(db, ck, rng), h = mkHash(rng), t = T0 + Math.floor(rng() * WINDOW);
+    if (!tokSym) { ctx.normal(h, t, from, to, amount, 21000); return; }
+    var tok = TOKENS[ck].filter(function (x) { return x.s === tokSym; })[0];
+    ctx.normal(h, t, from, tok.c, 0, 65000); ctx.token(h, t, from, to, tok, amount);
+  }
+  xfer('eth', addr(1), addr(2), 'USDT', 25000, 7001);
+  xfer('bsc', addr(2), addr(1), null, 30, 7002);
+  xfer('bsc', addr(4), addr(5), 'USDC', 12000, 7003);
+  xfer('eth', addr(4), addr(5), 'USDC', 9000, 7004);
+  return db;
+})();
+function historyFor(address) {
+  if (DB[address]) return DB[address];
+  var db = {}; db[address] = newHistory();   // any other address gets a small deterministic history
+  ['eth', 'bsc', 'gnosis'].forEach(function (ck) { genWallet(db, address, ck, PRESETS.light, mulberry32(strSeed(address + ck))); });
+  DB[address] = db[address];
+  return DB[address];
+}
+
+/* ======================================================================
+   3. MOCK APIs  (Etherscan V2 + token price verification), logged
+   ====================================================================== */
+var logRows = [];
+function logReq(url, res, cls) {
+  var u = String(url).replace(/(apikey=)[^&]*/, '$1••••');
+  logRows.push({ n: logRows.length + 1, url: u.replace(V2_BASE, '…/v2/api'), res: res, cls: cls || '' });
+  if (logRows.length > 400) logRows.shift();
+  renderLog();
+}
+var simRate = false;
+function mockEtherscan(url) {
+  var q = {}, qs = url.split('?')[1] || '';
+  qs.split('&').forEach(function (p) { var kv = p.split('='); q[kv[0]] = decodeURIComponent(kv[1] || ''); });
+  if (!q.apikey || q.apikey === PLACEHOLDER_KEY) return { status: '0', message: 'NOTOK', result: 'Missing/Invalid API Key' };
+  if (simRate && q.chainid === '100' && q.action === 'txlistinternal') return { status: '0', message: 'NOTOK', result: 'Max rate limit reached' };
+  var kind = { txlist: 'normal', txlistinternal: 'internal', tokentx: 'token' }[q.action];
+  var cid = +q.chainid, hist = historyFor(q.address.toLowerCase());
+  var rows = ((hist[cid] || {})[kind] || []).filter(function (r) { return +r.blockNumber >= +q.startblock && +r.blockNumber <= +q.endblock; });
+  rows.sort(function (a, b) { return +b.blockNumber - +a.blockNumber; });
+  rows = rows.slice(0, +q.offset);
+  if (!rows.length) return { status: '0', message: 'No transactions found', result: [] };
+  return { status: '1', message: 'OK', result: rows };
+}
+var UrlFetchApp = {
+  fetch: function (url) {
+    var body;
+    if (url.indexOf(V2_BASE) === 0) body = mockEtherscan(url);
+    else {   // price check: known tokens have a price, spam/unknown do not
+      var keys = decodeURIComponent(url.split('/current/')[1]).split(','), coins = {};
+      keys.forEach(function (k) {
+        var parts = k.split(':');
+        Object.keys(TOKENS).forEach(function (ck) {
+          if (LLAMA[ck] !== parts[0]) return;
+          TOKENS[ck].forEach(function (t) { if (t.c === parts[1]) coins[k] = { price: t.p }; });
+        });
+      });
+      body = { coins: coins };
+      logReq('https://coins.llama.fi/prices/current/' + keys.length + '_tokens', Object.keys(coins).length + ' of ' + keys.length + ' priced');
+    }
+    var text = JSON.stringify(body);
+    return { getResponseCode: function () { return 200; }, getContentText: function () { return text; }, _body: body };
+  }
+};
+var Utilities = { sleep: function () { /* no real waiting in the demo */ } };
+function sh_pad(n, w) { return String(n).padStart(w, '0'); }
+
+/* ======================================================================
+   4. PORTED LOGIC  (_cl_fetchJson, _fetchChainType, _detectSwaps, filters…)
+   ====================================================================== */
+var _clFetchWarnings = [];
+
+function _cl_fetchJson(url) {
+  var lastErr = '';
+  for (var attempt = 1; attempt <= 4; attempt++) {
+    var resp = UrlFetchApp.fetch(url);
+    var code = resp.getResponseCode(), data;
+    try { data = JSON.parse(resp.getContentText()); } catch (e) { throw new Error('Etherscan returned non-JSON'); }
+    if (data.status === '1') { logReq(url, data.result.length + ' rows'); return data; }
+    var msg = String(data.message || '') + ' ' + String(typeof data.result === 'string' ? data.result : '');
+    if (/no transactions found/i.test(msg)) { logReq(url, 'No transactions found'); return { status: '1', result: [] }; }
+    if (/rate limit/i.test(msg)) {
+      lastErr = msg.trim();
+      logReq(url, 'rate limit, retry ' + attempt + '/4 (waits ' + Math.pow(2, attempt) + 's)', 'retry');
+      Utilities.sleep(1000 * Math.pow(2, attempt));
+      continue;
+    }
+    logReq(url, 'error: ' + msg.trim(), 'fail');
+    throw new Error('Etherscan error: ' + msg.trim());
+  }
+  throw new Error('Etherscan retries exhausted (' + lastErr + ')');
+}
+
+function _fetchChainType(wallet, chainId, type, apiKey, maxRes) {
+  var cfg = CHAIN_CONFIG[chainId];
+  var actions = { normal: 'txlist', internal: 'txlistinternal', erc20: 'tokentx' };
+  var PAGE_SIZE = DEMO_PAGE_SIZE;
+  var allRaw = [], seenCount = {}, endBlock = 99999999, prevEndBlock = null;
+
+  while (allRaw.length < maxRes) {
+    var url = V2_BASE + '?chainid=' + cfg.chainId + '&module=account&action=' + actions[type] +
+      '&address=' + wallet + '&startblock=0&endblock=' + endBlock + '&page=1&offset=' + PAGE_SIZE +
+      '&sort=desc&apikey=' + apiKey;
+    var data = _cl_fetchJson(url);
+    if (!Array.isArray(data.result) || data.result.length === 0) break;
+
+    var added = 0, lowestBlock = null, pageCount = {}, ri;
+    for (ri = 0; ri < data.result.length; ri++) {
+      var raw = data.result[ri];
+      var dkey = (raw.hash || '') + '|' + (raw.blockNumber || '') + '|' + (raw.logIndex || raw.traceId || '') + '|' +
+                 (raw.from || '') + '|' + (raw.to || '') + '|' + (raw.value || '') + '|' + (raw.tokenSymbol || '') + '|' +
+                 (raw.transactionIndex || '');
+      var bn = parseInt(raw.blockNumber, 10);
+      if (!isNaN(bn) && (lowestBlock === null || bn < lowestBlock)) lowestBlock = bn;
+      pageCount[dkey] = (pageCount[dkey] || 0) + 1;
+      if (pageCount[dkey] <= (seenCount[dkey] || 0)) continue;
+      seenCount[dkey] = (seenCount[dkey] || 0) + 1;
+      allRaw.push(raw);
+      added++;
+      if (allRaw.length >= maxRes) break;
+    }
+    if (allRaw.length >= maxRes) {
+      if (ri < data.result.length - 1 || data.result.length === PAGE_SIZE) {
+        _clFetchWarnings.push(cfg.name + ' ' + type + ' for ' + wallet.substring(0, 10) + '…: hit the "Max Results" cap (' + maxRes + ') — older transactions NOT fetched. Raise the cap on the Config tab if this wallet needs full history.');
+      }
+      break;
+    }
+    if (data.result.length < PAGE_SIZE) break;
+    if (added === 0 || lowestBlock === null || lowestBlock === prevEndBlock) {
+      _clFetchWarnings.push(cfg.name + ' ' + type + ' for ' + wallet.substring(0, 10) + '…: pagination could not advance past block ' + endBlock + ' — results may be incomplete.');
+      break;
+    }
+    prevEndBlock = endBlock;
+    endBlock = lowestBlock;
+  }
+
+  var results = [];
+  for (var i = 0; i < allRaw.length; i++) {
+    var tx = allRaw[i];
+    var from = (tx.from || '').toLowerCase(), to = (tx.to || '').toLowerCase();
+    var isIn = (to === wallet), isOut = (from === wallet);
+    var direction = (isIn && isOut) ? 'SELF' : isIn ? 'IN' : 'OUT';
+    var amount, symbol;
+    if (type === 'erc20') {
+      var decimals = parseInt(tx.tokenDecimal, 10);
+      if (isNaN(decimals)) decimals = 18;
+      amount = parseFloat(tx.value) / Math.pow(10, decimals);
+      symbol = tx.tokenSymbol || '???';
+    } else {
+      amount = parseFloat(tx.value) / 1e18;
+      symbol = cfg.nativeSymbol;
+    }
+    var fee = 0;
+    if (type === 'normal') fee = (parseInt(tx.gasUsed || 0, 10) * parseInt(tx.gasPrice || 0, 10)) / 1e18;
+    var timestamp = parseInt(tx.timeStamp, 10) || 0;
+    var iso = new Date(timestamp * 1000).toISOString();
+    results.push({
+      walletLabel: '', walletAddress: '', chain: cfg.name,
+      date: iso.slice(0, 10), time: iso.slice(11, 19),
+      type: type === 'erc20' ? 'TOKEN' : type === 'internal' ? 'INTERNAL' : 'NATIVE',
+      direction: direction, hash: tx.hash || '', from: tx.from || '', to: tx.to || '',
+      amount: amount, symbol: symbol, fee: fee, block: tx.blockNumber || '',
+      link: cfg.explorer + '/tx/' + (tx.hash || ''),
+      isError: tx.isError === '1' ? 'YES' : '', timestamp: timestamp,
+      contractAddress: (type === 'erc20') ? (tx.contractAddress || '') : '',
+      swapGroup: '', swapDetail: ''
+    });
+  }
+  return results;
+}
+
+function _fmtSwapAmt(val) {
+  if (val >= 1000) return val.toFixed(2);
+  if (val >= 1)    return val.toFixed(4);
+  if (val >= 0.01) return val.toFixed(6);
+  return val.toFixed(8);
+}
+
+function _detectSwaps(allTxns) {
+  var byKey = {}, i, j;
+  for (i = 0; i < allTxns.length; i++) {
+    var tx = allTxns[i];
+    if (!tx.hash) continue;
+    var h = (tx.walletAddress + '|' + tx.hash).toLowerCase();
+    if (!byKey[h]) byKey[h] = [];
+    byKey[h].push(tx);
+  }
+  var swapCounter = 0;
+  Object.keys(byKey).forEach(function (key) {
+    var group = byKey[key];
+    if (group.length < 2) return;
+    var inTokens = {}, outTokens = {};
+    for (var j = 0; j < group.length; j++) {
+      var t = group[j];
+      if (t.isError === 'YES' || t.amount === 0) continue;
+      var sym = t.symbol.toUpperCase();
+      if (t.direction === 'IN')  inTokens[sym]  = (inTokens[sym]  || 0) + t.amount;
+      if (t.direction === 'OUT') outTokens[sym] = (outTokens[sym] || 0) + t.amount;
+    }
+    var inList = Object.keys(inTokens), outList = Object.keys(outTokens), hasSwap = false;
+    for (var o = 0; o < outList.length && !hasSwap; o++) {
+      for (var i2 = 0; i2 < inList.length && !hasSwap; i2++) {
+        if (outList[o] !== inList[i2]) hasSwap = true;
+      }
+    }
+    if (!hasSwap) return;
+    swapCounter++;
+    var swapId = 'SWAP-' + sh_pad(swapCounter, 3);
+    var outParts = outList.map(function (s) { return _fmtSwapAmt(outTokens[s]) + ' ' + s; });
+    var inParts  = inList.map(function (s)  { return _fmtSwapAmt(inTokens[s])  + ' ' + s; });
+    var swapDetail = 'Swap: ' + outParts.join(' + ') + ' → ' + inParts.join(' + ');
+    for (j = 0; j < group.length; j++) {
+      var g = group[j];
+      g.swapGroup = swapId;
+      g.swapDetail = swapDetail;
+      if (g.direction === 'OUT' && g.amount > 0) g.swapDetail += ' [SOLD ' + g.symbol + ']';
+      else if (g.direction === 'IN' && g.amount > 0) g.swapDetail += ' [RECEIVED ' + g.symbol + ']';
+    }
+  });
+  return swapCounter;
+}
+
+function _cl_safeText(s) { s = String(s == null ? '' : s); return /^[=+]/.test(s) ? "'" + s : s; }
+
+function _readWallets(rawList) {
+  var wallets = [], usedLabels = {};
+  for (var i = 0; i < rawList.length; i++) {
+    var a = String(rawList[i].address || '').trim().toLowerCase();
+    if (!a || a.indexOf('0x') !== 0) continue;
+    var label = String(rawList[i].name || '').trim();
+    if (!label) label = a.substring(0, 6) + '...' + a.substring(a.length - 4);
+    label = label.replace(/[\/\\?\*\[\]:]/g, '').trim();
+    if (label.length > 20) label = label.substring(0, 20).trim();
+    var baseLabel = label;
+    for (var n = 2; usedLabels[label.toLowerCase()]; n++) label = baseLabel + ' (' + n + ')';
+    usedLabels[label.toLowerCase()] = true;
+    wallets.push({ address: a, label: label });
+  }
+  return wallets;
+}
+
+function _collectUniqueTokens(allRows) {
+  var u = {};
+  allRows.forEach(function (row) {
+    if (row.type === 'TOKEN' && row.contractAddress) {
+      var lc = (row.chain === 'BSC') ? 'bsc' : (row.chain === 'GNO') ? 'xdai' : 'ethereum';
+      var key = lc + ':' + row.contractAddress;
+      if (!u[key]) u[key] = { symbol: row.symbol, verified: null };
+    }
+  });
+  return u;
+}
+
+function _verifyTokens(uniqueTokens) {
+  var keys = Object.keys(uniqueTokens), batchSize = 30;
+  for (var b = 0; b < keys.length; b += batchSize) {
+    var batch = keys.slice(b, b + batchSize);
+    var llamaData = JSON.parse(UrlFetchApp.fetch('https://coins.llama.fi/prices/current/' + batch.join(',')).getContentText());
+    batch.forEach(function (k) {
+      if (llamaData.coins[k] && llamaData.coins[k].price !== undefined) { uniqueTokens[k].verified = true; uniqueTokens[k].usdPrice = llamaData.coins[k].price; }
+      else uniqueTokens[k].verified = false;
+    });
+  }
+}
+
+function _filterRows(rows, uniqueTokens) {
+  var cleanRows = [], filteredCount = 0;
+  rows.forEach(function (row) {
+    var filtered = false;
+    if (DUST_FILTER.FILTER_ERRORS && row.isError === 'YES') filtered = true;
+    if (!filtered && DUST_FILTER.FILTER_ZERO_NATIVE && row.type === 'NATIVE' && row.amount === 0) filtered = true;
+    if (!filtered && row.type === 'INTERNAL' && row.amount === 0) filtered = true;
+    if (!filtered && row.type === 'TOKEN' && row.contractAddress) {
+      var lc = (row.chain === 'BSC') ? 'bsc' : (row.chain === 'GNO') ? 'xdai' : 'ethereum';
+      var info = uniqueTokens[lc + ':' + row.contractAddress];
+      if (info && info.verified === false) filtered = true;
+      else if (info && info.verified === true && info.usdPrice) {
+        if (Math.abs(row.amount) * info.usdPrice < DUST_FILTER.TOKEN_MIN_AMOUNT) filtered = true;
+      }
+    }
+    if (!filtered && row.type === 'TOKEN' && !row.contractAddress && Math.abs(row.amount) < DUST_FILTER.TOKEN_MIN_AMOUNT) filtered = true;
+    if (filtered) filteredCount++; else cleanRows.push(row);
+  });
+  return { cleanRows: cleanRows, filteredCount: filteredCount };
+}
+
+function _aggregateInternalTxns(rows) {
+  var result = [], i = 0;
+  while (i < rows.length) {
+    var row = rows[i];
+    if (row.type !== 'INTERNAL') { result.push(row); i++; continue; }
+    var groupKey = row.date + '|' + row.time + '|' + row.direction + '|' + row.hash;
+    var groupRows = [row], j = i + 1;
+    while (j < rows.length) {
+      var next = rows[j];
+      if (next.type !== 'INTERNAL') break;
+      if ((next.date + '|' + next.time + '|' + next.direction + '|' + next.hash) !== groupKey) break;
+      groupRows.push(next); j++;
+    }
+    if (groupRows.length === 1) result.push(row);
+    else {
+      var totalAmount = 0, totalGas = 0, swapGroup = '', swapDetail = '';
+      groupRows.forEach(function (g) {
+        totalAmount += g.amount; totalGas += g.fee || 0;
+        if (g.swapGroup && !swapGroup) { swapGroup = g.swapGroup; swapDetail = g.swapDetail; }
+      });
+      var agg = {}; for (var k in row) agg[k] = row[k];
+      agg.amount = totalAmount; agg.fee = totalGas;
+      agg.type = 'INTERNAL (×' + groupRows.length + ')';
+      agg.swapGroup = swapGroup; agg.swapDetail = swapDetail;
+      agg._aggRemark = 'Aggregated: ' + groupRows.length + ' internal transfers';
+      result.push(agg);
+    }
+    i = j;
+  }
+  return result;
+}
+
+/* ======================================================================
+   5. APP STATE + ACTIONS
+   ====================================================================== */
+function defaultCfg() {
+  return {
+    apiKey: 'DEMO_KEY_NOT_A_REAL_KEY', chains: { eth: true, bsc: true, gnosis: true }, maxRes: CONFIG.MAX_RESULTS,
+    bu: 'A', simRate: false,
+    bus: {
+      A: [{ name: 'Treasury Wallet 1', address: addr(1) }, { name: 'Payout Wallet 2', address: addr(2) }, { name: 'Float: Wallet 3', address: addr(3) }],
+      B: [{ name: 'Collections Wallet 1', address: addr(4) }, { name: 'Reserve Wallet 2', address: addr(5) }]
+    }
+  };
+}
+var BU_NAMES = { A: 'Business Unit A', B: 'Business Unit B' };
+var state = { cfg: defaultCfg(), active: 'config', txns: [], summary: null, tokenSummary: [], tabs: [], notes: {}, running: false,
+              filt: { chain: '', wallet: '', type: '', dir: '', swaps: false, q: '' } };
+
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function short(h) { h = String(h || ''); return h.length > 20 ? h.slice(0, 10) + '…' + h.slice(-6) : h; }
+function fmt6(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 6 }); }
+function toast(m) { $('status').textContent = m; }
+var tick = function () { return new Promise(function (r) { setTimeout(r, 25); }); };
+
+function ask(title, msg, cancelable) {
+  return new Promise(function (resolve) {
+    var d = $('dlg');
+    $('dlgTitle').textContent = title; $('dlgMsg').textContent = msg;
+    $('dlgNo').style.display = cancelable ? '' : 'none';
+    function done(v) { d.removeEventListener('close', onClose); $('dlgYes').onclick = null; $('dlgNo').onclick = null; if (d.open) d.close(); resolve(v); }
+    function onClose() { done(false); }
+    d.addEventListener('close', onClose);
+    $('dlgYes').onclick = function () { done(true); };
+    $('dlgNo').onclick = function () { done(false); };
+    d.showModal(); $('dlgYes').focus();
+  });
+}
+
+function activeWalletList() {
+  var c = state.cfg;
+  return c.bu === 'ALL' ? c.bus.A.concat(c.bus.B) : c.bus[c.bu];
+}
+
+async function fetchAndSanitize() {
+  if (state.running) return;
+  var c = state.cfg;
+  var wallets = _readWallets(activeWalletList());
+  if (wallets.length === 0) { await ask('ChainLens', 'No valid wallet addresses configured.\n\nOpen the Config tab and fill in at least one wallet address starting with 0x.'); return; }
+  var apiKey = c.apiKey.trim();
+  if (!apiKey || apiKey === PLACEHOLDER_KEY) { await ask('ChainLens', 'Etherscan API key missing.\n\nOpen the Config tab and paste your key into "Etherscan API Key". (Any non-empty text works in this demo; the API is mocked.)'); return; }
+  var chains = Object.keys(CHAIN_CONFIG).filter(function (k) { return c.chains[k]; });
+  if (chains.length === 0) { await ask('ChainLens', 'No chain is ticked in "Active Chains".\n\nTick at least one chain on the Config tab, then run the fetch again.\n\nNothing was cleared or deleted.'); return; }
+  var maxRes = parseInt(c.maxRes, 10); if (isNaN(maxRes) || maxRes < 1) maxRes = CONFIG.MAX_RESULTS;
+
+  state.running = true; $('menuBtn').disabled = true;
+  simRate = !!c.simRate;
+  var types = ['normal', 'erc20', 'internal'], allTxns = [];
+  _clFetchWarnings = [];
+  try {
+    for (var w = 0; w < wallets.length; w++) {
+      var wallet = wallets[w], walletTxns = [];
+      toast('Fetching wallet ' + (w + 1) + '/' + wallets.length + ': ' + wallet.label);
+      for (var ci = 0; ci < chains.length; ci++) {
+        for (var t = 0; t < types.length; t++) {
+          try {
+            toast(wallet.label + ' → ' + CHAIN_CONFIG[chains[ci]].name + ' ' + types[t]);
+            var txns = _fetchChainType(wallet.address, chains[ci], types[t], apiKey, maxRes);
+            txns.forEach(function (x) { x.walletLabel = wallet.label; x.walletAddress = wallet.address; });
+            walletTxns = walletTxns.concat(txns);
+          } catch (e) {
+            _clFetchWarnings.push(wallet.label + ' / ' + CHAIN_CONFIG[chains[ci]].name + ' / ' + types[t] + ' FAILED: ' + (e.message || e));
+          }
+          await tick();
+        }
+      }
+      allTxns = allTxns.concat(walletTxns);
+    }
+    allTxns.sort(function (a, b) { return b.timestamp - a.timestamp; });
+    toast('Detecting swaps...');
+    _detectSwaps(allTxns);
+
+    // Transactions tab (with formula-safe text), Summary, Token Summary
+    state.txns = allTxns.map(function (x) { return Object.assign({}, x, { walletLabel: _cl_safeText(x.walletLabel), symbol: _cl_safeText(x.symbol), swapDetail: _cl_safeText(x.swapDetail) }); });
+    writeSummary(allTxns, wallets);
+    writeTokenSummary(allTxns);
+
+    toast('Building sanitized tabs...');
+    // delete only the wallet tabs of chains being fetched
+    var chainNames = chains.map(function (k) { return CHAIN_CONFIG[k].name; });
+    state.tabs = state.tabs.filter(function (tb) { return chainNames.indexOf(tb.chain) === -1; });
+    var groups = {}, order = [];
+    allTxns.forEach(function (tx) {
+      var key = tx.walletLabel + '|||' + tx.chain;
+      if (!groups[key]) { groups[key] = { label: tx.walletLabel, chain: tx.chain, rows: [] }; order.push(key); }
+      groups[key].rows.push(tx);
+    });
+    var uniqueTokens = _collectUniqueTokens(allTxns);
+    _verifyTokens(uniqueTokens);
+    var created = [], totalFiltered = 0;
+    order.forEach(function (key) {
+      var grp = groups[key], f = _filterRows(grp.rows, uniqueTokens);
+      totalFiltered += f.filteredCount;
+      var name = grp.label + ' - ' + grp.chain;
+      state.tabs = state.tabs.filter(function (tb) { return tb.name !== name; });
+      state.tabs.push({ name: name, label: grp.label, chain: grp.chain, rows: f.cleanRows, filtered: f.filteredCount, generated: new Date().toLocaleString() });
+      created.push(name);
+    });
+    state.tabs.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var swapIds = {}; allTxns.forEach(function (x) { if (x.swapGroup) swapIds[x.swapGroup] = 1; });
+    var swapRows = allTxns.filter(function (x) { return x.swapGroup; }).length;
+    var headline = _clFetchWarnings.length === 0 ? '✅ Fetch + Sanitize Complete!' : '⚠️ Fetch + Sanitize finished WITH ' + _clFetchWarnings.length + ' WARNING(S) — data may be incomplete!';
+    var warnBlock = _clFetchWarnings.length === 0 ? '' : '\n\n⚠️ Warnings:\n• ' + _clFetchWarnings.join('\n• ');
+    state.filt = { chain: '', wallet: '', type: '', dir: '', swaps: false, q: '' };
+    state.active = 'tx'; renderAll();
+    toast('Done: ' + allTxns.length + ' transactions, ' + Object.keys(swapIds).length + ' swaps, ' + created.length + ' wallet tabs.');
+    state.running = false; $('menuBtn').disabled = false;
+    await ask(headline,
+      '💼 Wallets processed: ' + wallets.length + '\n📋 Total transactions: ' + allTxns.length + '\n🔄 Swap-related: ' + swapRows +
+      ' rows in ' + Object.keys(swapIds).length + ' swaps\n🛡️ Filtered (dust/spam): ' + totalFiltered + '\n📑 Tabs created: ' + created.length + '\n\n' + created.join('\n') + warnBlock);
+  } finally {
+    state.running = false; $('menuBtn').disabled = false;
+  }
+}
+
+function writeSummary(txns, wallets) {
+  var inC = 0, outC = 0, counts = { ETH: 0, BSC: 0, GNO: 0 }, err = 0, tokens = {}, swaps = {}, tabs = {};
+  txns.forEach(function (tx) {
+    if (tx.direction === 'IN') inC++; if (tx.direction === 'OUT') outC++;
+    counts[tx.chain]++; if (tx.isError === 'YES') err++;
+    tokens[tx.symbol] = 1; if (tx.swapGroup) swaps[tx.swapGroup] = 1; tabs[tx.walletLabel + ' - ' + tx.chain] = 1;
+  });
+  state.summary = [
+    ['Last Updated', new Date().toISOString().replace('T', ' ').slice(0, 19)], ['Wallets Fetched', wallets.length], ['Total Transactions', txns.length],
+    ['Inflow Count', inC], ['Outflow Count', outC], ['Unique Tokens', Object.keys(tokens).length],
+    ['ETH Transactions', counts.ETH], ['BSC Transactions', counts.BSC], ['GNO Transactions', counts.GNO], ['Errors', err],
+    ['Swaps Detected', Object.keys(swaps).length], ['Tabs Generated', Object.keys(tabs).length]
+  ];
+}
+function writeTokenSummary(txns) {
+  var m = {};
+  txns.forEach(function (tx) {
+    var k = tx.walletLabel + '|||' + tx.symbol;
+    if (!m[k]) m[k] = { wallet: tx.walletLabel, sym: tx.symbol, inAmt: 0, outAmt: 0, count: 0 };
+    if (tx.direction === 'IN') m[k].inAmt += tx.amount; if (tx.direction === 'OUT') m[k].outAmt += tx.amount; m[k].count++;
+  });
+  state.tokenSummary = Object.keys(m).sort().map(function (k) { var d = m[k]; return [_cl_safeText(d.wallet), _cl_safeText(d.sym), d.inAmt, d.outAmt, d.inAmt - d.outAmt, d.count]; });
+}
+
+async function clearAll() {
+  var ok = await ask('🗑️ Clear All Data', 'This will:\n• Clear all transaction data\n• Delete all wallet chain tabs\n• Clear Token Summary\n\nConfig and wallet addresses will be kept.\n\nAre you sure?', true);
+  if (!ok) return;
+  state.txns = []; state.summary = null; state.tokenSummary = []; state.tabs = []; state.active = 'config'; renderAll();
+  toast('All transaction data cleared. Config and wallet addresses preserved.');
+}
+
+/* ======================================================================
+   6. RENDERING
+   ====================================================================== */
+var FIXED_TABS = [['config', 'Config'], ['tx', 'Transactions'], ['summary', 'Summary'], ['token', 'Token Summary']];
+
+function renderTabs() {
+  var h = '', all = FIXED_TABS.map(function (t) { return { id: t[0], label: t[1], cls: '' }; })
+    .concat(state.tabs.map(function (t) { return { id: 'w:' + t.name, label: t.name, cls: 'walletTab' }; }));
+  all.forEach(function (t) {
+    var sel = state.active === t.id;
+    var n = t.id === 'tx' && state.txns.length ? '<span class="n">' + state.txns.length + '</span>' : '';
+    h += '<button class="tab ' + t.cls + '" role="tab" id="tab-' + esc(t.id) + '" data-tab="' + esc(t.id) + '" aria-selected="' + sel + '" tabindex="' + (sel ? 0 : -1) + '">' + esc(t.label) + n + '</button>';
+  });
+  $('tabs').innerHTML = h;
+}
+
+function renderConfig() {
+  var c = state.cfg, h = '<h2>Config</h2>';
+  h += '<div class="cfg-grid">' +
+    '<label class="k" for="f-key">Etherscan API Key</label><div><input type="text" id="f-key" data-f="apiKey" value="' + esc(c.apiKey) + '" autocomplete="off" spellcheck="false" size="32"> <span class="small muted">Placeholder only. Clear it to see the “key missing” alert.</span></div>' +
+    '<span class="k"><b>Active Chains</b></span><div>' + Object.keys(CHAIN_CONFIG).map(function (k) { return '<label class="chk"><input type="checkbox" data-chain="' + k + '"' + (c.chains[k] ? ' checked' : '') + '> ' + CHAIN_CONFIG[k].name + ' (chainid ' + CHAIN_CONFIG[k].chainId + ')</label>'; }).join('') + '</div>' +
+    '<label class="k" for="f-bu">Business unit to fetch</label><select id="f-bu" data-f="bu"><option value="A"' + (c.bu === 'A' ? ' selected' : '') + '>' + BU_NAMES.A + '</option><option value="B"' + (c.bu === 'B' ? ' selected' : '') + '>' + BU_NAMES.B + '</option><option value="ALL"' + (c.bu === 'ALL' ? ' selected' : '') + '>Both business units</option></select>' +
+    '<label class="k" for="f-max">Max Results</label><div><input type="number" id="f-max" data-f="maxRes" min="1" value="' + esc(c.maxRes) + '" style="width:110px"> <span class="small muted">per wallet, chain and tx type. Try 5 to trigger the truncation warning.</span></div>' +
+    '<span class="k"><b>Demo option</b></span><label class="chk"><input type="checkbox" data-f="simRate"' + (c.simRate ? ' checked' : '') + '> Simulate rate-limiting on Gnosis internal txns (shows retries, then a warning)</label>' +
+    '</div>';
+  ['A', 'B'].forEach(function (bu) {
+    var list = c.bus[bu];
+    h += '<div class="bu-head"><h3>' + BU_NAMES[bu] + ' wallets <span class="muted small">(' + list.length + '/10)</span></h3><button class="btn" data-act="add" data-bu="' + bu + '"' + (list.length >= 10 ? ' disabled' : '') + '>+ Add wallet</button></div>';
+    h += '<div class="scroll"><table class="wallet-table"><thead><tr><th>#</th><th>Wallet name</th><th>Address (fake)</th><th></th></tr></thead><tbody>';
+    list.forEach(function (wl, i) {
+      h += '<tr><td>' + (i + 1) + '</td><td><input type="text" aria-label="' + BU_NAMES[bu] + ' wallet ' + (i + 1) + ' name" data-w="' + bu + ':' + i + ':name" value="' + esc(wl.name) + '" size="22"></td>' +
+        '<td><input type="text" class="addr" aria-label="' + BU_NAMES[bu] + ' wallet ' + (i + 1) + ' address" data-w="' + bu + ':' + i + ':address" value="' + esc(wl.address) + '" spellcheck="false"></td>' +
+        '<td><button class="btn" data-act="rm" data-bu="' + bu + '" data-i="' + i + '" aria-label="Remove wallet ' + (i + 1) + '">Remove</button></td></tr>';
+    });
+    if (!list.length) h += '<tr><td colspan="4" class="muted">No wallets. Add one.</td></tr>';
+    h += '</tbody></table></div>';
+  });
+  h += '<p class="small muted">Names are sanitised for tab names (special characters removed, 20-char cap, duplicates suffixed). Addresses must start with 0x. All addresses here are fake; any address you add gets a small generated history.</p>';
+  return h;
+}
+
+function legend() {
+  return '<div class="legend"><span><i class="sw" style="background:var(--in-bg)"></i>IN</span><span><i class="sw" style="background:var(--out-bg)"></i>OUT</span><span><i class="sw" style="background:var(--self-bg)"></i>SELF</span><span><i class="sw" style="background:var(--swap-bg)"></i>Part of a detected swap</span></div>';
+}
+
+function renderTx() {
+  if (!state.txns.length) return '<h2>Transactions</h2><div class="empty">No data yet. Open the <b>⛓ ChainLens</b> menu and choose <b>Fetch transactions</b>.</div>';
+  var f = state.filt;
+  var wallets = Array.from(new Set(state.txns.map(function (t) { return t.walletLabel; })));
+  var opt = function (arr, cur, all) { return '<option value="">' + all + '</option>' + arr.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join(''); };
+  var h = '<h2>Transactions</h2><div class="filters" id="filters">' +
+    '<label>Chain<select data-fl="chain">' + opt(['ETH', 'BSC', 'GNO'], f.chain, 'All chains') + '</select></label>' +
+    '<label>Wallet<select data-fl="wallet">' + opt(wallets, f.wallet, 'All wallets') + '</select></label>' +
+    '<label>Type<select data-fl="type">' + opt(['NATIVE', 'TOKEN', 'INTERNAL'], f.type, 'All types') + '</select></label>' +
+    '<label>Direction<select data-fl="dir">' + opt(['IN', 'OUT', 'SELF'], f.dir, 'All') + '</select></label>' +
+    '<label>Search hash / token / swap<input type="text" data-fl="q" value="' + esc(f.q) + '" placeholder="e.g. SWAP-003 or USDC" size="24"></label>' +
+    '<label class="inline"><input type="checkbox" data-fl="swaps"' + (f.swaps ? ' checked' : '') + '> Swaps only</label>' +
+    '<button class="btn" data-act="clearfilters" type="button">Reset filters</button></div>' + legend() + '<p class="small muted" id="txCount"></p>' +
+    '<div class="tx-scroll" id="txBox"></div>';
+  return h;
+}
+function filteredTx() {
+  var f = state.filt, q = f.q.trim().toLowerCase();
+  return state.txns.filter(function (t) {
+    if (f.chain && t.chain !== f.chain) return false;
+    if (f.wallet && t.walletLabel !== f.wallet) return false;
+    if (f.type && t.type !== f.type) return false;
+    if (f.dir && t.direction !== f.dir) return false;
+    if (f.swaps && !t.swapGroup) return false;
+    if (q && (t.hash + ' ' + t.symbol + ' ' + t.swapGroup + ' ' + t.from + ' ' + t.to).toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+}
+function renderTxTable() {
+  var rows = filteredTx();
+  $('txCount').textContent = 'Showing ' + rows.length + ' of ' + state.txns.length + ' rows (newest first).';
+  if (!rows.length) { $('txBox').innerHTML = '<div class="empty">No rows match these filters.</div>'; return; }
+  var cols = ['Wallet Name', 'Chain', 'Date', 'Time', 'Type', 'Direction', 'Tx Hash', 'From', 'To', 'Amount', 'Token', 'Gas Fee', 'Block', 'Explorer Link', 'Is Error', 'Contract Address', 'Swap Group', 'Swap Detail'];
+  var h = '<table><thead><tr>' + cols.map(function (c, i) { return '<th' + (i === 9 || i === 11 ? ' class="num"' : '') + '>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+  rows.forEach(function (t) {
+    var cls = t.isError === 'YES' ? 'err' : t.swapGroup ? 'swap' : t.direction === 'IN' ? 'in' : t.direction === 'OUT' ? 'out' : 'self';
+    var guarded = /^'/.test(t.symbol) ? ' title="Stored as text (leading apostrophe) so it can never run as a spreadsheet formula"' : '';
+    h += '<tr class="' + cls + '"><td>' + esc(t.walletLabel) + '</td><td class="ch-' + t.chain + '">' + t.chain + '</td><td>' + t.date + '</td><td>' + t.time + '</td><td>' + t.type + '</td>' +
+      '<td class="dir-' + t.direction + '">' + t.direction + '</td><td title="' + esc(t.hash) + '">' + esc(short(t.hash)) + '</td><td title="' + esc(t.from) + '">' + esc(short(t.from)) + '</td><td title="' + esc(t.to) + '">' + esc(short(t.to)) + '</td>' +
+      '<td class="num dir-' + t.direction + '">' + fmt6(t.amount) + '</td><td' + guarded + '>' + esc(t.symbol.replace(/^'/, '')) + '</td><td class="num">' + fmt6(t.fee) + '</td><td>' + esc(t.block) + '</td>' +
+      '<td title="Link shown as text only in the demo (hashes are synthetic)">' + esc(t.link.replace('https://', '').replace(/(\/tx\/.{8}).*/, '$1…')) + '</td><td>' + t.isError + '</td><td title="' + esc(t.contractAddress) + '">' + esc(short(t.contractAddress)) + '</td>' +
+      '<td>' + (t.swapGroup ? '<button class="swapchip" data-swap="' + t.swapGroup + '" title="Show only this swap">' + t.swapGroup + '</button>' : '') + '</td><td class="detail">' + esc(t.swapDetail.replace(/^'/, '')) + '</td></tr>';
+  });
+  $('txBox').innerHTML = h + '</tbody></table>';
+}
+
+function renderSummary() {
+  if (!state.summary) return '<h2>Summary</h2><div class="empty">Nothing yet. Run <b>Fetch transactions</b> first.</div>';
+  var h = '<h2>⛓ ChainLens Summary</h2><div class="scroll metrics"><table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>' +
+    state.summary.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  var seen = {}, swaps = [];
+  state.txns.forEach(function (t) { if (t.swapGroup) { if (!seen[t.swapGroup]) { seen[t.swapGroup] = { id: t.swapGroup, wallet: t.walletLabel, chain: t.chain, hash: t.hash, date: t.date, detail: t.swapDetail.replace(/ \[(SOLD|RECEIVED) [^\]]*\]$/, ''), rows: 0 }; swaps.push(seen[t.swapGroup]); } seen[t.swapGroup].rows++; } });
+  swaps.sort(function (a, b) { return a.id.localeCompare(b.id); });
+  h += '<h3>Detected swaps (' + swaps.length + ')</h3><p class="small muted">A swap is a tx hash, within one wallet, where at least one token goes out and a different token comes in. Same-token in and out (a pass-through) is not a swap. Click an ID to see its rows.</p>';
+  h += '<div class="scroll"><table><thead><tr><th>Swap</th><th>Wallet</th><th>Chain</th><th>Date</th><th>Detail</th><th>Tx Hash</th><th class="num">Rows</th></tr></thead><tbody>' +
+    swaps.map(function (s) { return '<tr><td><button class="swapchip" data-swap="' + s.id + '">' + s.id + '</button></td><td>' + esc(s.wallet) + '</td><td class="ch-' + s.chain + '">' + s.chain + '</td><td>' + s.date + '</td><td class="detail">' + esc(s.detail) + '</td><td class="mono" title="' + esc(s.hash) + '">' + esc(short(s.hash)) + '</td><td class="num">' + s.rows + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  return h;
+}
+function renderToken() {
+  if (!state.tokenSummary.length) return '<h2>Token Summary</h2><div class="empty">Nothing yet. Run <b>Fetch transactions</b> first.</div>';
+  return '<h2>Token Summary</h2><p class="small muted">Per wallet and token, across every chain fetched, including rows the ledger tabs later filter as spam.</p><div class="scroll"><table><thead><tr><th>Wallet Name</th><th>Token</th><th class="num">Inflow Amount</th><th class="num">Outflow Amount</th><th class="num">Net Amount</th><th class="num">Tx Count</th></tr></thead><tbody>' +
+    state.tokenSummary.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(String(r[1]).replace(/^'/, '')) + '</td><td class="num">' + fmt6(r[2]) + '</td><td class="num">' + fmt6(r[3]) + '</td><td class="num ' + (r[4] > 0 ? 'pos' : r[4] < 0 ? 'neg' : '') + '">' + fmt6(r[4]) + '</td><td class="num">' + r[5] + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+
+function renderLedger(tab) {
+  var rows = tab.rows, byToken = {}, order = [];
+  rows.forEach(function (r) { if (!byToken[r.symbol]) { byToken[r.symbol] = []; order.push(r.symbol); } byToken[r.symbol].push(r); });
+  var nativeTok = CHAIN_CONFIG[{ ETH: 'eth', BSC: 'bsc', GNO: 'gnosis' }[tab.chain]].nativeSymbol;
+  order.sort(function (a, b) { if (a === nativeTok) return -1; if (b === nativeTok) return 1; return a.localeCompare(b); });
+  var h = '<div class="ledger-title">⛓ ' + esc(tab.label) + ' — ' + tab.chain + ' Sanitized Ledger</div><div class="ledger-meta">Generated: ' + esc(tab.generated) + '</div>';
+  if (tab.filtered > 0) h += '<div class="filtered-note">🛡️ ' + tab.filtered + ' dust/spam txns filtered. See Transactions tab for full data.</div>';
+  h += '<h3>Token Summary</h3><div class="scroll"><table><thead><tr><th>Token</th><th class="num"># Txns</th><th class="num">Total In</th><th class="num">Total Out</th><th class="num">Net Position</th><th class="num">Swap Txns</th></tr></thead><tbody>';
+  var totals = {};
+  order.forEach(function (tok) {
+    var ti = 0, to = 0, sw = 0;
+    byToken[tok].forEach(function (r) { if (r.direction === 'IN') ti += r.amount; if (r.direction === 'OUT') to += r.amount; if (r.swapGroup) sw++; });
+    totals[tok] = { ti: ti, to: to, net: ti - to };
+    h += '<tr><td><b>' + esc(tok.replace(/^'/, '')) + '</b></td><td class="num">' + byToken[tok].length + '</td><td class="num pos">' + fmt6(ti) + '</td><td class="num neg">' + fmt6(to) + '</td><td class="num ' + (ti - to >= 0 ? 'pos' : 'neg') + '">' + fmt6(ti - to) + '</td><td class="num" style="' + (sw ? 'color:var(--swap-ink);font-weight:700' : '') + '">' + sw + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  var hdr = ['Date', 'Time', 'Type', 'Direction', 'Amount', 'Running Balance', 'Gas Fee', 'Tx Hash', 'From', 'To', 'Block', 'Explorer Link', 'Is Error', 'Remark', 'Notes'];
+  order.forEach(function (tok) {
+    var tRows = byToken[tok].slice().sort(function (a, b) { return a.timestamp - b.timestamp; });
+    var disp = _aggregateInternalTxns(tRows), T = totals[tok];
+    var extra = disp.length !== tRows.length ? '  (aggregated from ' + tRows.length + ' raw txns)' : '';
+    h += '<div class="band">▸ ' + esc(tok.replace(/^'/, '')) + '  —  ' + disp.length + ' transactions  |  Net: ' + (T.net >= 0 ? '+' : '') + T.net.toFixed(6) + esc(extra) + '</div>' +
+      '<div class="subsum"><span>Total In: <b class="pos">' + fmt6(T.ti) + '</b></span><span>Total Out: <b class="neg">' + fmt6(T.to) + '</b></span><span>Net: <b class="' + (T.net >= 0 ? 'pos' : 'neg') + '">' + fmt6(T.net) + '</b></span></div>' +
+      '<div class="ledger-scroll"><table><thead><tr>' + hdr.map(function (x, i) { return '<th' + (i >= 4 && i <= 6 ? ' class="num"' : '') + '>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+    var run = 0;
+    disp.forEach(function (r, idx) {
+      if (r.direction === 'IN') run += r.amount; if (r.direction === 'OUT') run -= r.amount;
+      var amt = r.direction === 'OUT' ? -r.amount : r.amount;
+      var remark = r._aggRemark ? r._aggRemark + (r.swapGroup ? ' | ' + r.swapGroup + ' | ' + r.swapDetail : '') : r.swapGroup ? r.swapGroup + ' | ' + r.swapDetail : '';
+      var cls = r.swapGroup ? 'swap' : r.direction === 'IN' ? 'in' : r.direction === 'OUT' ? 'out' : 'self';
+      var nk = tab.name + '|' + tok + '|' + r.hash + '|' + idx;
+      h += '<tr class="' + cls + '"><td>' + r.date + '</td><td>' + r.time + '</td><td>' + esc(r.type) + '</td><td class="dir-' + r.direction + '">' + r.direction + '</td>' +
+        '<td class="num dir-' + r.direction + '">' + fmt6(amt) + '</td><td class="num ' + (run >= 0 ? 'pos' : 'neg') + '">' + fmt6(run) + '</td><td class="num">' + fmt6(r.fee || 0) + '</td>' +
+        '<td title="' + esc(r.hash) + '">' + esc(short(r.hash)) + '</td><td title="' + esc(r.from) + '">' + esc(short(r.from)) + '</td><td title="' + esc(r.to) + '">' + esc(short(r.to)) + '</td><td>' + esc(r.block) + '</td>' +
+        '<td title="Link shown as text only in the demo">' + esc(r.link.replace('https://', '').replace(/(\/tx\/.{8}).*/, '$1…')) + '</td><td>' + r.isError + '</td><td class="remark">' + esc(remark.replace(/'/g, '')) + '</td>' +
+        '<td class="notes"><input type="text" aria-label="Notes" data-note="' + esc(nk) + '" value="' + esc(state.notes[nk] || '') + '"></td></tr>';
+    });
+    h += '</tbody></table></div>';
+  });
+  if (!order.length) h += '<div class="empty">Every row for this wallet and chain was filtered as dust, spam or an error.</div>';
+  return h;
+}
+
+function renderPanel() {
+  var a = state.active, p = $('panel'), h;
+  if (a === 'config') h = renderConfig();
+  else if (a === 'tx') h = renderTx();
+  else if (a === 'summary') h = renderSummary();
+  else if (a === 'token') h = renderToken();
+  else { var tab = state.tabs.filter(function (t) { return 'w:' + t.name === a; })[0]; h = tab ? renderLedger(tab) : '<div class="empty">Tab not found.</div>'; }
+  p.innerHTML = h;
+  p.setAttribute('aria-labelledby', 'tab-' + a);
+  if (a === 'tx' && state.txns.length) renderTxTable();
+}
+function renderAll() {
+  if (state.active.indexOf('w:') === 0 && !state.tabs.some(function (t) { return 'w:' + t.name === state.active; })) state.active = 'config';
+  renderTabs(); renderPanel();
+}
+function renderLog() {
+  $('logCount').textContent = '(' + logRows.length + ' requests)';
+  if (!$('logWrap').open) return;
+  var h = '';
+  logRows.slice(-150).forEach(function (r) { h += '<tr class="' + r.cls + '"><td>' + r.n + '</td><td>GET ' + esc(r.url) + '</td><td class="' + (r.cls === 'fail' ? 'fail' : '') + '">' + esc(r.res) + '</td></tr>'; });
+  $('logBody').innerHTML = h;
+  var box = $('logBody').parentNode.parentNode; box.scrollTop = box.scrollHeight;
+}
+
+/* ======================================================================
+   7. EVENTS
+   ====================================================================== */
+$('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) { state.active = b.dataset.tab; renderAll(); } });
+$('tabs').addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  var bs = Array.from($('tabs').querySelectorAll('[role=tab]')), i = bs.indexOf(document.activeElement);
+  if (i < 0) return;
+  var n = bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length];
+  state.active = n.dataset.tab; renderAll(); $('tab-' + state.active.replace(/([ :])/g, '$1')).focus();
+  e.preventDefault();
+});
+
+var panel = $('panel');
+panel.addEventListener('input', function (e) {
+  var t = e.target, c = state.cfg;
+  if (t.dataset.f === 'apiKey') c.apiKey = t.value;
+  else if (t.dataset.f === 'maxRes') c.maxRes = t.value;
+  else if (t.dataset.w) { var p = t.dataset.w.split(':'); c.bus[p[0]][+p[1]][p[2]] = t.value; }
+  else if (t.dataset.note) state.notes[t.dataset.note] = t.value;
+  else if (t.dataset.fl === 'q') { state.filt.q = t.value; renderTxTable(); }
+});
+panel.addEventListener('change', function (e) {
+  var t = e.target, c = state.cfg;
+  if (t.dataset.chain) c.chains[t.dataset.chain] = t.checked;
+  else if (t.dataset.f === 'bu') c.bu = t.value;
+  else if (t.dataset.f === 'simRate') c.simRate = t.checked;
+  else if (t.dataset.fl && t.dataset.fl !== 'q') { state.filt[t.dataset.fl] = t.type === 'checkbox' ? t.checked : t.value; renderTxTable(); }
+});
+panel.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act],[data-swap]'); if (!b) return;
+  if (b.dataset.swap) {
+    state.filt = { chain: '', wallet: '', type: '', dir: '', swaps: false, q: b.dataset.swap }; state.active = 'tx'; renderAll(); return;
+  }
+  var act = b.dataset.act, c = state.cfg;
+  if (act === 'add') { var l = c.bus[b.dataset.bu]; if (l.length < 10) { l.push({ name: 'New Wallet ' + (l.length + 1), address: addr(0x2000 + Math.floor(Math.random() * 900)) }); renderPanel(); } }
+  else if (act === 'rm') { c.bus[b.dataset.bu].splice(+b.dataset.i, 1); renderPanel(); }
+  else if (act === 'clearfilters') { state.filt = { chain: '', wallet: '', type: '', dir: '', swaps: false, q: '' }; renderPanel(); }
+});
+
+var menuBtn = $('menuBtn'), menuList = $('menuList');
+function setMenu(open) { menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', open); if (open) menuList.querySelector('button').focus(); }
+menuBtn.addEventListener('click', function () { setMenu(menuList.hidden); });
+document.addEventListener('click', function (e) { if (!e.target.closest('.menu')) setMenu(false); });
+menuList.addEventListener('keydown', function (e) {
+  var bs = Array.from(menuList.querySelectorAll('button')), i = bs.indexOf(document.activeElement);
+  if (e.key === 'Escape') { setMenu(false); menuBtn.focus(); }
+  else if (e.key === 'ArrowDown') { bs[(i + 1) % bs.length].focus(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { bs[(i + bs.length - 1) % bs.length].focus(); e.preventDefault(); }
+});
+menuList.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-m]'); if (!b) return;
+  setMenu(false); menuBtn.focus();
+  if (b.dataset.m === 'fetch') fetchAndSanitize();
+  else if (b.dataset.m === 'clear') clearAll();
+  else if (b.dataset.m === 'reset') { state.cfg = defaultCfg(); state.active = 'config'; renderAll(); toast('Config reset to the demo defaults.'); }
+});
+$('logWrap').addEventListener('toggle', renderLog);
+$('logClear').addEventListener('click', function () { logRows = []; renderLog(); $('logBody').innerHTML = ''; });
+
+renderAll(); renderLog();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Custodial Balance Puller — Demo</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --surface: #fcfcfb; --border: #e4e3df; --grid: #ecebe7;
+    --text: #0b0b0b; --text2: #52514e; --muted: #8a8984;
+    --accent: #1a73e8; --accent-soft: #e8f0fe; --head: #f1f3f4; --head-text: #3c4043;
+    --good: #0c7a0c; --good-bg: #e7f5e7; --warn: #7a5200; --warn-bg: #fff3d6; --bad: #a32626; --bad-bg: #fbe3e3;
+    --logbg: #14171c; --logtext: #d7dbe0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121315; --surface: #1b1c1f; --border: #32343a; --grid: #2a2c31;
+      --text: #ecebe8; --text2: #b3b2ae; --muted: #85847f;
+      --accent: #8ab4f8; --accent-soft: #223149; --head: #26282d; --head-text: #d6d5d1;
+      --good: #7fd37f; --good-bg: #1c3320; --warn: #f1cd6e; --warn-bg: #3a2f12; --bad: #ff9b9b; --bad-bg: #3b1d1d;
+      --logbg: #0c0d0f; --logtext: #cfd3d8;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .demo-bar { background: #fff6e0; color: #7a5200; font-size: 13px; padding: 8px 16px; text-align: center; border-bottom: 1px solid #f4dc9e; }
+  .demo-bar a { color: inherit; font-weight: 600; margin-left: 10px; }
+  @media (prefers-color-scheme: dark) { .demo-bar { background: #3a2f12; color: #f1cd6e; border-color: #5a4a1c; } }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 2px; font-weight: 650; }
+  .sub { color: var(--text2); font-size: 13px; margin: 0 0 6px; }
+  .hint { background: var(--accent-soft); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 8px 0 14px; }
+  .hint b { font-weight: 650; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+  .app { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .titlebar { padding: 8px 12px 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .titlebar .ico { width: 18px; height: 22px; background: #0f9d58; border-radius: 2px; flex: none; }
+  .titlebar .name { font-size: 15px; font-weight: 500; }
+  .menubar { display: flex; gap: 2px; padding: 2px 8px 4px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .menubar .static { padding: 4px 8px; color: var(--text2); }
+  .menubar .static.hide-sm { }
+  @media (max-width: 640px) { .menubar .static.hide-sm { display: none; } }
+  .menu { position: relative; }
+  .menu > button { border: 0; background: transparent; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .menu > button:hover, .menu > button[aria-expanded="true"] { background: var(--accent-soft); }
+  .dropdown { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 280px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px 0; display: none; }
+  .dropdown.open { display: block; }
+  .dropdown button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 14px; cursor: pointer; font-size: 13px; }
+  .dropdown button:hover, .dropdown button:focus { background: var(--accent-soft); }
+  .dropdown hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+  .dropdown small { color: var(--muted); display: block; font-size: 11.5px; }
+
+  .toolbar { display: flex; gap: 10px; align-items: center; padding: 8px 12px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--head); }
+  .btn { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  .btn:hover:not([disabled]) { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0b1220; } }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; background: transparent; padding: 5px 10px; font-size: 12.5px; cursor: pointer; color: var(--text2); }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+  .lbl { font-size: 12px; color: var(--text2); }
+
+  .stats { display: flex; gap: 8px 18px; flex-wrap: wrap; padding: 8px 12px; font-size: 12.5px; color: var(--text2); border-bottom: 1px solid var(--border); }
+  .stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .bar { height: 4px; background: var(--grid); }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .countdown { padding: 6px 12px; font-size: 12.5px; color: var(--text2); min-height: 30px; border-bottom: 1px solid var(--border); }
+  .countdown b { color: var(--text); }
+
+  .gridwrap { height: 420px; overflow: auto; background: var(--surface); }
+  table.sheet { border-collapse: separate; border-spacing: 0; font-size: 12.5px; min-width: 100%; }
+  .sheet th, .sheet td { padding: 0 10px; height: 26px; white-space: nowrap; border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); text-align: left; }
+  .sheet td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sheet .rn { position: sticky; left: 0; background: var(--head); color: var(--muted); text-align: center; min-width: 40px; padding: 0 6px; z-index: 2; font-size: 11.5px; }
+  .sheet tr.fz th, .sheet tr.fz td { position: sticky; background: var(--head); font-weight: 650; color: var(--head-text); z-index: 3; border-bottom: 2px solid var(--border); }
+  .sheet tr.fz .rn { z-index: 4; }
+  .sheet tr.fz.soft td { font-weight: 400; color: var(--text2); }
+  .sheet td.st-done { color: var(--good); font-weight: 600; }
+  .sheet td.st-pending { color: var(--muted); }
+  .sheet tr:hover td:not(.rn) { background: var(--accent-soft); }
+  .empty { padding: 30px 16px; color: var(--muted); text-align: center; }
+  .tabs { display: flex; gap: 2px; padding: 4px 8px 0; background: var(--head); border-top: 1px solid var(--border); overflow-x: auto; }
+  .tabs button { border: 0; background: transparent; padding: 7px 12px; font-size: 12.5px; cursor: pointer; border-radius: 0 0 6px 6px; white-space: nowrap; color: var(--text2); }
+  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--accent); font-weight: 650; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .tabs .cnt { color: var(--muted); font-weight: 400; margin-left: 4px; font-size: 11px; }
+  .filter { margin-left: auto; padding: 4px 8px; font: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); width: 150px; }
+
+  .side { display: grid; gap: 14px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .panel h2 { margin: 0; padding: 8px 12px; font-size: 13px; font-weight: 650; border-bottom: 1px solid var(--border); background: var(--head); display: flex; justify-content: space-between; align-items: center; }
+  .panel h2 small { font-weight: 400; color: var(--muted); }
+  .log { background: var(--logbg); color: var(--logtext); font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; height: 340px; overflow: auto; padding: 8px 10px; margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .log .t { color: #7d8590; } .log .l-warn { color: #f1cd6e; } .log .l-err { color: #ff9b9b; } .log .l-ok { color: #7fd37f; } .log .l-hd { color: #8ab4f8; }
+  .list { margin: 0; padding: 0; list-style: none; font-size: 12.5px; max-height: 170px; overflow: auto; }
+  .list li { padding: 6px 12px; border-bottom: 1px solid var(--grid); display: flex; justify-content: space-between; gap: 8px; }
+  .list li:last-child { border-bottom: 0; }
+  .list .mut { color: var(--muted); font-size: 11.5px; }
+  .list .none { color: var(--muted); }
+  .note { font-size: 12px; color: var(--text2); margin: 10px 2px 0; }
+</style>
+</head>
+<body>
+<div class="demo-bar">Interactive demo on generated sample data. Nothing is uploaded or saved. <a href="../index.html">← Back to portfolio</a></div>
+<div class="wrap">
+  <h1>Custodial Balance Puller</h1>
+  <p class="sub">An Apps Script that snapshots every wallet balance at a custody provider into a Google Sheet, in batches, on a daily schedule.</p>
+  <div class="hint"><b>What this demo shows:</b> a queue of 120 wallets across 2 keysets is pulled in batches of 50 with a 30-second gap between them (sped up here), zero balances are skipped, and each run lands in the master sheet with a timestamp.</div>
+
+  <div class="layout">
+    <div>
+      <div class="app" aria-label="Sample spreadsheet">
+        <div class="titlebar"><span class="ico" aria-hidden="true"></span><span class="name">Custody Balances (sample workbook)</span></div>
+        <div class="menubar">
+          <span class="static hide-sm" aria-hidden="true">File</span><span class="static hide-sm" aria-hidden="true">Edit</span><span class="static hide-sm" aria-hidden="true">View</span><span class="static hide-sm" aria-hidden="true">Data</span>
+          <div class="menu" id="menu">
+            <button type="button" id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="dd">Custody Puller ▾</button>
+            <div class="dropdown" id="dd" role="menu" aria-label="Custody Puller"></div>
+          </div>
+          <span class="static hide-sm" aria-hidden="true">Help</span>
+        </div>
+        <div class="toolbar">
+          <button type="button" class="btn primary" id="runBtn">Run full pull</button>
+          <button type="button" class="btn" id="againBtn" disabled title="Re-run the queue and append a second timestamped snapshot to the master sheet">Run again (append snapshot)</button>
+          <button type="button" class="btn" id="stopBtn" disabled>Stop</button>
+          <span class="lbl">Speed</span>
+          <span class="seg" role="group" aria-label="Speed">
+            <button type="button" id="spd1" aria-pressed="true">30s gap → 1.5s</button>
+            <button type="button" id="spd2" aria-pressed="false">30s gap → 0.3s</button>
+          </span>
+          <button type="button" class="btn" id="resetBtn" style="margin-left:auto">Reset demo</button>
+        </div>
+        <div class="stats" id="stats" aria-live="polite"></div>
+        <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+        <div class="countdown" id="countdown" aria-live="off"></div>
+        <div class="gridwrap" id="grid" tabindex="0" role="region" aria-label="Sheet contents"></div>
+        <div class="tabs" role="tablist" id="tabs" aria-label="Sheet tabs"></div>
+      </div>
+      <p class="note">The real script runs unattended on time triggers (init 07:50, archive 08:10). Here the clock is simulated, and the "30s" gap between batches is the real script's constant, shortened for viewing. Archiving clears the master sheet, as the real job does.</p>
+    </div>
+
+    <div class="side">
+      <div class="panel"><h2>Execution log <small id="logCount"></small></h2><pre class="log" id="log" aria-live="off" tabindex="0"></pre></div>
+      <div class="panel"><h2>Project triggers <small>ScriptApp</small></h2><ul class="list" id="trigs"></ul></div>
+      <div class="panel"><h2>Archive folder <small>by year / month</small></h2><ul class="list" id="arch"></ul></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+ * CONFIG  (mirrors the constants at the top of the real script)
+ * ============================================================ */
+const MASTER_SHEET = "CustodyAssets_Master";
+const QUEUE_SHEET  = "CustodyWorkQueue";
+const KEYS_SHEET   = "CustodyKeysets";
+const BATCH_SIZE   = 50;
+const NEXT_DELAY_MS = 30000;   // 30 seconds (simulated)
+const SKIP_ZERO    = true;
+
+const MASTER_HEADER = ["RunTimestamp","Keyset","WalletIdStr","WalletName","WalletType","WalletIdRaw","Network","CoinSymbol","Amount","AvailableAmount","TotalAmountWithMirror","ProxyURL"];
+const QUEUE_HEADER  = ["Keyset","WalletIdStr","WalletName","WalletType","ProxyURL","PathWalletAssets","Status"];
+const KEYS_HEADER   = ["Keyset","ProxyURL","PathWalletList","PathWalletAssets","Status","LastRun"];
+const REPORT_SHEETS = {
+  daily_amount:  { name: "CustodyDailyReport_Amount",  metric: "amount",                span: 2 },
+  daily_mirror:  { name: "CustodyDailyReport_Mirror",  metric: "totalAmountWithMirror", span: 2 },
+  weekly_amount: { name: "CustodyWeeklyReport_Amount", metric: "amount",                span: 7 },
+  weekly_mirror: { name: "CustodyWeeklyReport_Mirror", metric: "totalAmountWithMirror", span: 7 }
+};
+
+/* ============================================================
+ * Helpers
+ * ============================================================ */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+const fmtTs = d => d.toISOString().slice(0, 19).replace("T", " ");
+const fmtTime = d => d.toISOString().slice(11, 19);
+const ymd = d => d.toISOString().slice(0, 10);
+const addDays = (d, n) => new Date(d.getTime() + n * 86400000);
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash01(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return mulberry32(h)(); }
+
+/* ============================================================
+ * MOCK API LAYER (stands in for UrlFetchApp + the relay proxy)
+ * Synthetic wallets only. The server caps page sizes, so the
+ * script's pagination loops genuinely run.
+ * ============================================================ */
+const COINS = [
+  { coin: "USDT", network: "ETH", lo: 50,   hi: 2500000, dp: 4 },
+  { coin: "USDT", network: "TRX", lo: 50,   hi: 1800000, dp: 4 },
+  { coin: "USDC", network: "ETH", lo: 50,   hi: 1500000, dp: 4 },
+  { coin: "ETH",  network: "ETH", lo: 0.2,  hi: 320,     dp: 6 },
+  { coin: "BTC",  network: "BTC", lo: 0.01, hi: 14,      dp: 8 },
+  { coin: "TRX",  network: "TRX", lo: 500,  hi: 900000,  dp: 2 },
+  { coin: "SOL",  network: "SOL", lo: 2,    hi: 4000,    dp: 4 },
+  { coin: "BNB",  network: "BSC", lo: 1,    hi: 900,     dp: 4 }
+];
+const KEYSETS = [
+  { keyset: "Keyset A", proxy: "https://proxy-a.example.com/relay", n: 72, prefix: "wlt-a-", rawBase: 710000 },
+  { keyset: "Keyset B", proxy: "https://proxy-b.example.com/relay", n: 48, prefix: "wlt-b-", rawBase: 820000 }
+];
+const WALLET_PATH = "/v1/wallet/list", ASSET_PATH = "/v1/wallet/assets";
+const SERVER_PAGE_CAP = { [WALLET_PATH]: 40, [ASSET_PATH]: 4 };
+
+const WORLD = (function () {
+  const out = {}; let g = 0;
+  for (const ks of KEYSETS) {
+    out[ks.keyset] = [];
+    for (let i = 1; i <= ks.n; i++) {
+      g++;
+      const r = mulberry32(g * 7919 + 13);
+      const w = { walletIdStr: ks.prefix + pad(i, 4), walletName: "Wallet " + g, walletType: ["Custody", "Settlement", "Treasury"][Math.floor(r() * 3)], raw: ks.rawBase + i, assets: [] };
+      const allZero = r() < 0.12;
+      const k = 2 + Math.floor(r() * 4);
+      const pool = COINS.slice().sort(() => r() - 0.5).slice(0, k);
+      for (const c of pool) {
+        const zero = allZero || r() < 0.3;
+        const amt = zero ? 0 : c.lo * Math.pow(c.hi / c.lo, Math.pow(r(), 2.2));
+        const locked = !zero && r() < 0.35 ? r() * 0.2 : 0;
+        const mirror = !zero && r() < 0.4 ? r() * 0.05 : 0;
+        w.assets.push({ c, base: amt, locked, mirror });
+      }
+      out[ks.keyset].push(w);
+    }
+  }
+  return out;
+})();
+
+function assetsFor(w, runKey) {
+  return w.assets.map(a => {
+    const drift = a.base === 0 ? 1 : 1 + (hash01(w.walletIdStr + a.c.coin + a.c.network + runKey) - 0.5) * 0.08;
+    const amt = a.base * drift;
+    return {
+      walletId: String(w.raw), network: a.c.network, coinSymbol: a.c.coin,
+      amount: amt.toFixed(a.c.dp), availableAmount: (amt * (1 - a.locked)).toFixed(a.c.dp), totalAmountWithMirror: (amt * (1 + a.mirror)).toFixed(a.c.dp)
+    };
+  });
+}
+function paged(list, pageNo, pageLimit, cap) {
+  const size = Math.min(pageLimit, cap);
+  const totalPage = Math.max(1, Math.ceil(list.length / size));
+  return { code: "000000", data: { data: list.slice((pageNo - 1) * size, pageNo * size), totalPage } };
+}
+function mockServer(url) {
+  const u = new URL(url);
+  const ks = u.searchParams.get("keyset"), path = u.searchParams.get("path");
+  const pageNo = +u.searchParams.get("pageNo") || 1, pageLimit = +u.searchParams.get("pageLimit") || 500;
+  const wallets = WORLD[ks];
+  if (!wallets) return { code: "400001", message: "unknown keyset" };
+  if (path === WALLET_PATH) {
+    return paged(wallets.map(w => ({ walletIdStr: w.walletIdStr, walletName: w.walletName, walletType: w.walletType })), pageNo, pageLimit, SERVER_PAGE_CAP[WALLET_PATH]);
+  }
+  if (path === ASSET_PATH) {
+    const w = wallets.find(x => x.walletIdStr === u.searchParams.get("walletId"));
+    return paged(w ? assetsFor(w, S.run) : [], pageNo, pageLimit, SERVER_PAGE_CAP[ASSET_PATH]);
+  }
+  return { code: "404", message: "unknown path" };
+}
+const UrlFetchApp = {
+  async fetch(url) {
+    S.fetches++;
+    await sleep(S.factor > 50 ? 2 : 6);
+    S.clock = new Date(S.clock.getTime() + 150);
+    const text = JSON.stringify(mockServer(url));
+    return { getContentText: () => text };
+  }
+};
+
+/* ============================================================
+ * STATE + SHEET MODEL
+ * ============================================================ */
+let S;
+function freshState() {
+  const base = new Date(); base.setUTCHours(7, 50, 0, 0);
+  const st = {
+    clock: base, run: 0, factor: S ? S.factor : 20, fetches: 0, tid: 0, triggers: [],
+    sheets: {}, archive: {}, active: MASTER_SHEET, userPinned: false, runDone: false, running: false,
+    batchNo: 0, skippedTotal: 0, chain: Promise.resolve(), runStartedMaster: 0
+  };
+  return st;
+}
+function initSheets() {
+  S.sheets[KEYS_SHEET] = { frozen: 1, rows: [KEYS_HEADER, ...KEYSETS.map(k => [k.keyset, k.proxy, WALLET_PATH, ASSET_PATH, "Ready", ""])] };
+  S.sheets[QUEUE_SHEET] = { frozen: 1, rows: [QUEUE_HEADER] };
+  S.sheets[MASTER_SHEET] = { frozen: 1, rows: [MASTER_HEADER] };
+  for (const k in REPORT_SHEETS) S.sheets[REPORT_SHEETS[k].name] = { frozen: 3, rows: [], report: true };
+}
+const getSheet = n => S.sheets[n];
+function dataRows(n) { return getSheet(n).rows.length - getSheet(n).frozen; }
+
+/* Seed the archive folder with prior days, generated by the same
+ * skip-zero rule the live run uses (drift key = negative day index). */
+function seedArchive() {
+  const today = new Date(S.clock);
+  for (let k = 7; k >= 2; k--) {
+    const day = ymd(addDays(today, -k));
+    const rows = []; let idx = 0;
+    for (const ks of KEYSETS) for (const w of WORLD[ks.keyset]) {
+      const batch = Math.floor(idx / BATCH_SIZE); idx++;
+      const ts = new Date(addDays(today, -k).getTime() + batch * NEXT_DELAY_MS + 60000);
+      for (const a of assetsFor(w, -k)) {
+        const amount = Number(a.amount), avail = Number(a.availableAmount), mirr = Number(a.totalAmountWithMirror);
+        if (SKIP_ZERO && amount === 0 && avail === 0 && mirr === 0) continue;
+        rows.push([ts, ks.keyset, w.walletIdStr, w.walletName, w.walletType, a.walletId, a.network, a.coinSymbol, amount, avail, mirr, ks.proxy]);
+      }
+    }
+    S.archive[day] = { name: "CustodyAssets_" + day + ".csv", csv: toCsv([MASTER_HEADER, ...rows]), rows: rows.length };
+  }
+}
+
+/* ============================================================
+ * Utilities.* equivalents
+ * ============================================================ */
+function toCsv(all) {
+  return all.map(row => row.map(v => (v instanceof Date)
+    ? v.toISOString().slice(0, 19) + "Z"
+    : (String(v).includes(",") ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(",")).join("\r\n");
+}
+function parseCsv(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cur); cur = ""; }
+    else if (c === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+    else if (c !== "\r") cur += c;
+  }
+  if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+/* ============================================================
+ * Logger + triggers
+ * ============================================================ */
+let logLines = 0;
+function log(kind, msg) {
+  const el = $("#log");
+  const cls = { warn: "l-warn", err: "l-err", ok: "l-ok", hd: "l-hd" }[kind] || "";
+  el.insertAdjacentHTML("beforeend", '<span class="t">' + fmtTime(S.clock) + "</span>  " + (cls ? '<span class="' + cls + '">' + esc(msg) + "</span>" : esc(msg)) + "\n");
+  logLines++; $("#logCount").textContent = logLines + " lines";
+  el.scrollTop = el.scrollHeight;
+}
+function newTrigger(handler, afterSimMs) {
+  const t = { id: ++S.tid, handler, kind: "after", delay: afterSimMs, dueSim: S.clock.getTime() + afterSimMs, dueReal: performance.now() + afterSimMs / S.factor };
+  t.timer = setTimeout(() => fireTrigger(t), afterSimMs / S.factor);
+  S.triggers.push(t); renderTriggers(); return t;
+}
+function newTriggerAt(handler, when) {
+  const t = { id: ++S.tid, handler, kind: "at", when }; S.triggers.push(t); renderTriggers(); return t;
+}
+function removeTriggersFor_(handler) {
+  S.triggers = S.triggers.filter(t => { if (t.handler === handler) { clearTimeout(t.timer); return false; } return true; });
+  renderTriggers();
+}
+function fireTrigger(t) {
+  if (!S.triggers.includes(t)) return;
+  S.triggers = S.triggers.filter(x => x !== t);
+  S.clock = new Date(Math.max(S.clock.getTime(), t.dueSim));
+  renderTriggers();
+  enqueue(HANDLERS[t.handler]);
+}
+function enqueue(fn) {
+  S.chain = S.chain.then(() => fn()).catch(e => { log("err", "Exception: " + e.message); }).then(refreshAll);
+  return S.chain;
+}
+function setSpeed(f) {
+  const now = performance.now();
+  for (const t of S.triggers) if (t.kind === "after") {
+    const remainSim = Math.max(0, (t.dueReal - now) * S.factor);
+    clearTimeout(t.timer);
+    t.dueReal = now + remainSim / f;
+    t.timer = setTimeout(() => fireTrigger(t), remainSim / f);
+  }
+  S.factor = f;
+}
+function nextAt(h, m) {
+  let ts = new Date(S.clock); ts.setUTCHours(h, m, 0, 0);
+  if (ts <= S.clock) ts = new Date(ts.getTime() + 86400000);
+  return ts;
+}
+function scheduleExactInitialize_() { removeTriggersFor_("initializeQueue"); newTriggerAt("initializeQueue", fmtTs(nextAt(7, 50)) + " UTC"); }
+function scheduleExactArchive_()    { removeTriggersFor_("archiveAndClearAssets"); newTriggerAt("archiveAndClearAssets", fmtTs(nextAt(8, 10)) + " UTC"); }
+
+/* ============================================================
+ * Port of the pagination fetchers
+ * ============================================================ */
+async function fetchWalletList_(keyset, proxyURL, pathWalletList) {
+  const cleaned = proxyURL.replace(/\?.*$/, "");
+  const out = []; let page = 1;
+  while (true) {
+    const url = cleaned + "?keyset=" + encodeURIComponent(keyset) + "&path=" + encodeURIComponent(pathWalletList) + "&pageNo=" + page + "&pageLimit=500";
+    let resp;
+    try { resp = JSON.parse((await UrlFetchApp.fetch(url)).getContentText()); }
+    catch (e) { log("err", "Error fetching wallet list: " + e); break; }
+    const arr = resp && resp.data && resp.data.data;
+    if (!Array.isArray(arr)) break;
+    out.push(...arr);
+    const total = (resp.data && resp.data.totalPage) || 1;
+    if (page >= total) break;
+    page++;
+  }
+  return out;
+}
+async function fetchAssets_(keyset, proxyURL, pathAssets, walletIdStr) {
+  const cleaned = proxyURL.replace(/\?.*$/, "");
+  const out = []; let page = 1;
+  while (true) {
+    const url = cleaned + "?keyset=" + encodeURIComponent(keyset) + "&path=" + encodeURIComponent(pathAssets) + "&walletId=" + encodeURIComponent(walletIdStr) + "&pageNo=" + page + "&pageLimit=500";
+    let resp;
+    try { resp = JSON.parse((await UrlFetchApp.fetch(url)).getContentText()); }
+    catch (e) { log("err", "Error fetching assets: " + e); break; }
+    const arr = resp && resp.data && resp.data.data;
+    if (!Array.isArray(arr)) break;
+    out.push(...arr);
+    const total = (resp.data && resp.data.totalPage) || 1;
+    if (page >= total) break;
+    page++;
+  }
+  return out;
+}
+
+/* ============================================================
+ * HANDLERS (ports of the real trigger functions)
+ * ============================================================ */
+async function initializeQueue(opts) {
+  const keepMaster = !!(opts && opts.keepMaster);
+  log("hd", "initializeQueue(): start" + (keepMaster ? "  [demo: keeping previous snapshot]" : ""));
+  removeTriggersFor_("processBatch");
+  const keySheet = getSheet(KEYS_SHEET), queue = getSheet(QUEUE_SHEET), master = getSheet(MASTER_SHEET);
+  queue.rows = [QUEUE_HEADER];
+  if (!keepMaster) { master.rows = [MASTER_HEADER]; log("", "Master cleared (daily safety reset)"); }
+  else log("warn", "Master NOT cleared. The real daily job always clears it here; kept so a second snapshot can be shown.");
+  S.run++; S.batchNo = 0; S.skippedTotal = 0; S.runDone = false; S.running = true; S.userPinned = false;
+  S.runStartedMaster = master.rows.length;
+  if (!keepMaster) setActive(QUEUE_SHEET); else setActive(QUEUE_SHEET);
+  refreshAll();
+
+  const header = keySheet.rows[0], rows = keySheet.rows.slice(1);
+  const cK = header.indexOf("Keyset"), cP = header.indexOf("ProxyURL"), cL = header.indexOf("PathWalletList"), cA = header.indexOf("PathWalletAssets");
+  const queueOut = [];
+  for (const r of rows) {
+    const keyset = r[cK], proxyURL = r[cP], pathList = r[cL], pathAssets = r[cA];
+    if (!keyset || !proxyURL || !pathList || !pathAssets) continue;
+    const before = S.fetches;
+    const wallets = await fetchWalletList_(keyset, proxyURL, pathList);
+    log("", "  " + keyset + ": " + wallets.length + " wallets listed (" + (S.fetches - before) + " page request" + (S.fetches - before === 1 ? "" : "s") + ")");
+    for (const w of wallets) queueOut.push([keyset, w.walletIdStr || String(w.walletId || ""), w.walletName || "", w.walletType || "", proxyURL, pathAssets, "pending"]);
+  }
+  queue.rows.push(...queueOut);
+  log("ok", "Queue built: " + queueOut.length + " wallets, status = pending");
+  newTrigger("processBatch", 2000);
+  log("", "Trigger created: processBatch in 2s");
+  scheduleExactInitialize_();
+  log("", "Rescheduled initializeQueue for next 07:50");
+}
+
+async function processBatch() {
+  removeTriggersFor_("processBatch");
+  const queue = getSheet(QUEUE_SHEET), master = getSheet(MASTER_SHEET);
+  const header = queue.rows[0], rows = queue.rows.slice(1);
+  const cKeyset = header.indexOf("Keyset"), cWalletId = header.indexOf("WalletIdStr"), cName = header.indexOf("WalletName"), cType = header.indexOf("WalletType"), cProxy = header.indexOf("ProxyURL"), cPath = header.indexOf("PathWalletAssets"), cStatus = header.indexOf("Status");
+
+  const pendingIdx = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][cStatus]).toLowerCase() !== "done") { pendingIdx.push(i); if (pendingIdx.length >= BATCH_SIZE) break; }
+  }
+  if (pendingIdx.length === 0) {
+    log("ok", "All queue rows completed.");
+    S.running = false; S.runDone = true; return;
+  }
+  S.batchNo++;
+  const totalBatches = Math.ceil(rows.length / BATCH_SIZE);
+  log("hd", "processBatch(): batch " + S.batchNo + " of " + totalBatches + ", " + pendingIdx.length + " wallets");
+  setActive(MASTER_SHEET, true);
+  const timestamp = new Date(S.clock);
+  const out = []; let skipped = 0, fetched = 0;
+  for (const idx of pendingIdx) {
+    const r = rows[idx];
+    const assets = await fetchAssets_(r[cKeyset], r[cProxy], r[cPath], r[cWalletId]);
+    fetched += assets.length;
+    for (const a of assets) {
+      const amount = Number(a.amount || 0), avail = Number(a.availableAmount || 0), mirr = Number(a.totalAmountWithMirror || 0);
+      if (SKIP_ZERO && amount === 0 && avail === 0 && mirr === 0) { skipped++; continue; }
+      out.push([timestamp, r[cKeyset], r[cWalletId], r[cName], r[cType], a.walletId || "", a.network || "", a.coinSymbol || "", amount, avail, mirr, r[cProxy]]);
+    }
+    rows[idx][cStatus] = "done";
+    queue.rows[idx + 1] = rows[idx];
+  }
+  master.rows.push(...out);
+  S.skippedTotal += skipped;
+  log("", "  " + fetched + " asset lines returned, " + skipped + " all-zero skipped (SKIP_ZERO), " + out.length + " rows appended");
+  log("ok", "  Queue statuses written; " + rows.filter(x => String(x[cStatus]).toLowerCase() === "done").length + "/" + rows.length + " done");
+  newTrigger("processBatch", NEXT_DELAY_MS);
+  log("", "Trigger created: processBatch in " + NEXT_DELAY_MS / 1000 + "s (simulated)");
+}
+
+async function archiveAndClearAssets() {
+  log("hd", "archiveAndClearAssets(): start");
+  removeTriggersFor_("archiveAndClearAssets");
+  const queue = getSheet(QUEUE_SHEET), master = getSheet(MASTER_SHEET);
+  const rows = queue.rows.slice(1), cStatus = queue.rows[0].indexOf("Status");
+  const unfinished = rows.some(r => String(r[cStatus]).toLowerCase() !== "done");
+  if (unfinished) {
+    newTrigger("archiveAndClearAssets", 10 * 60 * 1000);
+    log("warn", "Archive delayed: unfinished rows. Retrying in 10 min (simulated).");
+    return;
+  }
+  const lastRow = master.rows.length;
+  if (lastRow <= 1) {
+    log("warn", "Master empty: nothing to archive.");
+    scheduleExactArchive_(); return;
+  }
+  const csv = toCsv(master.rows);
+  if (S.run > 1 && dataRows(MASTER_SHEET) > 0 && new Set(master.rows.slice(1).map(r => r[1] + "|" + r[2] + "|" + r[7] + "|" + r[6])).size < master.rows.length - 1) {
+    log("warn", "Master holds more than one snapshot (the demo's 'Run again'). The report sums every row, so that day's totals are roughly doubled. In production the master is cleared daily, so this does not happen.");
+  }
+  const yesterday = ymd(addDays(S.clock, -1));
+  const filename = "CustodyAssets_" + yesterday + ".csv";
+  S.archive[yesterday] = { name: filename, csv, rows: lastRow - 1 };
+  log("ok", "Created " + filename + " in /" + yesterday.slice(0, 4) + "/" + yesterday.slice(5, 7) + "/ (" + (lastRow - 1) + " rows, " + (csv.length / 1024).toFixed(1) + " KB)");
+  master.rows = [MASTER_HEADER];
+  queue.rows = [QUEUE_HEADER];
+  log("", "Master and queue cleared");
+  scheduleExactArchive_();
+  generateDailyReportAmount(); generateDailyReportMirror(); generateWeeklyReportAmount(); generateWeeklyReportMirror();
+  S.runDone = false; S.running = false;
+  setActive(REPORT_SHEETS.daily_amount.name, true);
+}
+
+function setupDailyTriggers() {
+  scheduleExactInitialize_(); scheduleExactArchive_();
+  log("ok", "Daily triggers set: 07:50 init, 08:10 archive.");
+}
+function removeBatchTriggers() {
+  const n = S.triggers.filter(t => t.handler === "processBatch").length;
+  removeTriggersFor_("processBatch"); S.running = false;
+  log("warn", "Removed " + n + " processBatch trigger(s). The queue keeps its done/pending statuses.");
+}
+
+/* ---- Reports: port of the report builder ---- */
+function formatDateYMD(v) { const d = (v instanceof Date) ? v : new Date(v); return ymd(d); }
+function findCSV(dateStr, fileName, quiet) {
+  const f = S.archive[dateStr];
+  if (f) { if (!quiet) log("", "  Found exact CSV: " + f.name); return f; }
+  if (!quiet) log("warn", "  No CSV found for " + fileName + " in " + dateStr.slice(0, 4) + "/" + dateStr.slice(5, 7));
+  return null;
+}
+function buildReportByMetric_(sheetName, metricName, quiet) {
+  const sh = getSheet(sheetName);
+  const say = (k, m) => { if (!quiet) log(k, m); };
+  const metric = String(metricName || "").toLowerCase();
+  if (metric !== "amount" && metric !== "totalamountwithmirror") { say("warn", "Unsupported metric '" + metricName + "'"); return; }
+  const rawDates = (sh.rows[1] || []).slice(2).filter(String);
+  if (!rawDates.length) { say("warn", "No dates set in row 2 for sheet '" + sheetName + "'"); return; }
+  const dates = rawDates.map(formatDateYMD);
+  const master = {};
+  dates.forEach(isoDate => {
+    const fileName = "CustodyAssets_" + isoDate + ".csv";
+    const file = findCSV(isoDate, fileName, quiet);
+    if (!file) return;
+    const rows = parseCsv(file.csv.trim());
+    if (!rows || rows.length < 2) { say("warn", "CSV for " + isoDate + " is empty or malformed"); return; }
+    const headers = rows[0].map(h => h.toString().trim().toLowerCase());
+    const keysetIdx = headers.indexOf("keyset"), networkIdx = headers.indexOf("network"), coinIdx = headers.indexOf("coinsymbol");
+    const amountIdx = headers.indexOf("amount"), mirrorIdx = headers.indexOf("totalamountwithmirror");
+    if ([keysetIdx, coinIdx].some(i => i === -1)) { say("warn", "Header mismatch in " + fileName); return; }
+    let primaryIdx, fallbackIdx, label;
+    if (metric === "amount") { primaryIdx = amountIdx; fallbackIdx = mirrorIdx; label = "Amount"; }
+    else { primaryIdx = mirrorIdx; fallbackIdx = amountIdx; label = "TotalAmountWithMirror"; }
+    if (primaryIdx === -1 && fallbackIdx === -1) { say("warn", "No metric columns in " + fileName); return; }
+    say("", "  Processing " + fileName + " (" + (rows.length - 1) + " rows) using metric '" + label + "'");
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i], keyset = row[keysetIdx], token = row[coinIdx];
+      const network = (networkIdx === -1) ? "" : (row[networkIdx] || "");
+      if (!keyset || !token) continue;
+      let value = 0;
+      if (primaryIdx !== -1) value = Number(row[primaryIdx]) || 0; else if (fallbackIdx !== -1) value = Number(row[fallbackIdx]) || 0;
+      const key = [keyset, network, token].join("|");
+      if (!master[key]) master[key] = {};
+      master[key][isoDate] = (master[key][isoDate] || 0) + value;
+    }
+  });
+  dates.forEach(d => { const missing = Object.keys(master).filter(k => master[k][d] === undefined).length; say("", "  " + d + ": " + missing + " (Keyset,Network,Token) combos missing in CSV"); });
+  const header = ["Keyset", "Network", "Token", ...dates, "Total"];
+  const out = [];
+  Object.keys(master).forEach(key => {
+    const [keyset, network, token] = key.split("|");
+    const row = [keyset, network, token]; let total = 0;
+    dates.forEach(d => { const v = master[key][d] || 0; row.push(v); total += v; });
+    row.push(total);
+    if (total !== 0) out.push(row);
+  });
+  out.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]) || a[2].localeCompare(b[2]));
+  sh.rows = [sh.rows[0], sh.rows[1], header, ...out];
+  say("ok", "Report " + sheetName + ": " + out.length + " rows using '" + metric + "'");
+}
+function reportShell(key) {
+  const r = REPORT_SHEETS[key], today = new Date(S.clock);
+  const dates = []; for (let k = r.span; k >= 1; k--) dates.push(ymd(addDays(today, -k)));
+  const sh = getSheet(r.name);
+  sh.rows = [[(key.startsWith("daily") ? "Daily" : "Weekly") + " report, " + (r.metric === "amount" ? "Amount" : "TotalAmountWithMirror") + " (dates are read from row 2, column C onward)"], ["", "Dates:", ...dates], []];
+}
+const genReport = key => () => { log("hd", REPORT_SHEETS[key].name + ": build"); buildReportByMetric_(REPORT_SHEETS[key].name, REPORT_SHEETS[key].metric); };
+const generateDailyReportAmount = genReport("daily_amount"), generateDailyReportMirror = genReport("daily_mirror"), generateWeeklyReportAmount = genReport("weekly_amount"), generateWeeklyReportMirror = genReport("weekly_mirror");
+
+const HANDLERS = { initializeQueue, processBatch, archiveAndClearAssets };
+
+/* ============================================================
+ * RENDERING
+ * ============================================================ */
+const TAB_ORDER = () => [KEYS_SHEET, QUEUE_SHEET, MASTER_SHEET, ...Object.values(REPORT_SHEETS).map(r => r.name)];
+function setActive(name, auto) {
+  if (auto && S.userPinned) return;
+  S.active = name; renderTabs(); renderGrid();
+}
+function renderTabs() {
+  $("#tabs").innerHTML = TAB_ORDER().map(n => {
+    const c = dataRows(n);
+    return '<button type="button" role="tab" aria-selected="' + (n === S.active) + '" data-tab="' + esc(n) + '">' + esc(n) + '<span class="cnt">' + (c > 0 ? c : "") + "</span></button>";
+  }).join("");
+}
+function cellText(sheetName, v, ci, isReport) {
+  if (v instanceof Date) return fmtTs(v);
+  if (typeof v === "number") {
+    if (isReport) return v.toLocaleString("en-US", { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+    return v.toLocaleString("en-US", { maximumFractionDigits: 8 });
+  }
+  return String(v);
+}
+function renderGrid() {
+  const name = S.active, sh = getSheet(name), g = $("#grid");
+  const filt = ($("#filter") && $("#filter").value || "").toLowerCase();
+  if (!sh.rows.length || (sh.report && sh.rows.length < 3)) { g.innerHTML = '<div class="empty">Empty sheet.</div>'; return; }
+  const isReport = !!sh.report;
+  const ncols = Math.max(...sh.rows.slice(0, 40).map(r => r.length), 1);
+  let html = '<table class="sheet"><tbody>';
+  const frozenRows = sh.rows.slice(0, sh.frozen), body = sh.rows.slice(sh.frozen);
+  frozenRows.forEach((r, i) => {
+    const soft = isReport && i < 2 ? " soft" : "";
+    html += '<tr class="fz' + soft + '"><td class="rn" style="top:' + (i * 26) + 'px">' + (i + 1) + "</td>";
+    for (let c = 0; c < ncols; c++) html += '<td style="top:' + (i * 26) + 'px">' + esc(r[c] === undefined ? "" : cellText(name, r[c], c, false)) + "</td>";
+    html += "</tr>";
+  });
+  let shown = 0, matched = 0;
+  const LIMIT = 700;
+  body.forEach((r, i) => {
+    if (filt && !r.some(v => String(v instanceof Date ? fmtTs(v) : v).toLowerCase().includes(filt))) return;
+    matched++; if (shown >= LIMIT) return; shown++;
+    html += '<tr><td class="rn">' + (i + sh.frozen + 1) + "</td>";
+    for (let c = 0; c < ncols; c++) {
+      const v = r[c], isNum = typeof v === "number";
+      let cls = isNum ? "num" : "";
+      if (name === QUEUE_SHEET && c === 6) cls = String(v) === "done" ? "st-done" : "st-pending";
+      html += '<td class="' + cls + '">' + esc(v === undefined ? "" : cellText(name, v, c, isReport)) + "</td>";
+    }
+    html += "</tr>";
+  });
+  html += "</tbody></table>";
+  if (!body.length) html += '<div class="empty">' + (isReport ? "Header only: no rows with balances for the selected dates." : "No data rows yet. Use the Custody Puller menu or Run full pull.") + "</div>";
+  else if (!matched) html += '<div class="empty">No rows match the filter.</div>';
+  if (matched > LIMIT) html += '<div class="empty">Showing first ' + LIMIT + " of " + matched + " rows.</div>";
+  g.innerHTML = html;
+}
+function renderStats() {
+  const q = getSheet(QUEUE_SHEET), rows = q.rows.slice(1), done = rows.filter(r => r[6] === "done").length;
+  const total = rows.length, batches = Math.ceil(total / BATCH_SIZE);
+  $("#stats").innerHTML =
+    "<span>Run <b>#" + S.run + "</b></span>" +
+    "<span>Queue <b>" + done + "/" + total + "</b> done</span>" +
+    "<span>Batches <b>" + S.batchNo + "/" + (batches || 0) + "</b> (size " + BATCH_SIZE + ")</span>" +
+    "<span>Master rows <b>" + dataRows(MASTER_SHEET) + "</b></span>" +
+    "<span>Zero rows skipped <b>" + S.skippedTotal + "</b></span>" +
+    "<span>Sheet clock <b>" + fmtTs(S.clock) + " UTC</b></span>";
+  $("#prog").style.width = (total ? done / total * 100 : 0) + "%";
+}
+function renderTriggers() {
+  const ul = $("#trigs");
+  if (!S.triggers.length) { ul.innerHTML = '<li class="none">No triggers.</li>'; return; }
+  ul.innerHTML = S.triggers.map(t => "<li><span>" + esc(t.handler) + '</span><span class="mut">' + (t.kind === "at" ? "at " + esc(t.when) : "after " + Math.round(t.delay / 1000) + "s") + "</span></li>").join("");
+}
+function renderArchive() {
+  const ul = $("#arch"), keys = Object.keys(S.archive).sort().reverse();
+  ul.innerHTML = keys.map(k => "<li><span>" + esc(S.archive[k].name) + '</span><span class="mut">' + S.archive[k].rows + " rows</span></li>").join("") || '<li class="none">Empty.</li>';
+}
+function updateButtons() {
+  $("#runBtn").disabled = S.running;
+  $("#againBtn").disabled = S.running || dataRows(MASTER_SHEET) === 0;
+  $("#stopBtn").disabled = !S.triggers.some(t => t.handler === "processBatch");
+}
+function refreshAll() { renderStats(); renderTabs(); renderGrid(); renderArchive(); renderTriggers(); updateButtons(); }
+setInterval(() => {
+  const el = $("#countdown");
+  if (!S) return;
+  const t = S.triggers.filter(x => x.kind === "after").sort((a, b) => a.dueReal - b.dueReal)[0];
+  if (!t) { el.innerHTML = S.running ? "Working…" : "No timed trigger pending."; return; }
+  const sim = Math.max(0, Math.ceil((t.dueReal - performance.now()) * S.factor / 1000));
+  const gap = t.delay === NEXT_DELAY_MS ? "simulated 30s gap between batches" : (t.delay === 2000 ? "first worker starts" : "retry delay");
+  el.innerHTML = "Next <b>" + esc(t.handler) + "</b> fires in <b>" + sim + "s</b> (simulated) <span class=\"lbl\">&middot; " + gap + "</span>";
+}, 100);
+
+/* ============================================================
+ * Menu + wiring
+ * ============================================================ */
+const MENU = [
+  { label: "Initialize queue", sub: "initializeQueue, the 07:50 job", fn: () => enqueue(() => initializeQueue()), run: true },
+  { label: "Process next batch", sub: "processBatch, one batch of " + BATCH_SIZE, fn: () => enqueue(processBatch) },
+  { label: "Archive and clear", sub: "archiveAndClearAssets, the 08:10 job", fn: () => enqueue(archiveAndClearAssets) },
+  "-",
+  { label: "Generate daily report (Amount)", fn: () => enqueue(generateDailyReportAmount) },
+  { label: "Generate daily report (Mirror)", fn: () => enqueue(generateDailyReportMirror) },
+  { label: "Generate weekly report (Amount)", fn: () => enqueue(generateWeeklyReportAmount) },
+  { label: "Generate weekly report (Mirror)", fn: () => enqueue(generateWeeklyReportMirror) },
+  "-",
+  { label: "Set up daily triggers", sub: "setupDailyTriggers", fn: () => enqueue(setupDailyTriggers) },
+  { label: "Remove batch triggers", sub: "stop the batch chain", fn: () => enqueue(removeBatchTriggers) }
+];
+function buildMenu() {
+  $("#dd").innerHTML = MENU.map((m, i) => m === "-" ? '<hr role="separator">' : '<button type="button" role="menuitem" data-i="' + i + '">' + esc(m.label) + (m.sub ? "<small>" + esc(m.sub) + "</small>" : "") + "</button>").join("");
+}
+function menuOpen(open) {
+  $("#dd").classList.toggle("open", open); $("#menuBtn").setAttribute("aria-expanded", String(open));
+  if (open) $("#dd button").focus();
+}
+function startRun(keep) {
+  enqueue(async () => { if (keep) { S.clock = new Date(S.clock.getTime() + 5 * 60000); } await initializeQueue({ keepMaster: keep }); });
+}
+function wire() {
+  buildMenu();
+  $("#menuBtn").addEventListener("click", () => menuOpen(!$("#dd").classList.contains("open")));
+  $("#dd").addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (!b) return; menuOpen(false); $("#menuBtn").focus(); MENU[+b.dataset.i].fn(); });
+  document.addEventListener("click", e => { if (!e.target.closest("#menu")) menuOpen(false); });
+  $("#menu").addEventListener("keydown", e => {
+    const items = [...document.querySelectorAll("#dd button")], i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { menuOpen(false); $("#menuBtn").focus(); }
+    else if (e.key === "ArrowDown" && $("#dd").classList.contains("open")) { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === "ArrowUp" && $("#dd").classList.contains("open")) { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); menuOpen(true); }
+  });
+  $("#runBtn").addEventListener("click", () => startRun(false));
+  $("#againBtn").addEventListener("click", () => startRun(true));
+  $("#stopBtn").addEventListener("click", () => enqueue(removeBatchTriggers));
+  $("#resetBtn").addEventListener("click", resetDemo);
+  const spd = (f, a, b) => () => { setSpeed(f); a.setAttribute("aria-pressed", "true"); b.setAttribute("aria-pressed", "false"); };
+  $("#spd1").addEventListener("click", spd(20, $("#spd1"), $("#spd2")));
+  $("#spd2").addEventListener("click", spd(100, $("#spd2"), $("#spd1")));
+  $("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (!b) return; S.userPinned = true; setActive(b.dataset.tab); });
+  $("#tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const t = TAB_ORDER(), i = t.indexOf(S.active), n = t[(i + (e.key === "ArrowRight" ? 1 : t.length - 1)) % t.length];
+    S.userPinned = true; setActive(n); const b = $('[data-tab="' + n + '"]'); if (b) b.focus();
+  });
+}
+function addFilter() {
+  const f = document.createElement("input");
+  f.id = "filter"; f.className = "filter"; f.type = "search"; f.placeholder = "Filter rows"; f.setAttribute("aria-label", "Filter rows in this sheet");
+  f.addEventListener("input", renderGrid);
+  $("#tabs").after(f);
+  f.style.cssText = "margin:8px 12px";
+}
+function resetDemo() {
+  if (S) S.triggers.forEach(t => clearTimeout(t.timer));
+  const speed = S ? S.factor : 20;
+  S = freshState(); S.factor = speed;
+  $("#log").innerHTML = ""; logLines = 0; $("#logCount").textContent = "";
+  initSheets(); seedArchive();
+  for (const k in REPORT_SHEETS) { reportShell(k); buildReportByMetric_(REPORT_SHEETS[k].name, REPORT_SHEETS[k].metric, true); }
+  S.active = MASTER_SHEET;
+  scheduleExactInitialize_(); scheduleExactArchive_();
+  log("", "Workbook opened. Archive holds 6 prior daily files; report tabs were built from them.");
+  log("", "Press Run full pull, or use the Custody Puller menu.");
+  refreshAll();
+}
+wire(); addFilter(); resetDemo();
+</script>
+</body>
+</html>
